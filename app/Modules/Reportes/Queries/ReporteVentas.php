@@ -99,6 +99,7 @@ class ReporteVentas implements ConsultaReporte
             ? DB::table('ventas')
                 ->where('es_deuda_anterior', false)
                 ->whereIn('sucursal_id', $filtros->sucursales)
+                ->when($filtros->documento !== null, fn ($consulta) => $consulta->where('tipo_documento', $filtros->documento))
                 ->where('created_at', '>=', $filtros->periodo->desde)
                 ->where('created_at', '<', $filtros->periodo->fin())
                 ->count()
@@ -108,18 +109,20 @@ class ReporteVentas implements ConsultaReporte
     }
 
     /** @param  list<int>  $sucursales */
-    public function totales(array $sucursales, Periodo $periodo, ?int $usuario = null): stdClass
+    public function totales(array $sucursales, Periodo $periodo, ?int $usuario = null, ?string $documento = null): stdClass
     {
-        return $this->sumas($sucursales, $periodo, null, $usuario)->selectRaw(self::SUMAS)->get()->firstOrFail();
+        return $this->sumas($sucursales, $periodo, null, $usuario, $documento)->selectRaw(self::SUMAS)->get()->firstOrFail();
     }
 
     /** @return Collection<int, stdClass> */
-    public function agrupar(Filtros $filtros, ?int $limite = null): Collection
+    public function agrupar(Filtros $filtros, ?int $limite = null, ?int $usuario = null): Collection
     {
-        $consulta = $this->sumas($filtros->sucursales, $filtros->periodo, $filtros->agrupar);
+        $consulta = $this->sumas($filtros->sucursales, $filtros->periodo, $filtros->agrupar, $usuario, $filtros->documento);
 
         match ($filtros->agrupar) {
-            'dia', 'mes' => $consulta->selectRaw('l.clave AS grupo')->groupBy('l.clave')->orderBy('l.clave'),
+            'dia', 'mes', 'hora', 'documento' => $consulta->selectRaw('l.clave AS grupo')->groupBy('l.clave')->orderBy('l.clave'),
+            'sucursal' => $consulta->join('sucursales AS s', 's.id', 'l.clave')
+                ->selectRaw('s.nombre AS grupo')->groupBy('s.id', 's.nombre')->orderByDesc('total'),
             'producto' => $consulta->join('productos AS p', 'p.id', 'l.clave')
                 ->selectRaw('p.nombre AS grupo')->groupBy('p.id', 'p.nombre')->orderByDesc('total')->orderBy('p.nombre'),
             'categoria' => $consulta->leftJoin('categorias AS c', 'c.id', 'l.clave')
@@ -137,7 +140,7 @@ class ReporteVentas implements ConsultaReporte
      *
      * @param  list<int>  $sucursales
      */
-    private function sumas(array $sucursales, Periodo $periodo, ?string $agrupar, ?int $usuario = null): Builder
+    private function sumas(array $sucursales, Periodo $periodo, ?string $agrupar, ?int $usuario = null, ?string $documento = null): Builder
     {
         $ventas = DB::table('ventas AS v')
             ->join('venta_detalles AS d', 'd.venta_id', 'v.id')
@@ -156,13 +159,17 @@ class ReporteVentas implements ConsultaReporte
             $parte->whereIn('v.sucursal_id', $sucursales)
                 ->where($fecha, '>=', $periodo->desde)
                 ->where($fecha, '<', $periodo->fin())
-                ->when($usuario !== null, fn (Builder $consulta) => $consulta->where('v.user_id', $usuario));
+                ->when($usuario !== null, fn (Builder $consulta) => $consulta->where('v.user_id', $usuario))
+                ->when($documento !== null, fn (Builder $consulta) => $consulta->where('v.tipo_documento', $documento));
 
             if ($agrupar !== null) {
                 $parte->when($agrupar === 'categoria', fn (Builder $consulta) => $consulta->join('productos AS p', 'p.id', 'd.producto_id'))
                     ->selectRaw(match ($agrupar) {
                         'dia' => "DATE({$fecha})",
                         'mes' => "DATE_FORMAT({$fecha}, '%Y-%m')",
+                        'hora' => "HOUR({$fecha})",
+                        'sucursal' => 'v.sucursal_id',
+                        'documento' => 'v.tipo_documento',
                         'producto' => 'd.producto_id',
                         'categoria' => 'p.categoria_id',
                         default => 'v.user_id',

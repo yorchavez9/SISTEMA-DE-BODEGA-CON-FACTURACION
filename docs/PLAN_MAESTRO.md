@@ -960,6 +960,13 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
   - El inicio muestra a cada usuario solo lo que podría ver en su propia pantalla. El cajero ve sus ventas, no las del negocio.
   - El reporte de comprobantes cuenta solo el entorno en uso (pruebas o producción).
   - Los índices nuevos por fecha no se midieron con mucho volumen: queda para la Fase 11.
+- **Nuevo panel de inicio (2026-12-21):**
+  - Filtros comunes en la URL: período (hoy, ayer, semana, mes, año o fechas), sucursal (solo entre las asignadas) y tipo de documento. Un valor que no sirve vuelve al inicial.
+  - No hay filtro de empresa ni de moneda. El sistema maneja una sola empresa y solo soles, y no se inventan esos datos.
+  - Las cifras salen de las mismas consultas de Reportes, ampliadas con filtro por documento y agrupación por hora, sucursal y documento. El panel y Reportes calculan igual.
+  - Cada período se compara con el tramo equivalente anterior: ayer, la semana pasada, el mismo tramo del mes o del año pasado, o los días previos en un rango propio.
+  - Se actualiza solo cada 30 s con una recarga parcial de Inertia, que trae solo el panel. Se pausa con la pestaña oculta y avisa si no hay conexión. No hay WebSockets: no existe un servidor de eventos y no hace falta para esta escala.
+  - Gráficos con Recharts a través del componente Chart de shadcn/ui, en tonos del color principal. Recharts se carga solo en el inicio.
 
 ### Fase 11. Pruebas, seguridad y optimización
 - **Objetivo:** confianza antes de operar.

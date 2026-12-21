@@ -10,5 +10,7 @@ final readonly class Filtros
         public Periodo $periodo,
         public string $agrupar,
         public bool $verCostos,
+        /** Solo un tipo de documento de venta (DocumentoVenta), o todos. */
+        public ?string $documento = null,
     ) {}
 }

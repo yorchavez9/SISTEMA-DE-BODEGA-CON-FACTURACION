@@ -30,7 +30,7 @@ class InicioController extends Controller
             'sin_respaldo' => app()->isProduction() && Gate::allows(Permiso::SistemaVerEstado->value)
                 && ! ($respaldo->ultimo()?->isAfter(now()->subHours(self::HORAS_SIN_RESPALDO)) ?? false),
             // Se puede entrar sin sucursal asignada: no hay nada que resumir.
-            'panel' => $sucursal === null ? null : $panel->datos($request->user(), $sucursal),
+            'panel' => $sucursal === null ? null : $panel->datos($request->user(), $sucursal, $request->only(['periodo', 'desde', 'hasta', 'sucursal', 'tipo'])),
         ]);
     }
 }

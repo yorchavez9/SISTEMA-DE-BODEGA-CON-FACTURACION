@@ -10,6 +10,7 @@ use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
 use App\Modules\Reportes\Enums\TipoReporte;
 use App\Modules\Seguridad\Enums\RolBase;
@@ -192,24 +193,78 @@ class ReportesTest extends TestCase
         $this->dosDias();
         DB::table('existencias')->update(['stock_minimo' => 26]);
 
+        // Quien solo cobra ve lo que vendió él: en el mes, 19 del día 20 y 5 - 10 devueltos hoy.
         $this->actingAs($this->cajero)->get('/dashboard')->assertInertia(fn (AssertableInertia $pagina) => $pagina
-            ->where('panel.ventas', ['propias' => true, 'hoy' => '-5.00', 'cantidad' => 1, 'mes' => '14.00'])
-            ->where('panel.negocio', null)
+            ->where('panel.filtros.periodo', 'mes')
+            ->where('panel.ventas.propias', true)
+            ->where('panel.ventas.total', '14.00')
+            ->where('panel.ventas.pulso.hoy', '-5.00')
+            ->where('panel.ventas.utilidad', null)
+            ->where('panel.serie.compras', false)
+            ->where('panel.documentos', null)
+            ->where('panel.productos', null)
+            ->where('panel.sunat', null)
             ->where('panel.comprobantes', null)
+            ->where('panel.caja', null)
+            ->has('panel.recientes', 3)
             ->has('panel.cajas', 1)
             ->where('panel.stock.cantidad', 1));
 
         $this->actingAs($this->admin)->get('/dashboard')->assertInertia(fn (AssertableInertia $pagina) => $pagina
             ->where('panel.ventas.propias', false)
-            ->where('panel.negocio.ingresos', '5.00')
-            ->where('panel.negocio.egresos', '10.00')
-            ->has('panel.negocio.dias', 14)
-            ->where('panel.negocio.dias.12', ['etiqueta' => '2026-11-20', 'valor' => '19.00'])
-            ->where('panel.negocio.mas_vendidos', [['nombre' => '=Aceite', 'total' => '14.00']])
+            ->where('panel.ventas.total', '14.00')
+            ->where('panel.ventas.cantidad', 3)
+            ->where('panel.periodo', ['desde' => '2026-11-01', 'hasta' => '2026-11-21', 'escala' => 'dia'])
+            ->has('panel.serie.puntos', 21)
+            ->where('panel.serie.puntos.19', ['clave' => '2026-11-20', 'ventas' => '19.00', 'compras' => '0.00'])
+            ->where('panel.productos', [['nombre' => '=Aceite', 'total' => '14.00']])
+            ->where('panel.documentos.0', ['tipo' => '00', 'nombre' => 'Nota de venta', 'total' => '14.00', 'cantidad' => 3])
+            ->where('panel.sunat.total', 0)
             ->where('panel.comprobantes', 0));
 
+        // Hoy contra ayer: -5 frente a 19.
+        $this->actingAs($this->admin)->get('/dashboard?periodo=hoy')->assertInertia(fn (AssertableInertia $pagina) => $pagina
+            ->where('panel.ventas.total', '-5.00')
+            ->where('panel.ventas.anterior', '19.00')
+            ->where('panel.ventas.variacion', '-126.3')
+            ->where('panel.periodo.escala', 'hora')
+            ->has('panel.serie.puntos', 24)
+            ->where('panel.serie.compras', false)
+            ->where('panel.caja', ['ingresos' => '5.00', 'egresos' => '10.00']));
+
         $this->actingAs($this->usuarioConRol(RolBase::Vendedor))->get('/dashboard')->assertInertia(fn (AssertableInertia $pagina) => $pagina
-            ->where('panel.ventas', null)->where('panel.cajas', null));
+            ->where('panel.ventas', null)->where('panel.serie', null)->where('panel.recientes', null)->where('panel.cajas', null));
+    }
+
+    public function test_los_filtros_del_inicio_se_aplican_y_no_se_pueden_forzar(): void
+    {
+        $this->dosDias();
+        $otra = Sucursal::query()->create(['nombre' => 'Norte', 'cod_local' => '0002']);
+
+        // Solo boletas: ninguna; un período inventado vuelve al mes.
+        $this->actingAs($this->admin)->get('/dashboard?tipo=03&periodo=siglo')->assertInertia(fn (AssertableInertia $pagina) => $pagina
+            ->where('panel.filtros.tipo', '03')
+            ->where('panel.filtros.periodo', 'mes')
+            ->where('panel.ventas.total', '0.00')
+            ->where('panel.productos', []));
+
+        $this->actingAs($this->admin)->get('/dashboard?periodo=personalizado&desde=2026-11-20&hasta=2026-11-20')->assertInertia(fn (AssertableInertia $pagina) => $pagina
+            ->where('panel.ventas.total', '19.00')
+            ->where('panel.periodo.escala', 'hora'));
+
+        // El cajero no tiene la otra sucursal: se queda en la suya.
+        $this->actingAs($this->cajero)->get("/dashboard?sucursal={$otra->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina
+            ->where('panel.filtros.sucursal', (string) $this->principal()->id)
+            ->where('panel.sucursales', [])
+            ->where('panel.ventas.total', '14.00'));
+
+        $this->actingAs($this->admin)->get("/dashboard?sucursal={$otra->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina
+            ->where('panel.ventas.total', '0.00')
+            ->has('panel.sucursales', 2));
+
+        $this->actingAs($this->admin)->get('/dashboard?sucursal=todas')->assertInertia(fn (AssertableInertia $pagina) => $pagina
+            ->where('panel.ventas.total', '14.00')
+            ->where('panel.rendimiento.0.total', '14.00'));
     }
 
     /** Día 20: ventas de S/ 10 y S/ 9. Día 21: se devuelve la primera (una unidad ya no sirve) y se vende S/ 5. */
