@@ -36,3 +36,14 @@ export function formatearDia(fecha: string): string {
 export function formatearFecha(fecha: string): string {
     return fechas.format(new Date(fecha)).replace(/\s/g, ' ');
 }
+
+const meses = new Intl.DateTimeFormat('es-PE', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+});
+
+/** Mes sin día ("2026-12"). */
+export function formatearMes(mes: string): string {
+    return meses.format(new Date(`${mes}-01T00:00:00Z`)).replace(/\s/g, ' ');
+}

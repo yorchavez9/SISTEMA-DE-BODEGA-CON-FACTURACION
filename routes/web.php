@@ -13,6 +13,7 @@ require __DIR__.'/compras.php';
 require __DIR__.'/configuracion.php';
 require __DIR__.'/facturacion.php';
 require __DIR__.'/inventario.php';
+require __DIR__.'/reportes.php';
 require __DIR__.'/seguridad.php';
 require __DIR__.'/settings.php';
 require __DIR__.'/terceros.php';

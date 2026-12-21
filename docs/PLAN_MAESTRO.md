@@ -949,6 +949,17 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Validaciones:** rango de fechas acotado; costos solo con permiso.
 - **Aceptación:** los totales coinciden con ventas, caja y kardex del mismo período.
 - **Resultado:** información de gestión.
+- **Ajustes al implementar (2026-12-21):**
+  - Permiso nuevo `reportes.ver`, solo para el administrador al inicio. Costos y utilidad exigen además `costos.ver`; el reporte de compras entero también.
+  - Una devolución resta el día en que se hace, no el día de la venta, y a nombre de quien vendió. Así un período ya revisado no cambia.
+  - Utilidad = venta sin impuestos menos costo promedio al vender. No descuenta gastos. Lo devuelto que no vuelve al stock sigue siendo costo.
+  - El inventario se reconstruye desde el kardex, por lo que sirve para fechas pasadas.
+  - Rango máximo de 366 días. Una fecha o filtro que no sirve se reemplaza por el inicial en vez de dar error.
+  - Se puede ver una sucursal o todas las que el usuario tiene asignadas.
+  - Cada reporte se descarga en Excel con `openspout/openspout`, con la misma consulta que la pantalla. La pantalla muestra hasta 200 filas.
+  - El inicio muestra a cada usuario solo lo que podría ver en su propia pantalla. El cajero ve sus ventas, no las del negocio.
+  - El reporte de comprobantes cuenta solo el entorno en uso (pruebas o producción).
+  - Los índices nuevos por fecha no se midieron con mucho volumen: queda para la Fase 11.
 
 ### Fase 11. Pruebas, seguridad y optimización
 - **Objetivo:** confianza antes de operar.

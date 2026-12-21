@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowLeftRight,
     Boxes,
+    ChartColumn,
     CircleDollarSign,
     Contact,
     FileCheck2,
@@ -45,6 +46,7 @@ import { index as productos } from '@/routes/productos';
 import { index as transferencias } from '@/routes/transferencias';
 import { index as caja } from '@/routes/caja';
 import { index as fiados } from '@/routes/fiados';
+import { index as reportes } from '@/routes/reportes';
 import { index as vender } from '@/routes/pos';
 import { index as ventas } from '@/routes/ventas';
 import { index as roles } from '@/routes/roles';
@@ -91,6 +93,12 @@ const venta: Enlace[] = [
         href: caja(),
         icon: Wallet,
         permiso: 'ventas.cobrar',
+    },
+    {
+        title: 'Reportes',
+        href: reportes(),
+        icon: ChartColumn,
+        permiso: 'reportes.ver',
     },
 ];
 
