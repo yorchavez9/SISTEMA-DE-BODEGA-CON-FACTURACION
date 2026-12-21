@@ -19,3 +19,11 @@ export type TwoFactorSetupData = {
 export type TwoFactorSecretKey = {
     secretKey: string;
 };
+
+export type SucursalResumen = { id: number; nombre: string };
+
+/** `activa` es nula si el usuario no tiene ninguna sucursal asignada. */
+export type SucursalesCompartidas = {
+    activa: number | null;
+    disponibles: SucursalResumen[];
+};

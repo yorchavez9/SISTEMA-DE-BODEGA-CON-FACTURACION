@@ -30,7 +30,9 @@ export function NavMain({
                     <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
                             asChild
-                            isActive={isCurrentOrParentUrl(item.href)}
+                            isActive={isCurrentOrParentUrl(
+                                item.prefijo ?? item.href,
+                            )}
                             tooltip={{ children: item.title }}
                         >
                             <Link href={item.href} prefetch>

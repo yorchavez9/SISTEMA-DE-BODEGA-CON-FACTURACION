@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Actions\SincronizarPermisos;
 use App\Modules\Seguridad\Enums\RolBase;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -29,5 +30,6 @@ class DatabaseSeeder extends Seeder
             ?? User::factory()->create(['name' => $nombre, 'email' => $correo]);
 
         $usuario->syncRoles([$rol->value]);
+        $usuario->sucursales()->syncWithoutDetaching(Sucursal::query()->where('cod_local', Sucursal::COD_PRINCIPAL)->pluck('id'));
     }
 }

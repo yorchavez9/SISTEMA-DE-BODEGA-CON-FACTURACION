@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Models\User;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Actions\SincronizarPermisos;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Seguridad\Enums\RolBase;
@@ -12,6 +13,14 @@ use Spatie\Permission\Models\Role;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Con `composer dev` encendido, las páginas se pedirían al servidor de Vite.
+        config(['inertia.ssr.enabled' => false]);
+    }
+
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {
         if (! Features::enabled($feature)) {
@@ -23,7 +32,10 @@ abstract class TestCase extends BaseTestCase
     {
         app(SincronizarPermisos::class)->ejecutar();
 
-        return User::factory()->create()->assignRole($rol instanceof RolBase ? $rol->value : $rol);
+        $usuario = User::factory()->create()->assignRole($rol instanceof RolBase ? $rol->value : $rol);
+        $usuario->sucursales()->attach(Sucursal::query()->where('cod_local', Sucursal::COD_PRINCIPAL)->value('id'));
+
+        return $usuario;
     }
 
     /** Usuario con un rol propio que solo tiene los permisos indicados. */

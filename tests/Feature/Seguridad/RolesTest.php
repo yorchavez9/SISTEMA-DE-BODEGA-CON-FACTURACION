@@ -81,7 +81,7 @@ class RolesTest extends TestCase
 
         try {
             app(GuardarUsuario::class)->ejecutar(null, [
-                'name' => $unico->name, 'email' => $unico->email, 'rol' => 'Cajero', 'activo' => true,
+                'name' => $unico->name, 'email' => $unico->email, 'rol' => 'Cajero', 'activo' => true, 'sucursales' => [],
             ], $unico);
             $this->fail('Se permitió quitar al último administrador.');
         } catch (OperacionDeSeguridadInvalida) {

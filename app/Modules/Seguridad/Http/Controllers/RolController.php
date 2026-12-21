@@ -75,7 +75,7 @@ class RolController extends Controller
             }
         }
 
-        return $grupos;
+        return array_map(array_values(...), $grupos);
     }
 
     private function esAdministrador(Role $rol): bool

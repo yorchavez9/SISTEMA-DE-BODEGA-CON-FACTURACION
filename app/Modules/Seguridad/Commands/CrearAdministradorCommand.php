@@ -45,6 +45,7 @@ class CrearAdministradorCommand extends Command
             'password' => $datos['password'],
             'rol' => RolBase::Administrador->value,
             'activo' => true,
+            'sucursales' => [],
         ]);
 
         $this->info('Administrador creado.');

@@ -13,6 +13,17 @@ enum AccionAuditada: string
     case RolCreado = 'rol.creado';
     case RolActualizado = 'rol.actualizado';
     case RolEliminado = 'rol.eliminado';
+    case EmpresaActualizada = 'empresa.actualizada';
+    case TributacionActualizada = 'tributacion.actualizada';
+    case SucursalCreada = 'sucursal.creada';
+    case SucursalActualizada = 'sucursal.actualizada';
+    case SerieCreada = 'serie.creada';
+    case SerieActualizada = 'serie.actualizada';
+    case MetodoPagoCreado = 'metodo_pago.creado';
+    case MetodoPagoActualizado = 'metodo_pago.actualizado';
+    case PreferenciasActualizadas = 'preferencias.actualizadas';
+    case ConexionActualizada = 'conexion.actualizada';
+    case CredencialesReemplazadas = 'conexion.credenciales';
 
     public function etiqueta(): string
     {
@@ -26,6 +37,17 @@ enum AccionAuditada: string
             self::RolCreado => 'Rol creado',
             self::RolActualizado => 'Rol actualizado',
             self::RolEliminado => 'Rol eliminado',
+            self::EmpresaActualizada => 'Datos de la empresa actualizados',
+            self::TributacionActualizada => 'Régimen o IGV cambiado',
+            self::SucursalCreada => 'Sucursal creada',
+            self::SucursalActualizada => 'Sucursal actualizada',
+            self::SerieCreada => 'Serie creada',
+            self::SerieActualizada => 'Serie actualizada',
+            self::MetodoPagoCreado => 'Método de pago creado',
+            self::MetodoPagoActualizado => 'Método de pago actualizado',
+            self::PreferenciasActualizadas => 'Preferencias actualizadas',
+            self::ConexionActualizada => 'Conexión guardada',
+            self::CredencialesReemplazadas => 'Credenciales reemplazadas',
         };
     }
 }

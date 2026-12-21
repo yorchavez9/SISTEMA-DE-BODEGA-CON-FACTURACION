@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Modules\Configuracion\Models\Sucursal;
+use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Seguridad\Enums\Permiso;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -45,7 +47,19 @@ class HandleInertiaRequests extends Middleware
                 'rol' => $request->user()?->rol(),
                 'permisos' => $request->user() ? $this->permisos($request->user()) : [],
             ],
+            'acceso_sucursales' => $request->user() ? $this->sucursales($request->user()) : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /** @return array{activa: int|null, disponibles: array<int, array<string, mixed>>} */
+    private function sucursales(User $usuario): array
+    {
+        return [
+            'activa' => app(SucursalActiva::class)->obtener($usuario)?->id,
+            'disponibles' => $usuario->sucursalesDisponibles()
+                ->map(fn (Sucursal $sucursal): array => $sucursal->only(['id', 'nombre']))
+                ->all(),
         ];
     }
 

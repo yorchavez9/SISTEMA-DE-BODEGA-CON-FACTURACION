@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { index } from '@/routes/usuarios';
+import type { SucursalResumen } from '@/types/auth';
 import type { Paginado } from '@/types/paginacion';
 import { FormularioUsuario } from './formulario-usuario';
 import type { Usuario } from './formulario-usuario';
@@ -18,6 +19,7 @@ type Props = {
     usuarios: Paginado<Usuario>;
     filtros: { buscar: string };
     roles: string[];
+    sucursales: SucursalResumen[];
     reglasContrasena: string;
 };
 
@@ -70,6 +72,7 @@ export default function Usuarios({
     usuarios,
     filtros,
     roles,
+    sucursales,
     reglasContrasena,
 }: Props) {
     const modal = useModal<Usuario>();
@@ -117,6 +120,7 @@ export default function Usuarios({
                 <FormularioUsuario
                     usuario={modal.registro}
                     roles={roles}
+                    sucursales={sucursales}
                     reglasContrasena={reglasContrasena}
                     onCerrar={modal.cerrar}
                 />

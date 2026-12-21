@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Modules\Configuracion\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Configuracion\Actions\GuardarAuditado;
+use App\Modules\Configuracion\Enums\TipoMetodoPago;
+use App\Modules\Configuracion\Exceptions\ConfiguracionInvalida;
+use App\Modules\Configuracion\Models\Configuracion;
+use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Seguridad\Enums\AccionAuditada;
+use App\Support\Opciones;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Métodos de pago e impresión del ticket. */
+class CobroController extends Controller
+{
+    public function index(): Response
+    {
+        return Inertia::render('configuracion/cobro', [
+            'metodos' => MetodoPago::query()->orderByDesc('activo')->orderBy('id')->get()
+                ->map(fn (MetodoPago $metodo): array => [
+                    ...$metodo->only(['id', 'nombre', 'requiere_referencia', 'activo']),
+                    'tipo' => $metodo->tipo->value,
+                    'tipo_nombre' => $metodo->tipo->etiqueta(),
+                ]),
+            'tipos' => Opciones::de(TipoMetodoPago::class),
+            'impresion' => Configuracion::impresion(),
+        ]);
+    }
+
+    public function crearMetodo(Request $request, GuardarAuditado $guardar): RedirectResponse
+    {
+        return $this->guardarMetodo($request, new MetodoPago, $guardar, AccionAuditada::MetodoPagoCreado);
+    }
+
+    public function actualizarMetodo(Request $request, MetodoPago $metodo, GuardarAuditado $guardar): RedirectResponse
+    {
+        return $this->guardarMetodo($request, $metodo, $guardar, AccionAuditada::MetodoPagoActualizado);
+    }
+
+    public function impresion(Request $request, GuardarAuditado $guardar): RedirectResponse
+    {
+        $valor = $request->validate([
+            'ancho_mm' => ['required', 'integer', Rule::in([58, 80])],
+            'mensaje' => ['nullable', 'string', 'max:200'],
+            'automatica' => ['required', 'boolean'],
+        ]);
+
+        $guardar->ejecutar(
+            $request->user(),
+            Configuracion::query()->firstOrNew(['clave' => Configuracion::IMPRESION]),
+            ['valor' => [
+                'ancho_mm' => (int) $valor['ancho_mm'],
+                'mensaje' => $valor['mensaje'] ?? '',
+                'automatica' => (bool) $valor['automatica'],
+            ]],
+            AccionAuditada::PreferenciasActualizadas,
+            'Impresión',
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Impresión guardada.']);
+
+        return back();
+    }
+
+    private function guardarMetodo(Request $request, MetodoPago $metodo, GuardarAuditado $guardar, AccionAuditada $accion): RedirectResponse
+    {
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'max:50', Rule::unique('metodos_pago')->ignore($metodo)],
+            'tipo' => ['required', Rule::enum(TipoMetodoPago::class)],
+            'requiere_referencia' => ['required', 'boolean'],
+            'activo' => ['required', 'boolean'],
+        ]);
+
+        $guardar->ejecutar($request->user(), $metodo, $datos, $accion, $datos['nombre'], function (): void {
+            if (MetodoPago::query()->where('activo', true)->doesntExist()) {
+                throw new ConfiguracionInvalida('Debe quedar al menos un método de pago activo.');
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Método de pago guardado.']);
+
+        return back();
+    }
+}

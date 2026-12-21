@@ -4,6 +4,7 @@ namespace App\Modules\Seguridad\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Actions\GuardarUsuario;
 use App\Modules\Seguridad\Http\Requests\GuardarUsuarioRequest;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,7 @@ class UsuarioController extends Controller
         return Inertia::render('seguridad/usuarios/index', [
             'filtros' => ['buscar' => $buscar],
             'usuarios' => User::query()
-                ->with('roles.permissions')
+                ->with(['roles.permissions', 'sucursales'])
                 ->when($buscar !== '', fn ($consulta) => $consulta->whereAny(['name', 'email'], 'like', '%'.addcslashes($buscar, '%_\\').'%'))
                 ->orderByDesc('activo')
                 ->orderBy('name')
@@ -36,12 +37,14 @@ class UsuarioController extends Controller
                     'correo' => $usuario->email,
                     'rol' => $usuario->rol(),
                     'activo' => $usuario->activo,
+                    'sucursales' => $usuario->sucursales->modelKeys(),
                     'editable' => Gate::allows('update', $usuario),
                 ]),
             'roles' => Role::query()->with('permissions')->orderBy('id')->get()
                 ->filter(fn (Role $rol): bool => Gate::allows('asignar', $rol))
                 ->pluck('name')
                 ->values(),
+            'sucursales' => $request->user()?->sucursalesDisponibles()->map(fn (Sucursal $sucursal): array => $sucursal->only(['id', 'nombre'])),
             'reglasContrasena' => Password::defaults()->toPasswordRulesString(),
         ]);
     }

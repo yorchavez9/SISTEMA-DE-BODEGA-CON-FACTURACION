@@ -1,4 +1,4 @@
-import type { Auth } from '@/types/auth';
+import type { Auth, SucursalesCompartidas } from '@/types/auth';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -11,6 +11,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            acceso_sucursales: SucursalesCompartidas | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

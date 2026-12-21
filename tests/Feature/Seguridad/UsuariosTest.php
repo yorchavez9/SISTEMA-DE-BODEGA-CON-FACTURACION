@@ -3,6 +3,7 @@
 namespace Tests\Feature\Seguridad;
 
 use App\Models\User;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Seguridad\Enums\RolBase;
@@ -168,6 +169,7 @@ class UsuariosTest extends TestCase
             'email' => 'rosa@bodega.pe',
             'rol' => 'Cajero',
             'activo' => true,
+            'sucursales' => [Sucursal::query()->value('id')],
             'password' => 'clave-segura',
             'password_confirmation' => 'clave-segura',
             ...$cambios,

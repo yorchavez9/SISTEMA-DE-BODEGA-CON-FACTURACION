@@ -5,9 +5,11 @@ namespace App\Modules\Seguridad\Http\Requests;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\User;
+use App\Modules\Seguridad\Enums\RolBase;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
 
@@ -37,6 +39,9 @@ class GuardarUsuarioRequest extends FormRequest
             ...$this->profileRules($this->usuario()?->id),
             'password' => $this->usuario() ? ['nullable', 'string', Password::default(), 'confirmed'] : $this->passwordRules(),
             'activo' => ['required', 'boolean'],
+            // El administrador trabaja en todas; a los demás se les asigna al menos una.
+            'sucursales' => ['array', Rule::requiredIf($this->input('rol') !== RolBase::Administrador->value)],
+            'sucursales.*' => ['integer', Rule::in($this->user()?->sucursalesDisponibles()->modelKeys() ?? [])],
             'rol' => ['required', 'string', function (string $atributo, mixed $valor, Closure $fallar): void {
                 $rol = Role::query()->where('name', $valor)->first();
 
@@ -47,7 +52,7 @@ class GuardarUsuarioRequest extends FormRequest
         ];
     }
 
-    /** @return array{name: string, email: string, password: string|null, rol: string, activo: bool} */
+    /** @return array{name: string, email: string, password: string|null, rol: string, activo: bool, sucursales: list<int>} */
     public function datos(): array
     {
         return [
@@ -56,6 +61,7 @@ class GuardarUsuarioRequest extends FormRequest
             'password' => $this->filled('password') ? $this->string('password')->toString() : null,
             'rol' => $this->string('rol')->toString(),
             'activo' => $this->boolean('activo'),
+            'sucursales' => array_values(array_unique(array_map(intval(...), $this->array('sucursales')))),
         ];
     }
 

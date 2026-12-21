@@ -55,6 +55,10 @@ function mostrar(valor: unknown): string {
         return valor.length ? valor.join(', ') : 'ninguno';
     }
 
+    if (typeof valor === 'object' && valor !== null) {
+        return Object.values(valor).map(mostrar).join(', ');
+    }
+
     return typeof valor === 'string' || typeof valor === 'number'
         ? String(valor)
         : '—';
@@ -65,7 +69,8 @@ function Cambios({ antes, despues }: { antes: Valores; despues: Valores }) {
         <ul className="space-y-0.5 text-muted-foreground">
             {Object.entries(despues ?? {}).map(([campo, valor]) => (
                 <li key={campo}>
-                    {campo}: {antes && `${mostrar(antes[campo])} → `}
+                    {campo.replaceAll('_', ' ')}:{' '}
+                    {antes && `${mostrar(antes[campo])} → `}
                     <span className="text-foreground">{mostrar(valor)}</span>
                 </li>
             ))}

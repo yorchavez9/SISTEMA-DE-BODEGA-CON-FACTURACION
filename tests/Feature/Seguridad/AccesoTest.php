@@ -58,6 +58,11 @@ class AccesoTest extends TestCase
             'usuarios' => ['/usuarios'],
             'roles' => ['/roles'],
             'actividad' => ['/actividad'],
+            'empresa' => ['/configuracion/empresa'],
+            'sucursales' => ['/configuracion/sucursales'],
+            'comprobantes' => ['/configuracion/comprobantes'],
+            'cobro' => ['/configuracion/cobro'],
+            'conexiones' => ['/configuracion/conexiones'],
         ];
     }
 

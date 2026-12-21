@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Enums\RolBase;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -19,6 +22,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property string $password
  * @property bool $activo
+ * @property int|null $sucursal_id Última sucursal en la que trabajó.
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -45,6 +49,24 @@ class User extends Authenticatable
     public function esAdministrador(): bool
     {
         return $this->hasRole(RolBase::Administrador->value);
+    }
+
+    /** @return BelongsToMany<Sucursal, $this> */
+    public function sucursales(): BelongsToMany
+    {
+        return $this->belongsToMany(Sucursal::class);
+    }
+
+    /**
+     * Sucursales activas en las que puede trabajar. El administrador, en todas.
+     *
+     * @return Collection<int, Sucursal>
+     */
+    public function sucursalesDisponibles(): Collection
+    {
+        $consulta = $this->esAdministrador() ? Sucursal::query() : $this->sucursales();
+
+        return $consulta->where('activa', true)->orderBy('cod_local')->get();
     }
 
     /** @return list<string> */

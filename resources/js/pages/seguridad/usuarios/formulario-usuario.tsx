@@ -1,18 +1,13 @@
 import { useForm } from '@inertiajs/react';
 import PasswordInput from '@/components/password-input';
+import InputError from '@/components/input-error';
 import { Campo } from '@/components/shared/campo';
+import { Casilla } from '@/components/shared/casilla';
 import { alGuardar, Formulario } from '@/components/shared/modal';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Seleccion } from '@/components/shared/seleccion';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { store, update } from '@/routes/usuarios';
+import type { SucursalResumen } from '@/types/auth';
 
 export type Usuario = {
     id: number;
@@ -20,12 +15,14 @@ export type Usuario = {
     correo: string;
     rol: string | null;
     activo: boolean;
+    sucursales: number[];
     editable: boolean;
 };
 
 type Props = {
     usuario: Usuario | null;
     roles: string[];
+    sucursales: SucursalResumen[];
     reglasContrasena: string;
     onCerrar: () => void;
 };
@@ -33,6 +30,7 @@ type Props = {
 export function FormularioUsuario({
     usuario,
     roles,
+    sucursales,
     reglasContrasena,
     onCerrar,
 }: Props) {
@@ -41,9 +39,20 @@ export function FormularioUsuario({
         email: usuario?.correo ?? '',
         rol: usuario?.rol ?? '',
         activo: usuario?.activo ?? true,
+        sucursales: usuario
+            ? usuario.sucursales.filter((id) =>
+                  sucursales.some((sucursal) => sucursal.id === id),
+              )
+            : sucursales.length === 1
+              ? [sucursales[0].id]
+              : [],
         password: '',
         password_confirmation: '',
     });
+
+    const errorSucursales = Object.entries(errors).find(([campo]) =>
+        campo.startsWith('sucursales'),
+    )?.[1];
 
     const guardar = () =>
         submit(usuario ? update(usuario.id) : store(), {
@@ -69,23 +78,17 @@ export function FormularioUsuario({
                         required
                     />
                 </Campo>
-                <Campo id="rol" etiqueta="Rol" error={errors.rol}>
-                    <Select
-                        value={data.rol}
-                        onValueChange={(rol) => setData('rol', rol)}
-                    >
-                        <SelectTrigger id="rol" className="w-full">
-                            <SelectValue placeholder="Elige un rol" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {roles.map((rol) => (
-                                <SelectItem key={rol} value={rol}>
-                                    {rol}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Campo>
+                <Seleccion
+                    id="rol"
+                    etiqueta="Rol"
+                    error={errors.rol}
+                    valor={data.rol}
+                    onCambiar={(rol) => setData('rol', rol)}
+                    opciones={roles.map((rol) => ({
+                        valor: rol,
+                        etiqueta: rol,
+                    }))}
+                />
             </div>
             <Campo
                 id="email"
@@ -140,24 +143,41 @@ export function FormularioUsuario({
                     cambias, se cerrarán sus sesiones.
                 </p>
             )}
-            <Label
-                htmlFor="activo"
-                className="flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-accent/50 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5"
-            >
-                <Checkbox
-                    id="activo"
-                    checked={data.activo}
-                    onCheckedChange={(valor) =>
-                        setData('activo', valor === true)
-                    }
-                />
-                <span className="space-y-1">
-                    <span className="block">Usuario activo</span>
-                    <span className="block font-normal text-muted-foreground">
-                        Puede iniciar sesión y usar el sistema.
-                    </span>
-                </span>
-            </Label>
+            {data.rol && data.rol !== 'Administrador' && (
+                <fieldset className="space-y-2">
+                    <legend className="mb-2 text-sm font-medium">
+                        Sucursales donde trabaja
+                    </legend>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        {sucursales.map(({ id, nombre }) => (
+                            <Casilla
+                                key={id}
+                                id={`sucursal-${id}`}
+                                etiqueta={nombre}
+                                marcada={data.sucursales.includes(id)}
+                                onCambiar={(marcada) =>
+                                    setData(
+                                        'sucursales',
+                                        marcada
+                                            ? [...data.sucursales, id]
+                                            : data.sucursales.filter(
+                                                  (otra) => otra !== id,
+                                              ),
+                                    )
+                                }
+                            />
+                        ))}
+                    </div>
+                    <InputError message={errorSucursales} />
+                </fieldset>
+            )}
+            <Casilla
+                id="activo"
+                etiqueta="Usuario activo"
+                ayuda="Puede iniciar sesión y usar el sistema."
+                marcada={data.activo}
+                onCambiar={(activo) => setData('activo', activo)}
+            />
         </Formulario>
     );
 }

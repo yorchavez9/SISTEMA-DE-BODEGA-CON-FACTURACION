@@ -1,5 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { History, LayoutGrid, ShieldCheck, Users } from 'lucide-react';
+import {
+    History,
+    LayoutGrid,
+    Settings,
+    ShieldCheck,
+    Users,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -14,6 +20,8 @@ import {
 } from '@/components/ui/sidebar';
 import { usePermisos } from '@/hooks/use-permisos';
 import { dashboard } from '@/routes';
+import { index as conexiones } from '@/routes/conexiones';
+import { edit as empresa } from '@/routes/configuracion/empresa';
 import { index as actividad } from '@/routes/actividad';
 import { index as roles } from '@/routes/roles';
 import { index as usuarios } from '@/routes/usuarios';
@@ -52,6 +60,21 @@ const administracion: Enlace[] = [
 
 export function AppSidebar() {
     const puede = usePermisos();
+    const destino = puede('configuracion.gestionar')
+        ? empresa()
+        : puede('conexiones.gestionar')
+          ? conexiones()
+          : null;
+    const configuracion: NavItem[] = destino
+        ? [
+              {
+                  title: 'Configuración',
+                  href: destino,
+                  icon: Settings,
+                  prefijo: '/configuracion',
+              },
+          ]
+        : [];
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -71,9 +94,12 @@ export function AppSidebar() {
                 <NavMain titulo="Menú" items={mainNavItems} />
                 <NavMain
                     titulo="Administración"
-                    items={administracion.filter(({ permiso }) =>
-                        puede(permiso),
-                    )}
+                    items={[
+                        ...administracion.filter(({ permiso }) =>
+                            puede(permiso),
+                        ),
+                        ...configuracion,
+                    ]}
                 />
             </SidebarContent>
 

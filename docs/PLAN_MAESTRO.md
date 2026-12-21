@@ -829,6 +829,12 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Validaciones:** RUC válido, formato de serie según tipo, HTTPS.
 - **Aceptación:** las conexiones se prueban y ningún secreto aparece en HTML, props ni logs; un usuario no accede a una sucursal que no tiene asignada; con Nuevo RUS el IGV queda en 0.
 - **Resultado:** sistema configurable sin tocar código.
+- **Ajustes al implementar (2026-12-21):**
+  - La última sucursal usada se guarda en `users.sucursal_id` en lugar de `sucursal_user.predeterminada`. La activa pertenece a cada sesión.
+  - Los datos iniciales (empresa vacía, sucursal Principal 0000 y métodos de pago) los crea la migración.
+  - El efectivo se reconoce por el tipo del método de pago; no hace falta `afecta_efectivo`.
+  - Cambiar la dirección de la API obliga a escribir de nuevo las credenciales.
+  - Pendiente para la Fase 9: enviar a la API los datos de empresa, logo, sucursales y series; bloquear el cambio de régimen con comprobantes sin emitir y el de series ya usadas.
 
 ### Fase 4. Productos e inventario
 - **Objetivo:** catálogo y stock confiables.

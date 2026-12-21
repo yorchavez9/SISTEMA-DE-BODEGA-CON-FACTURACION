@@ -17,7 +17,7 @@ class GuardarUsuario
 
     /**
      * @param  User|null  $actor  Nulo cuando lo ejecuta el sistema desde la consola.
-     * @param  array{name: string, email: string, password?: string|null, rol: string, activo: bool}  $datos
+     * @param  array{name: string, email: string, password?: string|null, rol: string, activo: bool, sucursales: list<int>}  $datos
      */
     public function ejecutar(?User $actor, array $datos, ?User $usuario = null): User
     {
@@ -50,6 +50,7 @@ class GuardarUsuario
 
             $usuario->save();
             $usuario->syncRoles([$datos['rol']]);
+            $usuario->sucursales()->sync($this->sucursales($actor, $usuario, $datos['sucursales']));
 
             $despues = $this->resumen($usuario);
 
@@ -75,12 +76,26 @@ class GuardarUsuario
         });
     }
 
+    /**
+     * Conserva las asignaciones que quien edita no puede ver.
+     *
+     * @param  list<int>  $elegidas
+     * @return list<int>
+     */
+    private function sucursales(?User $actor, User $usuario, array $elegidas): array
+    {
+        $alcance = $actor?->sucursalesDisponibles()->modelKeys() ?? $elegidas;
+        $ajenas = $usuario->sucursales()->whereNotIn('sucursales.id', $alcance)->pluck('sucursales.id')->all();
+
+        return array_values([...$elegidas, ...$ajenas]);
+    }
+
     private function quedaAdministrador(): bool
     {
         return User::role(RolBase::Administrador->value)->where('activo', true)->exists();
     }
 
-    /** @return array{nombre: string, correo: string, rol: string|null, activo: bool} */
+    /** @return array{nombre: string, correo: string, rol: string|null, activo: bool, sucursales: list<string>} */
     private function resumen(User $usuario): array
     {
         return [
@@ -88,6 +103,7 @@ class GuardarUsuario
             'correo' => $usuario->email,
             'rol' => $usuario->rol(),
             'activo' => $usuario->activo,
+            'sucursales' => array_values($usuario->sucursales()->orderBy('cod_local')->pluck('nombre')->all()),
         ];
     }
 }
