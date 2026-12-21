@@ -68,7 +68,7 @@ function leerAbiertos(): string[] {
 
 /** Activo: verde primario y peso medio; lo demás, neutro. */
 const activo =
-    'data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:hover:bg-primary/15 data-[active=true]:hover:text-primary';
+    'data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary-texto data-[active=true]:hover:bg-primary/15 data-[active=true]:hover:text-primary-texto';
 
 /** Navegación por secciones; los módulos se despliegan en submenús. */
 export function NavMain({ secciones }: { secciones: Seccion[] }) {
@@ -170,7 +170,7 @@ export function NavMain({ secciones }: { secciones: Seccion[] }) {
                             key={enlace.titulo}
                             asChild
                             data-active={esActual(enlace)}
-                            className="cursor-pointer data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&_svg]:text-primary"
+                            className="cursor-pointer data-[active=true]:font-medium data-[active=true]:text-primary-texto data-[active=true]:[&_svg]:text-primary"
                         >
                             <Link href={enlace.href} prefetch>
                                 <enlace.icono />

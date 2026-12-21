@@ -15,7 +15,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
             <Head title="Recuperar contraseña" />
 
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-primary">
+                <div className="mb-4 text-center text-sm font-medium text-primary-texto">
                     {status}
                 </div>
             )}

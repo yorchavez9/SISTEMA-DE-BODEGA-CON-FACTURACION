@@ -104,7 +104,7 @@ function Sugerencia({ linea }: { linea: Linea }) {
 
     return (
         escala && (
-            <span className="block text-xs font-medium text-primary">
+            <span className="block text-xs font-medium text-primary-texto">
                 Desde {formatearCantidad(escala.desde)}:{' '}
                 {formatearSoles(escala.precio)} c/u
             </span>

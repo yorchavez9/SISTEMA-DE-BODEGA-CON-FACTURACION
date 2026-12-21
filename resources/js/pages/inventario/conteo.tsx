@@ -83,7 +83,7 @@ function Diferencia({ valor }: { valor: string | null }) {
             className={cn(
                 'font-medium tabular-nums',
                 numero < 0 && 'text-destructive',
-                numero > 0 && 'text-primary',
+                numero > 0 && 'text-primary-texto',
             )}
         >
             {numero > 0 ? '+' : ''}

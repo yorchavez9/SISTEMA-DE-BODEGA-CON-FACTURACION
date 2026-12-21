@@ -254,7 +254,7 @@ function Tarjeta({
                             {formatearSoles(producto.precio)}
                         </span>
                         {producto.escalas[0] && (
-                            <span className="text-xs font-medium text-primary">
+                            <span className="text-xs font-medium text-primary-texto">
                                 {formatearCantidad(producto.escalas[0].desde)}+
                                 a {formatearSoles(producto.escalas[0].precio)}
                             </span>

@@ -157,43 +157,43 @@
 :root {
     --radius: 0.625rem;
 
-    --background: oklch(0.985 0.002 155);
-    --foreground: oklch(0.21 0.006 155);
-    --card: oklch(0.965 0.003 155);
-    --card-foreground: oklch(0.21 0.006 155);
-    --popover: oklch(0.995 0.001 155);
-    --popover-foreground: oklch(0.21 0.006 155);
+    --background: oklch(0.985 0.002 55);
+    --foreground: oklch(0.21 0.006 55);
+    --card: oklch(0.965 0.003 55);
+    --card-foreground: oklch(0.21 0.006 55);
+    --popover: oklch(0.995 0.001 55);
+    --popover-foreground: oklch(0.21 0.006 55);
 
-    --primary: oklch(0.5 0.12 155);
-    --primary-foreground: oklch(0.985 0.002 155);
+    --primary: oklch(0.742 0.179 53.8);
+    --primary-foreground: oklch(0.2 0.03 50);
     /* El verde como texto sobre fondos teñidos: legible en letra chica. */
-    --primary-texto: oklch(0.42 0.1 155);
+    --primary-texto: oklch(0.52 0.15 48);
     /* Al pasar el cursor el acento gana contraste, no lo pierde. */
-    --primary-hover: oklch(0.45 0.115 155);
-    --secondary: oklch(0.945 0.004 155);
-    --secondary-foreground: oklch(0.25 0.006 155);
-    --muted: oklch(0.955 0.003 155);
-    --muted-foreground: oklch(0.5 0.008 155);
-    --accent: oklch(0.94 0.004 155);
-    --accent-foreground: oklch(0.21 0.006 155);
+    --primary-hover: oklch(0.7 0.18 50);
+    --secondary: oklch(0.945 0.004 55);
+    --secondary-foreground: oklch(0.25 0.006 55);
+    --muted: oklch(0.955 0.003 55);
+    --muted-foreground: oklch(0.5 0.008 55);
+    --accent: oklch(0.94 0.004 55);
+    --accent-foreground: oklch(0.21 0.006 55);
     --destructive: oklch(0.577 0.215 27.325);
     --destructive-foreground: oklch(0.52 0.2 27.325);
 
     /* Advertencias (stock bajo): ámbar, siempre con texto. */
-    --aviso: oklch(0.77 0.16 70);
-    --aviso-foreground: oklch(0.5 0.12 60);
+    --aviso: oklch(0.85 0.16 95);
+    --aviso-foreground: oklch(0.48 0.1 90);
 
     /* Líneas: solo donde ordenan datos (filas de tablas). */
-    --border: oklch(0.93 0.003 155);
+    --border: oklch(0.93 0.003 55);
     /* Fondo de los campos de formulario. */
-    --input: oklch(0.94 0.004 155);
-    --ring: oklch(0.5 0.12 155);
+    --input: oklch(0.94 0.004 55);
+    --ring: oklch(0.742 0.179 53.8);
 
-    --chart-1: oklch(0.5 0.12 155);
-    --chart-2: oklch(0.7 0.1 155);
-    --chart-3: oklch(0.6 0.01 155);
-    --chart-4: oklch(0.8 0.06 155);
-    --chart-5: oklch(0.4 0.08 155);
+    --chart-1: oklch(0.742 0.179 53.8);
+    --chart-2: oklch(0.82 0.12 65);
+    --chart-3: oklch(0.6 0.01 55);
+    --chart-4: oklch(0.88 0.07 70);
+    --chart-5: oklch(0.58 0.15 45);
 
     --sidebar: var(--background);
     --sidebar-foreground: var(--foreground);
@@ -210,38 +210,38 @@
 }
 
 .dark {
-    --background: oklch(0.17 0.004 155);
-    --foreground: oklch(0.955 0.003 155);
-    --card: oklch(0.2 0.005 155);
-    --card-foreground: oklch(0.955 0.003 155);
-    --popover: oklch(0.215 0.005 155);
-    --popover-foreground: oklch(0.955 0.003 155);
+    --background: oklch(0.17 0.004 55);
+    --foreground: oklch(0.955 0.003 55);
+    --card: oklch(0.2 0.005 55);
+    --card-foreground: oklch(0.955 0.003 55);
+    --popover: oklch(0.215 0.005 55);
+    --popover-foreground: oklch(0.955 0.003 55);
 
-    --primary: oklch(0.72 0.15 155);
-    --primary-foreground: oklch(0.17 0.004 155);
-    --primary-texto: oklch(0.8 0.14 155);
-    --primary-hover: oklch(0.77 0.15 155);
-    --secondary: oklch(0.245 0.005 155);
-    --secondary-foreground: oklch(0.955 0.003 155);
-    --muted: oklch(0.225 0.005 155);
-    --muted-foreground: oklch(0.7 0.008 155);
-    --accent: oklch(0.25 0.006 155);
-    --accent-foreground: oklch(0.955 0.003 155);
+    --primary: oklch(0.742 0.179 53.8);
+    --primary-foreground: oklch(0.17 0.004 55);
+    --primary-texto: oklch(0.8 0.14 60);
+    --primary-hover: oklch(0.78 0.16 56);
+    --secondary: oklch(0.245 0.005 55);
+    --secondary-foreground: oklch(0.955 0.003 55);
+    --muted: oklch(0.225 0.005 55);
+    --muted-foreground: oklch(0.7 0.008 55);
+    --accent: oklch(0.25 0.006 55);
+    --accent-foreground: oklch(0.955 0.003 55);
     --destructive: oklch(0.55 0.17 25.7);
     --destructive-foreground: oklch(0.72 0.17 25.3);
 
-    --aviso: oklch(0.77 0.16 70);
-    --aviso-foreground: oklch(0.82 0.13 75);
+    --aviso: oklch(0.85 0.16 95);
+    --aviso-foreground: oklch(0.88 0.14 95);
 
-    --border: oklch(0.255 0.005 155);
-    --input: oklch(0.24 0.006 155);
-    --ring: oklch(0.72 0.15 155);
+    --border: oklch(0.255 0.005 55);
+    --input: oklch(0.24 0.006 55);
+    --ring: oklch(0.742 0.179 53.8);
 
-    --chart-1: oklch(0.72 0.15 155);
-    --chart-2: oklch(0.55 0.1 155);
-    --chart-3: oklch(0.6 0.01 155);
-    --chart-4: oklch(0.82 0.08 155);
-    --chart-5: oklch(0.45 0.08 155);
+    --chart-1: oklch(0.742 0.179 53.8);
+    --chart-2: oklch(0.6 0.15 48);
+    --chart-3: oklch(0.6 0.01 55);
+    --chart-4: oklch(0.85 0.1 65);
+    --chart-5: oklch(0.5 0.13 45);
 
     --sombra-flotante:
         0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -8px oklch(0 0 0 / 0.55);
