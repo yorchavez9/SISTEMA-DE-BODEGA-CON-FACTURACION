@@ -64,6 +64,7 @@ type Devolucion = {
 export type Venta = {
     id: number;
     nombre: string;
+    es_deuda_anterior: boolean;
     documento: string;
     sin_emitir: boolean;
     comprobante: ComprobanteVenta | null;
@@ -72,7 +73,7 @@ export type Venta = {
     usuario: string;
     fecha: string;
     vence_el: string | null;
-    estado: 'pagada' | 'fiada' | 'devuelta' | 'devuelta_parcial';
+    estado: 'pagada' | 'fiada' | 'devuelta' | 'devuelta_parcial' | 'anulada';
     subtotal: string;
     descuento: string;
     impuestos: string;
@@ -234,13 +235,20 @@ export function DetalleVenta({
                     ...(venta.modo_envio
                         ? [['Envío', venta.modo_envio] as [string, string]]
                         : []),
-                    ['Subtotal', formatearSoles(venta.subtotal)],
-                    ['Impuestos', formatearSoles(venta.impuestos)],
+                    ...(venta.es_deuda_anterior
+                        ? []
+                        : ([
+                              ['Subtotal', formatearSoles(venta.subtotal)],
+                              ['Impuestos', formatearSoles(venta.impuestos)],
+                          ] as [string, string][])),
                     ...opcional('ICBPER', venta.icbper),
                     ...opcional('Descuento incluido', venta.descuento),
                     ['Total', formatearSoles(venta.total)],
                     ...opcional('Redondeo a su favor', venta.redondeo),
-                    ...opcional('Devuelto', venta.devuelto),
+                    ...opcional(
+                        venta.es_deuda_anterior ? 'Anulado' : 'Devuelto',
+                        venta.devuelto,
+                    ),
                     ...opcional('Falta pagar', venta.saldo),
                     ...(venta.vence_el && Number(venta.saldo) > 0
                         ? [
@@ -252,11 +260,13 @@ export function DetalleVenta({
                         : []),
                 ]}
             />
-            <DataTable
-                columnas={columnasDetalle}
-                filas={venta.detalles}
-                claveFila={(fila) => fila.id}
-            />
+            {!venta.es_deuda_anterior && (
+                <DataTable
+                    columnas={columnasDetalle}
+                    filas={venta.detalles}
+                    claveFila={(fila) => fila.id}
+                />
+            )}
             <DataTable
                 columnas={columnas}
                 filas={movimientosDe(venta)}

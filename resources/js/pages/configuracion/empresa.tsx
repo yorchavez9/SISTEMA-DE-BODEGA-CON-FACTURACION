@@ -107,7 +107,8 @@ function FormularioLogo({ onCerrar }: { onCerrar: () => void }) {
 
     return (
         <Formulario
-            procesando={processing || !data.logo}
+            procesando={processing}
+            incompleto={!data.logo}
             accion="Subir logo"
             onGuardar={() =>
                 submit(guardarLogo(), {

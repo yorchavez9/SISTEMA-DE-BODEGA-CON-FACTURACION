@@ -39,6 +39,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:'.Permiso::VentasDevolver->value)->group(function () {
         Route::post('ventas/{venta}/devolver', [VentaController::class, 'devolver'])->name('ventas.devolver');
+        Route::post('ventas/{venta}/anular-deuda', [VentaController::class, 'anularDeuda'])->name('ventas.anular-deuda');
         Route::post('abonos/{abono}/anular', [FiadoController::class, 'anular'])->name('abonos.anular');
     });
 

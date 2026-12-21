@@ -51,10 +51,16 @@ export async function pedir<Respuesta>(
             method: method.toUpperCase(),
             headers: {
                 Accept: 'application/json',
-                'Content-Type': 'application/json',
+                // Con un archivo, el navegador pone el tipo y su separador.
+                ...(datos instanceof FormData
+                    ? {}
+                    : { 'Content-Type': 'application/json' }),
                 'X-XSRF-TOKEN': csrf(),
             },
-            body: datos === undefined ? undefined : JSON.stringify(datos),
+            body:
+                datos === undefined || datos instanceof FormData
+                    ? datos
+                    : JSON.stringify(datos),
             signal,
         });
     } catch (error) {

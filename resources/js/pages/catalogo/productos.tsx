@@ -1,9 +1,10 @@
 import { router } from '@inertiajs/react';
-import { Package, Plus } from 'lucide-react';
+import { FileSpreadsheet, Package, Plus } from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
+import { ImportarExcel } from '@/components/importar-excel';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Paginacion } from '@/components/shared/paginacion';
@@ -25,6 +26,7 @@ type Props = OpcionesProducto & {
 
 export default function Productos({ productos, filtros, ...opciones }: Props) {
     const modal = useModal<Producto>();
+    const importacion = useModal();
     const gestiona = usePermisos()('productos.gestionar');
 
     const filtrar = (cambio: Partial<Filtros>) =>
@@ -99,9 +101,17 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
             descripcion="Catálogo y precios, comunes a todas las sucursales"
             acciones={
                 gestiona && (
-                    <Button onClick={() => modal.abrir()}>
-                        <Plus /> Nuevo producto
-                    </Button>
+                    <>
+                        <Button
+                            variant="outline"
+                            onClick={() => importacion.abrir()}
+                        >
+                            <FileSpreadsheet /> Cargar desde Excel
+                        </Button>
+                        <Button onClick={() => modal.abrir()}>
+                            <Plus /> Nuevo producto
+                        </Button>
+                    </>
                 )
             }
         >
@@ -153,6 +163,16 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
                     opciones={opciones}
                     onCerrar={modal.cerrar}
                 />
+            </Modal>
+            <Modal
+                abierto={importacion.abierto}
+                onCerrar={importacion.cerrar}
+                icono={FileSpreadsheet}
+                amplio
+                titulo="Cargar desde Excel"
+                descripcion="Productos nuevos, con su stock y su costo"
+            >
+                <ImportarExcel tipo="productos" onCerrar={importacion.cerrar} />
             </Modal>
         </Pagina>
     );

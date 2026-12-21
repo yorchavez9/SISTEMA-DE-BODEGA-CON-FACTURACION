@@ -13,7 +13,9 @@ use Illuminate\Validation\Validator;
 
 class GuardarProductoRequest extends FormRequest
 {
-    private const string FORMATO_CODIGO = 'regex:/^[A-Za-z0-9.\-]+$/D';
+    public const string FORMATO_CODIGO = 'regex:/^[A-Za-z0-9.\-]+$/D';
+
+    public const array PRECIO = ['required', 'decimal:0,2', 'min:0.01', 'max:999999.99'];
 
     protected function prepareForValidation(): void
     {
@@ -25,8 +27,6 @@ class GuardarProductoRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $precio = ['required', 'decimal:0,2', 'min:0.01', 'max:999999.99'];
-
         return [
             'codigo_interno' => ['nullable', 'string', 'max:30', self::FORMATO_CODIGO, Rule::unique('productos')->ignore($this->producto())],
             'nombre' => ['required', 'string', 'max:200'],
@@ -35,7 +35,7 @@ class GuardarProductoRequest extends FormRequest
             'unidad_id' => ['required', 'integer', Rule::exists('unidades_medida', 'id')],
             'tip_afe_igv' => ['required', Rule::enum(AfectacionIgv::class)],
             'afecto_icbper' => ['required', 'boolean'],
-            'precio_venta' => $precio,
+            'precio_venta' => self::PRECIO,
             'es_servicio' => ['required', 'boolean'],
             'activo' => ['required', 'boolean'],
             'codigos' => ['present', 'array', 'max:20'],
@@ -45,7 +45,7 @@ class GuardarProductoRequest extends FormRequest
             'presentaciones.*.nombre' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
             'presentaciones.*.unidad_id' => ['required', 'integer', Rule::exists('unidades_medida', 'id')],
             'presentaciones.*.factor' => ['required', 'decimal:0,3', 'gt:0', 'max:99999'],
-            'presentaciones.*.precio_venta' => $precio,
+            'presentaciones.*.precio_venta' => self::PRECIO,
             'presentaciones.*.codigo' => ['nullable', 'string', 'max:50', self::FORMATO_CODIGO],
         ];
     }

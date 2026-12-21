@@ -39,9 +39,13 @@ class DevolverVenta
     /** @param  list<array{detalle_id: int, cantidad: Cantidad, reingresa: bool}>  $lineas */
     public function ejecutar(User $usuario, Venta $venta, array $lineas, string $motivo, ?MetodoPago $metodo): Devolucion
     {
+        if ($venta->es_deuda_anterior) {
+            throw new OperacionDeVentaInvalida('Una deuda anterior no tiene productos que devolver.');
+        }
+
         // El administrador suele devolver sin tener caja propia: sale de la que cobró.
         $sesion = $this->cajas->abierta($usuario, $venta->sucursal)
-            ?? ($venta->sesion->cerrada_at === null ? $venta->sesion : null);
+            ?? ($venta->sesion?->cerrada_at === null ? $venta->sesion : null);
 
         return DB::transaction(function () use ($usuario, $venta, $lineas, $motivo, $metodo, $sesion): Devolucion {
             $sesion = $sesion === null ? null : $this->cajas->bloquear($sesion);

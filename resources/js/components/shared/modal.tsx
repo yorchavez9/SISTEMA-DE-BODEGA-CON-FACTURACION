@@ -65,6 +65,8 @@ export function Modal({
 type FormularioProps = {
     onGuardar: () => void;
     procesando: boolean;
+    /** Falta algo para poder guardar. */
+    incompleto?: boolean;
     accion?: string;
     children: ReactNode;
 };
@@ -73,6 +75,7 @@ type FormularioProps = {
 export function Formulario({
     onGuardar,
     procesando,
+    incompleto = false,
     accion = 'Guardar',
     children,
 }: FormularioProps) {
@@ -94,7 +97,7 @@ export function Formulario({
                         Cancelar
                     </Button>
                 </DialogClose>
-                <Button type="submit" disabled={procesando}>
+                <Button type="submit" disabled={procesando || incompleto}>
                     {procesando && <Spinner />}
                     {accion}
                 </Button>

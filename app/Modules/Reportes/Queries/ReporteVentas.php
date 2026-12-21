@@ -97,6 +97,7 @@ class ReporteVentas implements ConsultaReporte
         // Una venta con varios productos está en varios grupos.
         $total->ventas = in_array($filtros->agrupar, ['producto', 'categoria'], true)
             ? DB::table('ventas')
+                ->where('es_deuda_anterior', false)
                 ->whereIn('sucursal_id', $filtros->sucursales)
                 ->where('created_at', '>=', $filtros->periodo->desde)
                 ->where('created_at', '<', $filtros->periodo->fin())

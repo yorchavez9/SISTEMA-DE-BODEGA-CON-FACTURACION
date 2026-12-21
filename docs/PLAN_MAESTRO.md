@@ -989,6 +989,12 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Aceptación:** primeros comprobantes reales aceptados y primera caja cuadrada.
 - **Resultado:** bodega operando.
 
+- **Ajustes al implementar la carga inicial (2026-12-21):**
+  - Se carga desde Excel en Productos y en Clientes, con plantilla, hasta 1 000 filas por archivo (unos 20 segundos). El archivo se revisa entero antes de guardar: se guarda todo o nada, y no queda copia en el servidor.
+  - Solo crea. Un producto o cliente ya registrado se señala con su fila, así que repetir un archivo no duplica stock ni deudas. A un cliente registrado sí se le puede agregar su deuda, una vez.
+  - Las presentaciones, los servicios y el ICBPER se completan después en cada producto. El stock entra en la sucursal activa.
+  - La deuda anterior se guarda en `ventas` con `es_deuda_anterior` y sin caja. Se cobra desde Fiados, y no cuenta en los reportes de venta. Si se cargó mal, se anula en Ventas mientras no tenga abonos.
+
 El hosting debe permitir un worker permanente y cron.
 
 ---

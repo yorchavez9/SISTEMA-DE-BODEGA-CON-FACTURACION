@@ -9,6 +9,7 @@ use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Facturacion\Services\RepresentacionImpresa;
 use App\Modules\Seguridad\Enums\Permiso;
+use App\Modules\Ventas\Actions\AnularDeudaAnterior;
 use App\Modules\Ventas\Actions\DevolverVenta;
 use App\Modules\Ventas\Actions\RegistrarVenta;
 use App\Modules\Ventas\Enums\DocumentoVenta;
@@ -97,6 +98,8 @@ class VentaController extends Controller
     {
         $this->exigirVisible($request, $venta);
 
+        abort_if($venta->es_deuda_anterior, 404);
+
         return view('ventas.ticket', [
             'venta' => $venta->load(['cliente', 'usuario', 'sucursal', 'sesion.caja', 'detalles', 'pagos.metodo', 'comprobante']),
             'empresa' => Empresa::actual(),
@@ -151,6 +154,16 @@ class VentaController extends Controller
         return back(fallback: route('ventas.index'));
     }
 
+    public function anularDeuda(Request $request, Venta $venta, AnularDeudaAnterior $accion): RedirectResponse
+    {
+        $this->exigirVisible($request, $venta);
+        $accion->ejecutar($request->user(), $venta);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Deuda anulada.']);
+
+        return back(fallback: route('ventas.index'));
+    }
+
     /** @return array<string, mixed>|null */
     private function comprobante(Venta $venta): ?array
     {
@@ -181,7 +194,8 @@ class VentaController extends Controller
         return [
             ...$venta->only(['id', 'subtotal', 'descuento', 'impuestos', 'icbper', 'total', 'redondeo', 'saldo', 'devuelto']),
             'nombre' => $venta->nombre(),
-            'documento' => $venta->tipo_documento->etiqueta(),
+            'es_deuda_anterior' => $venta->es_deuda_anterior,
+            'documento' => $venta->es_deuda_anterior ? 'Carga inicial' : $venta->tipo_documento->etiqueta(),
             'sin_emitir' => $venta->tipo_documento !== DocumentoVenta::Nota && $venta->comprobante === null,
             'comprobante' => $this->comprobante($venta),
             'modo_envio' => $venta->modo_envio?->etiqueta(),

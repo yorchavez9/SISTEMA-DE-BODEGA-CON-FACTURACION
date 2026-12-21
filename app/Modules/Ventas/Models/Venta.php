@@ -20,8 +20,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * @property int $id
  * @property string $uuid Lo crea el carrito: impide cobrarlo dos veces.
+ * @property bool $es_deuda_anterior Lo que ya debía el cliente al empezar a usar el sistema: se cobra, pero no es una venta.
  * @property int $sucursal_id
- * @property int $sesion_caja_id
+ * @property int|null $sesion_caja_id Solo falta en las deudas anteriores.
  * @property int|null $cliente_id
  * @property int $user_id
  * @property DocumentoVenta $tipo_documento
@@ -38,7 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $vence_el Solo si se fió.
  * @property CarbonImmutable $created_at
  * @property-read Sucursal $sucursal
- * @property-read SesionCaja $sesion
+ * @property-read SesionCaja|null $sesion
  * @property-read Cliente|null $cliente
  * @property-read User $usuario
  * @property-read Comprobante|null $comprobante
@@ -52,7 +53,7 @@ class Venta extends Model
     protected $table = 'ventas';
 
     /** @var array<string, mixed> */
-    protected $attributes = ['devuelto' => '0.00'];
+    protected $attributes = ['devuelto' => '0.00', 'es_deuda_anterior' => false];
 
     /** @return BelongsTo<Sucursal, $this> */
     public function sucursal(): BelongsTo
@@ -120,7 +121,7 @@ class Venta extends Model
 
     public function nombre(): string
     {
-        return "Venta N.º {$this->id}";
+        return ($this->es_deuda_anterior ? 'Deuda anterior' : 'Venta')." N.º {$this->id}";
     }
 
     /** Lo que quedó a crédito al vender, antes de abonos y devoluciones. */
@@ -136,7 +137,7 @@ class Venta extends Model
     {
         return match (true) {
             Dinero::de($this->devuelto)->esCero() => Dinero::de($this->saldo)->esCero() ? 'pagada' : 'fiada',
-            Dinero::de($this->devuelto)->esIgualA(Dinero::de($this->total)) => 'devuelta',
+            Dinero::de($this->devuelto)->esIgualA(Dinero::de($this->total)) => $this->es_deuda_anterior ? 'anulada' : 'devuelta',
             default => 'devuelta_parcial',
         };
     }
@@ -145,6 +146,7 @@ class Venta extends Model
     protected function casts(): array
     {
         return [
+            'es_deuda_anterior' => 'boolean',
             'tipo_documento' => DocumentoVenta::class,
             'modo_envio' => ModoEnvioBoletas::class,
             'igv_tasa' => 'decimal:2',

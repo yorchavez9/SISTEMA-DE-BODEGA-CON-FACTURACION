@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
-import { Plus, UserPlus, UserRoundPen } from 'lucide-react';
+import { FileSpreadsheet, Plus, UserPlus, UserRoundPen } from 'lucide-react';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
+import { ImportarExcel } from '@/components/importar-excel';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Paginacion } from '@/components/shared/paginacion';
@@ -72,15 +73,24 @@ type Props = {
 
 export default function Clientes({ clientes, filtros, tipos }: Props) {
     const modal = useModal<Cliente>();
+    const importacion = useModal();
 
     return (
         <Pagina
             titulo="Clientes"
             descripcion="A quién le vendes y a quién le fías"
             acciones={
-                <Button onClick={() => modal.abrir()}>
-                    <Plus /> Nuevo cliente
-                </Button>
+                <>
+                    <Button
+                        variant="outline"
+                        onClick={() => importacion.abrir()}
+                    >
+                        <FileSpreadsheet /> Cargar desde Excel
+                    </Button>
+                    <Button onClick={() => modal.abrir()}>
+                        <Plus /> Nuevo cliente
+                    </Button>
+                </>
             }
         >
             <BarraTerceros
@@ -111,6 +121,16 @@ export default function Clientes({ clientes, filtros, tipos }: Props) {
                     tipos={tipos}
                     onCerrar={modal.cerrar}
                 />
+            </Modal>
+            <Modal
+                abierto={importacion.abierto}
+                onCerrar={importacion.cerrar}
+                icono={FileSpreadsheet}
+                amplio
+                titulo="Cargar desde Excel"
+                descripcion="Clientes nuevos y lo que ya te deben"
+            >
+                <ImportarExcel tipo="clientes" onCerrar={importacion.cerrar} />
             </Modal>
         </Pagina>
     );
