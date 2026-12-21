@@ -26,7 +26,7 @@
             }
 
             html.dark {
-                background-color: oklch(0.17 0.004 55);
+                background-color: oklch(0.145 0 0);
             }
         </style>
 
