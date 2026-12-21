@@ -63,6 +63,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 return back();
             }
 
+            // Abrir en el navegador una dirección que solo recibe formularios equivale a que no exista.
+            if ($estado === 405 && $request->isMethod('GET')) {
+                $estado = 404;
+            }
+
             // En desarrollo se conserva la página de depuración de Laravel.
             if (! in_array($estado, [403, 404, 500, 503], true) || ($estado === 500 && config('app.debug'))) {
                 return $response;

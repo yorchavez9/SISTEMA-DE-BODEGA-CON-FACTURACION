@@ -51,4 +51,11 @@ class ManejoDeErroresTest extends TestCase
             ->assertNotFound()
             ->assertInertia(fn (AssertableInertia $pagina) => $pagina->component('error')->where('estado', 404));
     }
+
+    public function test_abrir_una_direccion_que_solo_recibe_formularios_muestra_no_encontrada(): void
+    {
+        $this->get('/_prueba/negocio')
+            ->assertNotFound()
+            ->assertInertia(fn (AssertableInertia $pagina) => $pagina->component('error')->where('estado', 404));
+    }
 }
