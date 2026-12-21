@@ -8,6 +8,6 @@ return [
     'igv_tasas' => ['18.00', '10.50'],
 
     'apisperu' => [
-        'url' => 'https://dniruc.apisperu.com/api/v1',
+        'url' => env('APISPERU_URL', 'https://dniruc.apisperu.com/api/v1'),
     ],
 ];

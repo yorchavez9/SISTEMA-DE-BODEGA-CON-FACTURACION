@@ -45,7 +45,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (ErrorDeNegocio $error, Request $request) {
             if ($request->expectsJson()) {
-                return response()->json(['message' => $error->getMessage()], 422);
+                // `errors` es lo que lee el cliente HTTP de Inertia en un 422.
+                return response()->json([
+                    'message' => $error->getMessage(),
+                    'errors' => ['general' => [$error->getMessage()]],
+                ], 422);
             }
 
             Inertia::flash('toast', ['type' => 'error', 'message' => $error->getMessage()]);

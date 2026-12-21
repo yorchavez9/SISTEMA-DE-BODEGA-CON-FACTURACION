@@ -2,12 +2,14 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowLeftRight,
     Boxes,
+    Contact,
     History,
     LayoutGrid,
     Settings,
     Package,
     ShieldCheck,
     Tags,
+    Truck,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -27,6 +29,8 @@ import { dashboard } from '@/routes';
 import { index as conexiones } from '@/routes/conexiones';
 import { edit as empresa } from '@/routes/configuracion/empresa';
 import { index as actividad } from '@/routes/actividad';
+import { index as clientes } from '@/routes/clientes';
+import { index as proveedores } from '@/routes/proveedores';
 import { index as categorias } from '@/routes/categorias';
 import { index as inventario } from '@/routes/inventario';
 import { index as productos } from '@/routes/productos';
@@ -69,6 +73,21 @@ const almacen: Enlace[] = [
         href: transferencias(),
         icon: ArrowLeftRight,
         permiso: 'transferencias.gestionar',
+    },
+];
+
+const directorio: Enlace[] = [
+    {
+        title: 'Clientes',
+        href: clientes(),
+        icon: Contact,
+        permiso: 'clientes.gestionar',
+    },
+    {
+        title: 'Proveedores',
+        href: proveedores(),
+        icon: Truck,
+        permiso: 'proveedores.gestionar',
     },
 ];
 
@@ -130,6 +149,10 @@ export function AppSidebar() {
                 <NavMain
                     titulo="Almacén"
                     items={almacen.filter(({ permiso }) => puede(permiso))}
+                />
+                <NavMain
+                    titulo="Directorio"
+                    items={directorio.filter(({ permiso }) => puede(permiso))}
                 />
                 <NavMain
                     titulo="Administración"

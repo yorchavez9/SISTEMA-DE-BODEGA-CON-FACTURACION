@@ -65,6 +65,7 @@ class AccesoTest extends TestCase
             'conexiones' => ['/configuracion/conexiones'],
             'categorias' => ['/categorias'],
             'transferencias' => ['/transferencias'],
+            'proveedores' => ['/proveedores'],
         ];
     }
 
@@ -80,7 +81,7 @@ class AccesoTest extends TestCase
     public function test_el_estado_del_sistema_solo_se_muestra_con_permiso(): void
     {
         $this->actingAs($this->usuarioConRol(RolBase::Cajero))->get('/dashboard')
-            ->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('cola', null)->where('auth.permisos', ['productos.ver', 'inventario.ver']));
+            ->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('cola', null)->where('auth.permisos', ['productos.ver', 'inventario.ver', 'clientes.gestionar']));
 
         $this->actingAs($this->usuarioConRol(RolBase::Administrador))->get('/dashboard')
             ->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('cola.activa'));

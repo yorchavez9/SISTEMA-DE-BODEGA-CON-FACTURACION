@@ -29,7 +29,7 @@ class ManejoDeErroresTest extends TestCase
     {
         $this->postJson('/_prueba/negocio')
             ->assertStatus(422)
-            ->assertExactJson(['message' => 'Stock insuficiente']);
+            ->assertExactJson(['message' => 'Stock insuficiente', 'errors' => ['general' => ['Stock insuficiente']]]);
     }
 
     public function test_un_fallo_interno_muestra_referencia_sin_detalles(): void

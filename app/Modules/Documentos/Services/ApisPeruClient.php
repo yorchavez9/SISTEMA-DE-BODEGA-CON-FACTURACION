@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\Http;
 class ApisPeruClient
 {
     /** @return array<string, mixed> */
+    public function dni(ConexionDocumentos $conexion, string $dni): array
+    {
+        return $this->consultar($conexion, "/dni/{$dni}", 'nombres');
+    }
+
+    /** @return array<string, mixed> */
     public function ruc(ConexionDocumentos $conexion, string $ruc): array
     {
         return $this->consultar($conexion, "/ruc/{$ruc}", 'razonSocial');

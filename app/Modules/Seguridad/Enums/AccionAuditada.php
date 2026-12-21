@@ -30,6 +30,10 @@ enum AccionAuditada: string
     case CategoriaActualizada = 'categoria.actualizada';
     case MarcaCreada = 'marca.creada';
     case MarcaActualizada = 'marca.actualizada';
+    case ClienteCreado = 'cliente.creado';
+    case ClienteActualizado = 'cliente.actualizado';
+    case ProveedorCreado = 'proveedor.creado';
+    case ProveedorActualizado = 'proveedor.actualizado';
 
     public function etiqueta(): string
     {
@@ -60,6 +64,10 @@ enum AccionAuditada: string
             self::CategoriaActualizada => 'Categoría actualizada',
             self::MarcaCreada => 'Marca creada',
             self::MarcaActualizada => 'Marca actualizada',
+            self::ClienteCreado => 'Cliente creado',
+            self::ClienteActualizado => 'Cliente actualizado',
+            self::ProveedorCreado => 'Proveedor creado',
+            self::ProveedorActualizado => 'Proveedor actualizado',
         };
     }
 }

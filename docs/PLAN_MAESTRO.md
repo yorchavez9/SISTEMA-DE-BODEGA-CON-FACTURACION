@@ -863,6 +863,12 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Validaciones:** DNI de 8 dígitos, RUC con verificador, documento único.
 - **Aceptación:** un DNI o RUC válido completa el formulario; si APIsPERU no responde o no hay token, el alta manual funciona.
 - **Resultado:** directorio listo.
+- **Ajustes al implementar (2026-12-21):**
+  - El documento es opcional, para fiar a un vecino o comprar en un mercado. La Fase 7 lo exige donde corresponda (factura y boleta desde el límite) y la Fase 9 define qué código se envía sin documento.
+  - `proveedores` usa `nombre` en lugar de `razon_social` y agrega `activo`.
+  - El límite de crédito tiene permiso propio (`credito.autorizar`): el cajero crea clientes, pero no decide cuánto se les fía.
+  - Las consultas se limitan a 20 por minuto y usuario.
+  - El formulario de cliente está en `components/terceros` para abrirlo desde el POS (Fase 7).
 
 ### Fase 6. Compras
 - **Objetivo:** abastecer con costos correctos.
