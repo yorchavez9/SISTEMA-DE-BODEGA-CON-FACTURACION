@@ -64,11 +64,11 @@ const columnas: Columna<Movimiento>[] = [
 
 function Cuenta({ filas, total }: { filas: Total[]; total?: Total }) {
     return (
-        <dl className="rounded-xl border">
+        <dl className="panel">
             {filas.map(({ nombre, monto }) => (
                 <div
                     key={nombre}
-                    className="flex justify-between gap-4 border-b px-4 py-2.5 last:border-b-0"
+                    className="flex justify-between gap-4 border-b border-background px-4 py-2.5 last:border-b-0"
                 >
                     <dt className="text-muted-foreground">{nombre}</dt>
                     <dd className="tabular-nums">{formatearSoles(monto)}</dd>

@@ -171,7 +171,7 @@ export default function PaginaEmpresa({ empresa, logo }: Props) {
                     </Button>
                 }
             >
-                <div className="flex h-36 w-full max-w-xs items-center justify-center rounded-xl border bg-white p-4">
+                <div className="flex h-36 w-full max-w-xs items-center justify-center rounded-xl bg-white p-4">
                     {logo ? (
                         <img
                             src={logo}
@@ -180,7 +180,7 @@ export default function PaginaEmpresa({ empresa, logo }: Props) {
                         />
                     ) : (
                         <Store
-                            className="size-10 text-neutral-300"
+                            className="size-10 text-muted-foreground/50"
                             aria-label="Sin logo"
                         />
                     )}

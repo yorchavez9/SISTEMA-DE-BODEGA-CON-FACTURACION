@@ -9,9 +9,9 @@ type IndicadorProps = {
 /** Una cifra que se entiende sola. */
 export function Indicador({ titulo, valor, detalle }: IndicadorProps) {
     return (
-        <div className="min-w-0 rounded-xl border p-4">
+        <div className="min-w-0 panel p-5">
             <p className="text-sm text-muted-foreground">{titulo}</p>
-            <p className="mt-1 text-xl font-semibold break-words sm:text-2xl">
+            <p className="mt-1.5 text-xl font-semibold tracking-tight break-words tabular-nums sm:text-2xl">
                 {valor}
             </p>
             {detalle && (

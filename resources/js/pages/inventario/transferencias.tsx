@@ -156,7 +156,7 @@ export default function Transferencias({ transferencias, destinos }: Props) {
             }
         >
             {destinos.length === 0 && (
-                <p className="mb-4 rounded-xl border p-4 text-sm">
+                <p className="mb-4 panel p-4 text-sm">
                     Necesitas otra sucursal activa para transferir. Créala en
                     Configuración → Sucursales.
                 </p>

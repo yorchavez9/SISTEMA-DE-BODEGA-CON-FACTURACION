@@ -281,7 +281,7 @@ function Tarjeta({
                 )}
             </button>
             {!agotado && producto.presentaciones.length > 0 && (
-                <div className="flex flex-wrap gap-1 border-t p-2">
+                <div className="flex flex-wrap gap-1 p-2 pt-0">
                     {producto.presentaciones.map(({ id, nombre, precio }) => (
                         <button
                             key={id}

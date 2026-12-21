@@ -241,7 +241,7 @@ export default function Dashboard({
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     {panel?.negocio && (
-                        <div className="rounded-xl border p-4">
+                        <div className="panel p-4">
                             <Seccion
                                 titulo="Más vendidos del mes"
                                 acciones={
@@ -269,7 +269,7 @@ export default function Dashboard({
                         </div>
                     )}
                     {panel?.stock && (
-                        <div className="rounded-xl border p-4">
+                        <div className="panel p-4">
                             <Seccion
                                 titulo={`Por reponer (${panel.stock.cantidad})`}
                                 acciones={
@@ -316,7 +316,7 @@ export default function Dashboard({
                         </div>
                     )}
                     {panel?.vencimientos && (
-                        <div className="rounded-xl border p-4">
+                        <div className="panel p-4">
                             <Seccion
                                 titulo={`Por vencer (${panel.vencimientos.cantidad})`}
                                 acciones={
@@ -359,7 +359,7 @@ export default function Dashboard({
                         </div>
                     )}
                     {panel?.cajas && (
-                        <div className="rounded-xl border p-4">
+                        <div className="panel p-4">
                             <Seccion
                                 titulo="Cajas abiertas"
                                 acciones={

@@ -88,7 +88,7 @@ export function ElegirCliente({
                     {fallo}
                 </p>
             )}
-            <ul className="min-h-0 divide-y overflow-y-auto rounded-xl border">
+            <ul className="min-h-0 divide-y divide-background overflow-y-auto panel">
                 {elegido && (
                     <li>
                         <button
@@ -274,7 +274,7 @@ export function ListaEsperas({
                     venta.
                 </p>
             )}
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y divide-background panel">
                 {esperas.length === 0 && (
                     <li className="p-6 text-center text-sm text-muted-foreground">
                         No hay ventas en espera.
@@ -404,7 +404,7 @@ export function VentaLista({
     return (
         <div className="space-y-6 p-6 text-center">
             {venta.repetida && (
-                <p className="rounded-lg border p-3 text-sm">
+                <p className="panel p-3 text-sm">
                     Esta venta ya se había registrado en el primer intento. No
                     se cobró dos veces.
                 </p>
@@ -423,10 +423,7 @@ export function VentaLista({
                 </p>
             </div>
             {comprobante && (
-                <div
-                    className="space-y-2 rounded-xl border p-4"
-                    aria-live="polite"
-                >
+                <div className="space-y-2 panel p-4" aria-live="polite">
                     <p className="font-medium">{comprobante.nombre}</p>
                     <EstadoComprobante
                         estado={comprobante.estado}

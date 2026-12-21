@@ -56,7 +56,7 @@ const SIN_CATEGORIA = '0';
 
 function Titulo({ texto, ayuda }: { texto: string; ayuda: string }) {
     return (
-        <div className="border-t pt-5">
+        <div className="pt-3">
             <h3 className="font-medium">{texto}</h3>
             <p className="text-sm text-muted-foreground">{ayuda}</p>
         </div>
@@ -395,7 +395,7 @@ export function FormularioProducto({
                         return (
                             <fieldset
                                 key={indice}
-                                className="space-y-4 rounded-xl border p-4"
+                                className="space-y-4 panel p-4"
                             >
                                 <div className="flex items-center justify-between gap-2">
                                     <legend className="text-sm font-medium">
@@ -539,7 +539,7 @@ export function FormularioProducto({
                 </>
             )}
 
-            <div className="grid gap-3 border-t pt-5">
+            <div className="grid gap-3 pt-3">
                 <Casilla
                     id="es_servicio"
                     etiqueta="Es un servicio"

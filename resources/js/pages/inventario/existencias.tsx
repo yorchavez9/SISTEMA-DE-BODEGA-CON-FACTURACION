@@ -59,7 +59,7 @@ function Nivel({ nivel }: { nivel: Existencia['nivel'] }) {
     }
 
     return nivel === 'bajo' ? (
-        <Badge className="bg-amber-500 text-black">Stock bajo</Badge>
+        <Badge variant="aviso">Stock bajo</Badge>
     ) : (
         <Badge variant="secondary">Normal</Badge>
     );
@@ -226,7 +226,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
                               ],
                           ]),
                 ].map(([titulo, valor]) => (
-                    <div key={titulo} className="rounded-xl border p-4">
+                    <div key={titulo} className="panel p-4">
                         <dt className="text-sm text-muted-foreground">
                             {titulo}
                         </dt>

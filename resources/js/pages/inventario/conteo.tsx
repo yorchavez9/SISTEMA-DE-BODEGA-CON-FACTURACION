@@ -337,7 +337,7 @@ export default function PaginaConteo({
                               ],
                           ]),
                 ].map(([titulo, valor]) => (
-                    <div key={titulo} className="rounded-xl border p-4">
+                    <div key={titulo} className="panel p-4">
                         <dt className="text-sm text-muted-foreground">
                             {titulo}
                         </dt>
@@ -371,7 +371,7 @@ export default function PaginaConteo({
                     onCambiar={(ver) => filtrar({ ver })}
                 />
             </div>
-            <div className="rounded-xl border">
+            <div className="panel">
                 <Table>
                     <TableHeader>
                         <TableRow>

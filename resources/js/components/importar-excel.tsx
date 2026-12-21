@@ -109,7 +109,7 @@ export function ImportarExcel({
             }
         >
             <ol className="space-y-4">
-                <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+                <li className="flex flex-wrap items-center justify-between gap-3 panel p-4">
                     <div className="min-w-0 flex-1 basis-64">
                         <p className="font-medium">1. Llena la plantilla</p>
                         <p className="text-sm text-muted-foreground">
@@ -123,7 +123,7 @@ export function ImportarExcel({
                         </a>
                     </Button>
                 </li>
-                <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+                <li className="flex flex-wrap items-center justify-between gap-3 panel p-4">
                     <div className="min-w-0 flex-1 basis-64">
                         <p className="font-medium">2. Elige tu archivo</p>
                         <p className="truncate text-sm text-muted-foreground">
@@ -183,10 +183,7 @@ export function ImportarExcel({
             )}
 
             {listo && (
-                <section
-                    className="space-y-4 rounded-xl border bg-muted/40 p-4"
-                    aria-live="polite"
-                >
+                <section className="space-y-4 panel p-4" aria-live="polite">
                     <p className="flex items-center gap-2 font-medium">
                         <FileCheck2
                             className="size-5 text-primary"

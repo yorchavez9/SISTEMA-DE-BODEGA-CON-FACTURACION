@@ -68,7 +68,7 @@ export default function Profile() {
                     title="Perfil"
                     description="Tu nombre y correo"
                 />
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4 panel p-5">
                     <div className="min-w-0">
                         <p className="font-medium">{user.name}</p>
                         <p className="truncate text-sm text-muted-foreground">

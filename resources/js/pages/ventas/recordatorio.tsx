@@ -117,7 +117,7 @@ export function Recordatorio({
 
     return (
         <div className="flex min-h-0 flex-col">
-            <div className="min-h-0 space-y-4 overflow-y-auto p-6">
+            <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-5">
                 <div className="space-y-2">
                     <Label htmlFor="mensaje">Mensaje</Label>
                     <Textarea
@@ -137,7 +137,7 @@ export function Recordatorio({
                           : 'Este cliente no tiene teléfono. Agrégalo en Clientes, o copia el mensaje y envíalo por donde prefieras.'}
                 </p>
             </div>
-            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-muted/40 px-6 py-4">
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 px-6 pt-2 pb-6">
                 <Button
                     type="button"
                     variant="outline"

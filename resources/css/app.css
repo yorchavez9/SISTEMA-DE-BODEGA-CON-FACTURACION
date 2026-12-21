@@ -7,6 +7,76 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Superficie suave para agrupar contenido, sin bordes ni sombras. */
+@utility panel {
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+}
+
+/* Lo que flota sobre la página: modales, menús, avisos. */
+@utility flotante {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: var(--sombra-flotante);
+}
+
+/* Foco de teclado: contorno fino del color de acento, sin anillos ni sombras. */
+@utility foco {
+    outline: 2px solid color-mix(in oklab, var(--primary) 60%, transparent);
+    outline-offset: 2px;
+}
+
+/* Foco de un campo: se aclara y se delinea apenas. */
+@utility foco-campo {
+    outline: 1.5px solid color-mix(in oklab, var(--primary) 70%, transparent);
+    outline-offset: 0;
+    background-color: var(--popover);
+}
+
+/* Foco dentro de contenedores que recortan (barra lateral, tablas). */
+@utility foco-interno {
+    outline: 2px solid color-mix(in oklab, var(--primary) 60%, transparent);
+    outline-offset: -2px;
+}
+
+/*
+ * Todo control de entrada: fondo suave, sin borde; al enfocarse se aclara y
+ * se delinea apenas. El error se marca igual de discreto, en rojo.
+ */
+@utility campo {
+    border-radius: var(--radius-md);
+    background-color: var(--input);
+    outline: 1.5px solid transparent;
+    outline-offset: 0;
+    transition:
+        background-color 150ms ease,
+        outline-color 150ms ease;
+
+    &:hover:not(:disabled, :focus-visible, [data-state='open']) {
+        background-color: color-mix(
+            in oklab,
+            var(--input),
+            var(--foreground) 4%
+        );
+    }
+
+    &:focus-visible,
+    &[data-state='open'] {
+        outline-color: color-mix(in oklab, var(--primary) 70%, transparent);
+        background-color: var(--popover);
+    }
+
+    &[aria-invalid='true'] {
+        outline-color: color-mix(in oklab, var(--destructive) 55%, transparent);
+    }
+}
+
+@utility invalido {
+    outline: 1.5px solid
+        color-mix(in oklab, var(--destructive) 55%, transparent);
+    outline-offset: 0;
+}
+
 /* Se desplaza con rueda, touchpad, teclado y dedo, pero sin barra visible. */
 @utility scrollbar-none {
     scrollbar-width: none;
@@ -25,6 +95,7 @@
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
+    --radius-xl: calc(var(--radius) + 4px);
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
@@ -40,6 +111,7 @@
 
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
+    --color-primary-texto: var(--primary-texto);
 
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
@@ -52,6 +124,9 @@
 
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-aviso: var(--aviso);
+    --color-aviso-foreground: var(--aviso-foreground);
 
     --color-border: var(--border);
     --color-input: var(--input);
@@ -73,80 +148,114 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/*
+ * Identidad visual: superficies neutras casi iguales entre sí (fondo, barra
+ * lateral, paneles), separadas por espacio y tipografía, no por bordes. Un solo
+ * color de acento, el verde, para acciones principales y estados activos.
+ */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.5 0.12 155);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.52 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.53 0.22 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.7 0.1 155);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.5 0.12 155);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+
+    --background: oklch(0.985 0.002 155);
+    --foreground: oklch(0.21 0.006 155);
+    --card: oklch(0.965 0.003 155);
+    --card-foreground: oklch(0.21 0.006 155);
+    --popover: oklch(0.995 0.001 155);
+    --popover-foreground: oklch(0.21 0.006 155);
+
+    --primary: oklch(0.5 0.12 155);
+    --primary-foreground: oklch(0.985 0.002 155);
+    /* El verde como texto sobre fondos teñidos: legible en letra chica. */
+    --primary-texto: oklch(0.42 0.1 155);
+    --secondary: oklch(0.945 0.004 155);
+    --secondary-foreground: oklch(0.25 0.006 155);
+    --muted: oklch(0.955 0.003 155);
+    --muted-foreground: oklch(0.5 0.008 155);
+    --accent: oklch(0.94 0.004 155);
+    --accent-foreground: oklch(0.21 0.006 155);
+    --destructive: oklch(0.577 0.215 27.325);
+    --destructive-foreground: oklch(0.52 0.2 27.325);
+
+    /* Advertencias (stock bajo): ámbar, siempre con texto. */
+    --aviso: oklch(0.77 0.16 70);
+    --aviso-foreground: oklch(0.5 0.12 60);
+
+    /* Líneas: solo donde ordenan datos (filas de tablas). */
+    --border: oklch(0.93 0.003 155);
+    /* Fondo de los campos de formulario. */
+    --input: oklch(0.94 0.004 155);
+    --ring: oklch(0.5 0.12 155);
+
+    --chart-1: oklch(0.5 0.12 155);
+    --chart-2: oklch(0.7 0.1 155);
+    --chart-3: oklch(0.6 0.01 155);
+    --chart-4: oklch(0.8 0.06 155);
+    --chart-5: oklch(0.4 0.08 155);
+
+    --sidebar: var(--background);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--accent-foreground);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
+
+    /* Única sombra: separa lo que flota (modales, menús) de la página. */
+    --sombra-flotante:
+        0 0 0 1px oklch(0 0 0 / 0.04), 0 12px 32px -8px oklch(0 0 0 / 0.14);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
+    --background: oklch(0.17 0.004 155);
+    --foreground: oklch(0.955 0.003 155);
+    --card: oklch(0.2 0.005 155);
+    --card-foreground: oklch(0.955 0.003 155);
+    --popover: oklch(0.215 0.005 155);
+    --popover-foreground: oklch(0.955 0.003 155);
+
     --primary: oklch(0.72 0.15 155);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.7 0.19 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.72 0.15 155);
-    --sidebar-primary-foreground: oklch(0.205 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --primary-foreground: oklch(0.17 0.004 155);
+    --primary-texto: oklch(0.8 0.14 155);
+    --secondary: oklch(0.245 0.005 155);
+    --secondary-foreground: oklch(0.955 0.003 155);
+    --muted: oklch(0.225 0.005 155);
+    --muted-foreground: oklch(0.7 0.008 155);
+    --accent: oklch(0.25 0.006 155);
+    --accent-foreground: oklch(0.955 0.003 155);
+    --destructive: oklch(0.55 0.17 25.7);
+    --destructive-foreground: oklch(0.72 0.17 25.3);
+
+    --aviso: oklch(0.77 0.16 70);
+    --aviso-foreground: oklch(0.82 0.13 75);
+
+    --border: oklch(0.255 0.005 155);
+    --input: oklch(0.24 0.006 155);
+    --ring: oklch(0.72 0.15 155);
+
+    --chart-1: oklch(0.72 0.15 155);
+    --chart-2: oklch(0.55 0.1 155);
+    --chart-3: oklch(0.6 0.01 155);
+    --chart-4: oklch(0.82 0.08 155);
+    --chart-5: oklch(0.45 0.08 155);
+
+    --sombra-flotante:
+        0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -8px oklch(0 0 0 / 0.55);
 }
 
 @layer base {
     * {
-        @apply border-border outline-ring/50;
+        @apply border-border;
+    }
+
+    /* Todo lo enfocable recibe el mismo indicador, sin depender de cada componente. */
+    :focus-visible {
+        outline: 2px solid color-mix(in oklab, var(--primary) 60%, transparent);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background-color: color-mix(in oklab, var(--primary) 25%, transparent);
     }
 
     body {

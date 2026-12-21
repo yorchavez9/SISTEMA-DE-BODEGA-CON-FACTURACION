@@ -85,9 +85,9 @@ export function FormularioRol({ rol, grupos, onCerrar }: Props) {
                         key={grupo}
                         role="group"
                         aria-label={grupo}
-                        className="overflow-hidden rounded-xl border"
+                        className="overflow-hidden panel"
                     >
-                        <div className="flex items-center justify-between border-b bg-muted/40 py-1.5 pr-2 pl-4">
+                        <div className="flex items-center justify-between bg-muted py-1.5 pr-2 pl-4">
                             <h3 className="text-sm font-medium">{grupo}</h3>
                             <Button
                                 type="button"

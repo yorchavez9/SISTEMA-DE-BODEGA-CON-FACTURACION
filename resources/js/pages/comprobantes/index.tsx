@@ -380,11 +380,11 @@ export default function Comprobantes({
             >
                 <div className="space-y-5 overflow-y-auto p-6">
                     {por_resumir.length === 0 ? (
-                        <p className="rounded-xl border p-5 text-muted-foreground">
+                        <p className="panel p-5 text-muted-foreground">
                             No hay boletas esperando un resumen.
                         </p>
                     ) : (
-                        <ul className="divide-y rounded-xl border">
+                        <ul className="divide-y divide-background panel">
                             {por_resumir.map(({ fecha, boletas, dias }) => (
                                 <li
                                     key={fecha}

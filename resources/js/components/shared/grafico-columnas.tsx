@@ -43,7 +43,7 @@ export function GraficoColumnas({
     const cada = Math.ceil(puntos.length / 8);
 
     return (
-        <figure className="rounded-xl border p-4">
+        <figure className="panel p-5">
             <figcaption className="mb-5 text-sm font-medium">
                 {titulo}
             </figcaption>
@@ -70,7 +70,7 @@ export function GraficoColumnas({
                         {lineas.map((linea) => (
                             <div
                                 key={linea}
-                                className="absolute inset-x-0 border-t"
+                                className="absolute inset-x-0 border-t border-dashed border-border"
                                 style={{ bottom: `${altura(linea)}%` }}
                             />
                         ))}
@@ -85,7 +85,7 @@ export function GraficoColumnas({
                                                 <button
                                                     type="button"
                                                     aria-label={`${punto.etiqueta}: ${formatear(valor)}`}
-                                                    className="group relative h-full min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    className="group relative h-full min-w-0 flex-1 rounded-sm focus-visible:foco-interno"
                                                 >
                                                     <span
                                                         className={`absolute inset-x-px mx-auto max-w-6 bg-primary transition-opacity group-hover:opacity-75 ${valor < 0 ? 'rounded-b' : 'rounded-t'}`}

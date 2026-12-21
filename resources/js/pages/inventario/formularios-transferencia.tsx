@@ -113,7 +113,7 @@ export function FormularioEnvio({
             </Campo>
             <InputError message={errores.lineas} />
             {data.lineas.length > 0 && (
-                <ul className="divide-y rounded-xl border">
+                <ul className="divide-y divide-background panel">
                     {data.lineas.map(({ producto, cantidad }, indice) => (
                         <li key={producto.id} className="p-3">
                             <div className="flex items-center gap-3">
@@ -227,7 +227,7 @@ export function FormularioRecepcion({
                 Cuenta lo que llegó. Si falta algo, corrige la cantidad y
                 explica por qué.
             </p>
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y divide-background panel">
                 {transferencia.detalles.map((detalle, indice) => {
                     const fila = form.data.detalles[indice];
                     const enviada = Number(detalle.cantidad_enviada);

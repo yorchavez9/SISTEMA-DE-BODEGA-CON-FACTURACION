@@ -365,7 +365,7 @@ function PantallaDeVenta({
 
     return (
         <div className="flex h-dvh flex-col bg-background">
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2">
                 <div className="flex items-center gap-2">
                     <Button variant="ghost" size="sm" asChild>
                         <Link href={dashboard()}>
@@ -405,7 +405,7 @@ function PantallaDeVenta({
             <div
                 role="group"
                 aria-label="Vista"
-                className="grid shrink-0 grid-cols-2 gap-1 border-b p-2 lg:hidden"
+                className="grid shrink-0 grid-cols-2 gap-1 p-2 lg:hidden"
             >
                 <Button
                     variant={vista === 'productos' ? 'secondary' : 'ghost'}
@@ -440,13 +440,13 @@ function PantallaDeVenta({
                 <section
                     aria-label="Carrito"
                     className={cn(
-                        'min-h-0 w-full flex-col border-l bg-card lg:flex lg:w-104',
+                        'min-h-0 w-full flex-col bg-card lg:flex lg:w-104 lg:rounded-tl-2xl',
                         vista === 'carrito' ? 'flex' : 'hidden',
                     )}
                 >
                     <button
                         type="button"
-                        className="flex shrink-0 items-center gap-3 border-b p-4 text-left hover:bg-accent focus-visible:bg-accent"
+                        className="flex shrink-0 items-center gap-3 border-b border-background p-4 text-left hover:bg-accent focus-visible:bg-accent"
                         onClick={() => setVentana('cliente')}
                     >
                         <UserRound className="size-5 text-muted-foreground" />
@@ -463,7 +463,7 @@ function PantallaDeVenta({
                             </span>
                         </span>
                     </button>
-                    <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
+                    <ul className="min-h-0 flex-1 divide-y divide-background overflow-y-auto">
                         {lineas.length === 0 && (
                             <li className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
                                 <ShoppingCart className="size-8" />
@@ -525,7 +525,7 @@ function PantallaDeVenta({
                             </li>
                         ))}
                     </ul>
-                    <div className="shrink-0 space-y-3 border-t p-4">
+                    <div className="shrink-0 space-y-3 border-t border-background p-4">
                         {problema && (
                             <p
                                 role="alert"

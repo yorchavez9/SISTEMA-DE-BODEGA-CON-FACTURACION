@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { Download, Info } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -20,6 +20,7 @@ import {
     formatearSoles,
 } from '@/lib/formato';
 import { cn } from '@/lib/utils';
+import { Pestanas } from '@/components/shared/pestanas';
 import { exportar, index } from '@/routes/reportes';
 
 type Formato =
@@ -218,25 +219,15 @@ export default function Reportes({
                 </Button>
             }
         >
-            <nav
-                aria-label="Tipo de reporte"
-                className="mb-6 flex gap-1 overflow-x-auto border-b"
-            >
-                {tipos.map(({ valor, etiqueta }) => (
-                    <Link
-                        key={valor}
-                        href={index(valor, { query: comunes })}
-                        aria-current={valor === tipo ? 'page' : undefined}
-                        className={cn(
-                            '-mb-px border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground',
-                            valor === tipo &&
-                                'border-primary font-medium text-foreground',
-                        )}
-                    >
-                        {etiqueta}
-                    </Link>
-                ))}
-            </nav>
+            <Pestanas
+                etiqueta="Tipo de reporte"
+                pestanas={tipos.map(({ valor, etiqueta }) => ({
+                    clave: valor,
+                    titulo: etiqueta,
+                    href: index(valor, { query: comunes }),
+                    actual: valor === tipo,
+                }))}
+            />
 
             <div className="mb-6 space-y-3">
                 <div className="flex flex-wrap gap-2">

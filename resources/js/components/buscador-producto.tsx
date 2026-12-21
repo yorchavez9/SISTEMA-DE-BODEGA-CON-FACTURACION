@@ -149,7 +149,7 @@ export function BuscadorProducto({
                 </p>
             )}
             {vigente && !fallo && (
-                <ul className="max-h-56 overflow-y-auto rounded-lg border">
+                <ul className="max-h-56 overflow-y-auto rounded-lg bg-muted/60">
                     {resultado.productos.length === 0 && (
                         <li className="p-3 text-sm text-muted-foreground">
                             Ningún producto coincide.

@@ -156,11 +156,11 @@ export function FormularioEtiquetas({
                 />
             </div>
             {lineas.length === 0 ? (
-                <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                <p className="rounded-xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">
                     Escanea o busca los productos que vas a etiquetar.
                 </p>
             ) : (
-                <ul className="divide-y rounded-xl border">
+                <ul className="divide-y divide-background panel">
                     {lineas.map((linea, indice) => (
                         <li
                             key={`${linea.id}-${indice}`}
@@ -296,7 +296,7 @@ export function FormularioEtiquetas({
             {error && (
                 <p
                     role="alert"
-                    className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+                    className="rounded-xl bg-destructive/8 p-4 text-sm text-destructive-foreground"
                 >
                     {error}
                 </p>

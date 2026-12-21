@@ -234,7 +234,7 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
                         resumen.valor_proximo,
                     ],
                 ].map(([titulo, cantidad, valor]) => (
-                    <div key={String(titulo)} className="rounded-xl border p-4">
+                    <div key={String(titulo)} className="panel p-4">
                         <dt className="text-sm text-muted-foreground">
                             {titulo}
                         </dt>
@@ -250,7 +250,7 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
                 ))}
             </dl>
             {resumen.sin_fecha > 0 && (
-                <p className="mb-4 rounded-xl border p-4 text-sm">
+                <p className="mb-4 panel p-4 text-sm">
                     {resumen.sin_fecha === 1
                         ? '1 producto que controla vencimiento tiene stock sin fecha'
                         : `${resumen.sin_fecha} productos que controlan vencimiento tienen stock sin fecha`}

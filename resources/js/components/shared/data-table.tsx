@@ -39,10 +39,10 @@ export function DataTable<Fila>({
         );
 
     return (
-        <div className="rounded-lg border">
+        <div className="panel px-2 py-1">
             <Table>
                 <TableHeader>
-                    <TableRow>
+                    <TableRow className="hover:bg-transparent">
                         {columnas.map((columna) => (
                             <TableHead
                                 key={columna.clave}
@@ -58,7 +58,7 @@ export function DataTable<Fila>({
                         <TableRow>
                             <TableCell
                                 colSpan={columnas.length}
-                                className="py-10 text-center text-muted-foreground"
+                                className="py-12 text-center text-muted-foreground"
                             >
                                 {vacio}
                             </TableCell>

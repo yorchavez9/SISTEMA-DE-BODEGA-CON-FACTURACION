@@ -234,7 +234,7 @@ export default function Conexiones({
         <>
             <Head title="Conexiones" />
             {!tieneRuc && (
-                <p className="rounded-xl border p-4 text-sm">
+                <p className="panel p-4 text-sm">
                     Registra primero el RUC en la pestaña Empresa: se necesita
                     para probar las conexiones.
                 </p>

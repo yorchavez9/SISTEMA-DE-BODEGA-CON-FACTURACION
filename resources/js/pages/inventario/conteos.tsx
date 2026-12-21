@@ -176,7 +176,7 @@ export default function Conteos({
             }
         >
             {enCurso && (
-                <p className="mb-4 rounded-xl border p-4 text-sm">
+                <p className="mb-4 panel p-4 text-sm">
                     {enCurso.nombre} está en curso. Termínalo o cancélalo antes
                     de empezar otro.
                 </p>

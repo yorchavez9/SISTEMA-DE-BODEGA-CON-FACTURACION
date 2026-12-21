@@ -35,7 +35,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     <div
       ref={ref}
       data-slot="table-container"
-      className="relative w-full overflow-x-auto rounded-[inherit] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="relative w-full overflow-x-auto rounded-[inherit] focus-visible:foco"
       {...(desborda ? { tabIndex: 0, role: "region", "aria-label": "Tabla desplazable" } : {})}
     >
       <table
@@ -71,7 +71,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
-      className={cn("border-b transition-colors hover:bg-muted/50", className)}
+      className={cn("border-b border-border/60 transition-colors hover:bg-accent/50", className)}
       {...props}
     />
   )
@@ -82,7 +82,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-3 text-left align-middle font-medium whitespace-nowrap text-muted-foreground",
+        "h-10 px-3 text-left align-middle text-xs font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase",
         className
       )}
       {...props}

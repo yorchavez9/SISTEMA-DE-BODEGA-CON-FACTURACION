@@ -41,17 +41,17 @@ export function Modal({
         <Dialog open={abierto} onOpenChange={(abrir) => !abrir && onCerrar()}>
             <DialogContent
                 className={cn(
-                    'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl',
+                    'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0',
                     amplio ? 'sm:max-w-3xl' : 'sm:max-w-xl',
                 )}
                 // Un clic fuera por error no debe descartar lo escrito.
                 onInteractOutside={(evento) => evento.preventDefault()}
             >
-                <div className="flex shrink-0 items-center gap-4 border-b bg-linear-to-r from-primary/12 to-transparent p-6 pr-12">
-                    <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                <div className="flex shrink-0 items-center gap-4 px-6 pt-6 pr-12 pb-2">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
                         <Icono className="size-5" aria-hidden="true" />
                     </div>
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                         <DialogTitle>{titulo}</DialogTitle>
                         <DialogDescription>{descripcion}</DialogDescription>
                     </div>
@@ -88,10 +88,10 @@ export function Formulario({
         <form onSubmit={enviar} className="flex min-h-0 flex-col">
             {/* `relative` retiene los controles ocultos de los select y casillas;
                 sin él desbordan el modal y desplazan la cabecera. */}
-            <div className="relative min-h-0 space-y-5 overflow-y-auto p-6">
+            <div className="relative min-h-0 space-y-5 overflow-y-auto px-6 py-5">
                 {children}
             </div>
-            <div className="flex shrink-0 justify-end gap-2 border-t bg-muted/40 px-6 py-4">
+            <div className="flex shrink-0 justify-end gap-2 px-6 pt-2 pb-6">
                 <DialogClose asChild>
                     <Button type="button" variant="outline">
                         Cancelar

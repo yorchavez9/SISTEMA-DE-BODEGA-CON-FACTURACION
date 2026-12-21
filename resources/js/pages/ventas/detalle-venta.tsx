@@ -356,7 +356,7 @@ export function FormularioDevolucion({
                     Devolver todo
                 </Button>
             </div>
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y divide-background panel">
                 {pendientes.map(({ id, descripcion, presentacion, quedan }) => (
                     <li
                         key={id}

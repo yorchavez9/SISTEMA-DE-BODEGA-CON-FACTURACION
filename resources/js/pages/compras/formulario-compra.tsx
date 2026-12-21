@@ -259,7 +259,7 @@ export function FormularioCompra({
                 </Campo>
                 <InputError message={errores.lineas} />
                 {data.lineas.length > 0 && (
-                    <ul className="divide-y rounded-xl border">
+                    <ul className="divide-y divide-background panel">
                         {data.lineas.map((linea, indice) => {
                             const { clave, producto } = linea;
                             const unidades =
