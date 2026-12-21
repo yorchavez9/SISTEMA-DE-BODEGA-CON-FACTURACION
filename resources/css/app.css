@@ -270,6 +270,47 @@
         background-color: color-mix(in oklab, var(--primary) 25%, transparent);
     }
 
+    /* Barras de desplazamiento de todo el sistema: delgadas y del color principal. */
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--primary) transparent;
+    }
+
+    /* Safari aún no entiende scrollbar-color: se dibuja a mano. */
+    @supports not (scrollbar-color: auto) {
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            border-radius: 9999px;
+            background: var(--primary);
+        }
+    }
+
+    /*
+     * Los modales no muestran barra: si el contenido no entra en pantallas
+     * bajas, igual se desplaza con rueda, touchpad, teclado o dedo.
+     */
+    [role='dialog'],
+    [role='dialog'] *,
+    [role='alertdialog'],
+    [role='alertdialog'] * {
+        scrollbar-width: none;
+    }
+
+    [role='dialog'] ::-webkit-scrollbar,
+    [role='dialog']::-webkit-scrollbar,
+    [role='alertdialog'] ::-webkit-scrollbar,
+    [role='alertdialog']::-webkit-scrollbar {
+        display: none;
+    }
+
     body {
         @apply bg-background text-foreground;
     }
