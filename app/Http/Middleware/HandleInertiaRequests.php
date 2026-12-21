@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Modules\Seguridad\Enums\Permiso;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -39,9 +41,19 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $request->user()?->only(['id', 'name', 'email']),
+                'rol' => $request->user()?->rol(),
+                'permisos' => $request->user() ? $this->permisos($request->user()) : [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /** @return list<string> */
+    private function permisos(User $usuario): array
+    {
+        return $usuario->esAdministrador()
+            ? array_column(Permiso::cases(), 'value')
+            : $usuario->permisos();
     }
 }

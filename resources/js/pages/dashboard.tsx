@@ -1,7 +1,7 @@
-import { Head } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { usePage } from '@inertiajs/react';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
+import { Pagina } from '@/components/shared/pagina';
 import { Badge } from '@/components/ui/badge';
 import { formatearFecha } from '@/lib/formato';
 import { dashboard } from '@/routes';
@@ -16,7 +16,7 @@ type DashboardProps = {
     cola: {
         activa: boolean;
         ultimo_latido: string | null;
-    };
+    } | null;
 };
 
 const columnas: Columna<Servicio>[] = [
@@ -39,6 +39,12 @@ const columnas: Columna<Servicio>[] = [
 ];
 
 export default function Dashboard({ cola }: DashboardProps) {
+    const { user } = usePage().props.auth;
+
+    if (!cola) {
+        return <Pagina titulo="Inicio" descripcion={`Hola, ${user.name}`} />;
+    }
+
     const servicios: Servicio[] = [
         {
             nombre: 'Procesos en segundo plano',
@@ -50,15 +56,13 @@ export default function Dashboard({ cola }: DashboardProps) {
     ];
 
     return (
-        <div className="p-4 md:p-6">
-            <Head title="Inicio" />
-            <Heading title="Inicio" description="Estado del sistema" />
+        <Pagina titulo="Inicio" descripcion="Estado del sistema">
             <DataTable
                 columnas={columnas}
                 filas={servicios}
                 claveFila={(fila) => fila.nombre}
             />
-        </div>
+        </Pagina>
     );
 }
 

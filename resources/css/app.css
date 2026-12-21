@@ -141,3 +141,8 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* Edge agrega su propio botón para mostrar la contraseña. */
+input::-ms-reveal {
+    display: none;
+}

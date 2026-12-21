@@ -24,6 +24,10 @@ export function formatearCantidad(cantidad: string | number): string {
     return cantidades.format(Number(cantidad));
 }
 
+/**
+ * Node y los navegadores separan "a. m." con espacios distintos; sin unificarlos,
+ * el HTML del servidor no coincide con el del cliente.
+ */
 export function formatearFecha(fecha: string): string {
-    return fechas.format(new Date(fecha));
+    return fechas.format(new Date(fecha)).replace(/\s/g, ' ');
 }

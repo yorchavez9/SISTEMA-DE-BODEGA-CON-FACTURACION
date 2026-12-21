@@ -4,6 +4,7 @@ use App\Exceptions\ErrorDeNegocio;
 use App\Http\Middleware\AsignarReferencia;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Modules\Seguridad\Http\Middleware\ExigirUsuarioActivo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(AsignarReferencia::class);
 
         $middleware->web(append: [
+            ExigirUsuarioActivo::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

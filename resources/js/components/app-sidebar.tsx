@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { LayoutGrid } from 'lucide-react';
+import { History, LayoutGrid, ShieldCheck, Users } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -12,8 +12,14 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { usePermisos } from '@/hooks/use-permisos';
 import { dashboard } from '@/routes';
+import { index as actividad } from '@/routes/actividad';
+import { index as roles } from '@/routes/roles';
+import { index as usuarios } from '@/routes/usuarios';
 import type { NavItem } from '@/types';
+
+type Enlace = NavItem & { permiso: string };
 
 const mainNavItems: NavItem[] = [
     {
@@ -23,7 +29,30 @@ const mainNavItems: NavItem[] = [
     },
 ];
 
+const administracion: Enlace[] = [
+    {
+        title: 'Usuarios',
+        href: usuarios(),
+        icon: Users,
+        permiso: 'usuarios.gestionar',
+    },
+    {
+        title: 'Roles y permisos',
+        href: roles(),
+        icon: ShieldCheck,
+        permiso: 'roles.gestionar',
+    },
+    {
+        title: 'Actividad',
+        href: actividad(),
+        icon: History,
+        permiso: 'actividad.ver',
+    },
+];
+
 export function AppSidebar() {
+    const puede = usePermisos();
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -39,7 +68,13 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain titulo="Menú" items={mainNavItems} />
+                <NavMain
+                    titulo="Administración"
+                    items={administracion.filter(({ permiso }) =>
+                        puede(permiso),
+                    )}
+                />
             </SidebarContent>
 
             <SidebarFooter>
