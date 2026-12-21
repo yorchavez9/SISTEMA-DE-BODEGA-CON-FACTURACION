@@ -1,4 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
+import { CamposPago } from '@/components/campos-pago';
+import type { Metodo } from '@/components/campos-pago';
 import { Campo } from '@/components/shared/campo';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
@@ -15,8 +17,6 @@ import {
 } from '@/lib/formato';
 import { anular, pagar } from '@/routes/compras';
 import { anular as anularPago } from '@/routes/compras/pagos';
-import { CamposPago } from './campos-pago';
-import type { Metodo } from './campos-pago';
 
 type Detalle = {
     id: number;

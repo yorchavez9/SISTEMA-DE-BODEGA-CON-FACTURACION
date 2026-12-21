@@ -411,16 +411,15 @@ En las tablas siguientes, UQ es índice único, IX es índice y FK es clave for�
 | Tabla | Campos principales | Restricciones |
 |---|---|---|
 | `cajas` | sucursal_id, nombre, activa | |
-| `sesiones_caja` | caja_id, user_id, monto_apertura, abierta_at, cerrada_at, efectivo_esperado, efectivo_contado, diferencia, arqueo JSON, caja_abierta_id | UQ caja_abierta_id |
+| `sesiones_caja` | caja_id, user_id, monto_apertura, abierta_at, cerrada_at, caja_abierta_id. La Fase 8 agrega efectivo_esperado, efectivo_contado, diferencia y arqueo | UQ caja_abierta_id |
 | `movimientos_caja` | sesion_caja_id, metodo_pago_id, tipo, monto con signo, origen_tipo, origen_id, concepto, user_id | IX sesion_caja_id |
-| `ventas_en_espera` | sucursal_id, user_id, cliente_id, carrito JSON | |
-| `ventas` | uuid, sucursal_id, sesion_caja_id, cliente_id, user_id, tipo_documento, condicion, igv_tasa, subtotal, descuento, impuestos, redondeo, total, estado, vendida_at | UQ uuid, IX (sucursal_id, vendida_at) |
-| `venta_detalles` | venta_id, producto_id, presentacion_id, descripcion, cantidad, factor, precio_unitario, descuento, tip_afe_igv, base, igv, isc, icbper, total, costo_unitario | |
+| `ventas_en_espera` | sucursal_id, user_id, cliente_id, nota, lineas JSON (sin precios) | |
+| `ventas` | uuid, sucursal_id, sesion_caja_id, cliente_id, user_id, tipo_documento, modo_envio, igv_tasa, subtotal, descuento, impuestos, icbper, total, redondeo, saldo, devuelto, vence_el | UQ uuid, IX (sucursal_id, created_at), saldo y devuelto ≤ total |
+| `venta_detalles` | venta_id, producto_id, descripcion, presentacion, unidad_sunat, cantidad, devuelta, factor, precio_unitario, descuento, tip_afe_igv, base, impuesto, icbper, total, costo_unitario | 0 ≤ devuelta ≤ cantidad |
 | `venta_pagos` | venta_id, metodo_pago_id, monto, recibido, vuelto, referencia | |
-| `cuentas_por_cobrar` | venta_id, cliente_id, vence_el, monto, saldo | saldo ≥ 0 |
-| `abonos` | cuenta_por_cobrar_id, metodo_pago_id, sesion_caja_id, monto, fecha | |
-| `devoluciones` | venta_id, motivo, total, reembolso, user_id | |
-| `devolucion_detalles` | devolucion_id, venta_detalle_id, cantidad, reingresa_stock | |
+| `abonos` | venta_id, metodo_pago_id, sesion_caja_id, user_id, monto, referencia, anulado_at | |
+| `devoluciones` | venta_id, user_id, metodo_pago_id, motivo, total, reembolso | |
+| `devolucion_detalles` | devolucion_id, venta_detalle_id, cantidad, importe, reingresa_stock | |
 
 `caja_abierta_id` es una columna generada: vale `caja_id` mientras `cerrada_at` es nulo. Así MySQL impide dos sesiones abiertas en la misma caja.
 
@@ -443,7 +442,7 @@ venta 1─N comprobantes 1─N comprobantes (notas que lo afectan)
 resumen_diario 1─N comprobantes (boletas)
 sucursal 1─N existencias, cajas, series, ventas, compras
 sucursal N─N users
-venta 1─0..1 cuenta_por_cobrar 1─N abonos
+venta 1─N abonos
 compra 1─N pagos_proveedor
 sesion_caja 1─N ventas y movimientos_caja
 ```
@@ -891,10 +890,20 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Funcionalidades:** venta, pago mixto, fiado, ventas en espera, selector de envío de boleta, ticket, devolución interna.
 - **Backend:** núcleo de caja, `RegistrarVenta`, calculadora tributaria, crédito, devoluciones.
 - **Frontend:** pantalla POS, cobro, atajos, ticket interno.
-- **Tablas:** `cajas`, `sesiones_caja`, `movimientos_caja`, `ventas_en_espera`, `ventas`, `venta_detalles`, `venta_pagos`, `cuentas_por_cobrar`, `abonos`, `devoluciones`, `devolucion_detalles`.
+- **Tablas:** `cajas`, `sesiones_caja`, `movimientos_caja`, `ventas_en_espera`, `ventas`, `venta_detalles`, `venta_pagos`, `abonos`, `devoluciones`, `devolucion_detalles`.
 - **Validaciones:** caja abierta, stock según 13.6, pagos iguales al total, límite de crédito, tope de descuento.
 - **Aceptación:** dos cajas que venden la última unidad a la vez generan una sola venta; un doble clic, también.
 - **Resultado:** **POS operativo con documentos internos.**
+- **Ajustes al implementar (2026-12-21):**
+  - Sin tabla `cuentas_por_cobrar`: el fiado es uno por venta, así que `saldo` y `vence_el` están en `ventas`. Se admite adelanto.
+  - Boleta y factura se eligen y validan, pero quedan "pendientes de emisión": el ticket dice que no es comprobante. Por eso el documento inicial es la nota de venta. **La Fase 9 debe decidir qué hacer con las ventas pendientes anteriores a la emisión**, y cambiar el documento inicial.
+  - Una sola operación de devolución, parcial o total. Primero reduce la deuda; el resto sale de la caja propia o, si no hay, de la que cobró. La vía fiscal se resuelve en la Fase 9.
+  - El `uuid` nace con el carrito, no al abrir el cobro: si se pierde la respuesta y se recarga la página, reintentar muestra la venta ya hecha.
+  - El efectivo se redondea a S/ 0.10 hacia abajo. El tope de descuento es por producto y vale para todos; inicia en 10 %.
+  - Tarifa del ICBPER (S/ 0.50), límite de boleta sin documento (S/ 700) y moneda mínima están en `config/bodega.php` **[Contador]**.
+  - Orden de bloqueos en toda operación con dinero: caja, cliente, ventas, stock.
+  - Permisos: el vendedor solo deja ventas en espera; el cajero cobra, abona y descuenta; devolver y anular abonos requiere autorización.
+  - Pendiente para la Fase 8: cerrar la caja. Hasta entonces, cada caja abierta sigue asignada a quien la abrió.
 
 ### Fase 8. Caja y movimientos
 - **Objetivo:** cuadrar el dinero.

@@ -82,7 +82,7 @@ class AccesoTest extends TestCase
     public function test_el_estado_del_sistema_solo_se_muestra_con_permiso(): void
     {
         $this->actingAs($this->usuarioConRol(RolBase::Cajero))->get('/dashboard')
-            ->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('cola', null)->where('auth.permisos', ['productos.ver', 'inventario.ver', 'clientes.gestionar']));
+            ->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('cola', null)->where('auth.permisos', ['pos.usar', 'ventas.cobrar', 'ventas.descontar', 'productos.ver', 'inventario.ver', 'clientes.gestionar']));
 
         $this->actingAs($this->usuarioConRol(RolBase::Administrador))->get('/dashboard')
             ->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('cola.activa'));

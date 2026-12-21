@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Modules\Ventas\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Configuracion\Models\Configuracion;
+use App\Modules\Configuracion\Models\Empresa;
+use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Configuracion\Services\SucursalActiva;
+use App\Modules\Seguridad\Enums\Permiso;
+use App\Modules\Ventas\Actions\DevolverVenta;
+use App\Modules\Ventas\Actions\RegistrarVenta;
+use App\Modules\Ventas\Enums\DocumentoVenta;
+use App\Modules\Ventas\Http\Requests\RegistrarVentaRequest;
+use App\Modules\Ventas\Models\Abono;
+use App\Modules\Ventas\Models\Devolucion;
+use App\Modules\Ventas\Models\Venta;
+use App\Modules\Ventas\Models\VentaDetalle;
+use App\Modules\Ventas\Models\VentaPago;
+use App\Support\Cantidad;
+use App\Support\Dinero;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Ventas de la sucursal activa. Sin permiso para ver todas, solo las propias. */
+class VentaController extends Controller
+{
+    private const array FILTROS = ['todas', 'fiadas', 'devueltas'];
+
+    public function __construct(private readonly SucursalActiva $activa) {}
+
+    public function index(Request $request): Response
+    {
+        $sucursal = $this->activa->exigir($request->user());
+        $filtros = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:200'],
+            'filtro' => ['nullable', 'string'],
+            'fecha' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $buscar = trim($filtros['buscar'] ?? '');
+        $filtro = in_array($filtros['filtro'] ?? '', self::FILTROS, true) ? $filtros['filtro'] : 'todas';
+        $fecha = $filtros['fecha'] ?? '';
+
+        return Inertia::render('ventas/index', [
+            'filtros' => ['buscar' => $buscar, 'filtro' => $filtro, 'fecha' => $fecha],
+            'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get(['id', 'nombre']),
+            'ventas' => Venta::query()
+                ->with(['cliente', 'usuario', 'detalles.producto.unidad', 'pagos.metodo', 'abonos.metodo', 'abonos.usuario', 'devoluciones.metodo', 'devoluciones.usuario'])
+                ->where('sucursal_id', $sucursal->id)
+                ->when($request->user()->cannot(Permiso::VentasVerTodas->value), fn ($consulta) => $consulta->where('user_id', $request->user()->id))
+                ->when($buscar !== '', fn ($consulta) => $consulta->where(fn ($grupo) => $grupo
+                    ->whereHas('cliente', fn ($cliente) => $cliente->buscar($buscar))
+                    ->when(ctype_digit($buscar), fn ($numero) => $numero->orWhere('id', $buscar))))
+                ->when($fecha !== '', fn ($consulta) => $consulta->whereDate('created_at', $fecha))
+                ->when($filtro === 'fiadas', fn ($consulta) => $consulta->where('saldo', '>', 0))
+                ->when($filtro === 'devueltas', fn ($consulta) => $consulta->where('devuelto', '>', 0))
+                ->latest('id')
+                ->paginate(20)
+                ->withQueryString()
+                ->through($this->fila(...)),
+        ]);
+    }
+
+    public function store(Request $request, RegistrarVenta $accion): JsonResponse
+    {
+        $uuid = $request->string('uuid')->lower()->toString();
+        // Si la primera respuesta se perdió, reintentar muestra la misma venta aunque algo haya cambiado.
+        $anterior = Str::isUuid($uuid) ? Venta::query()->where('uuid', $uuid)->where('user_id', $request->user()->id)->first() : null;
+
+        if ($anterior === null) {
+            $formulario = app(RegistrarVentaRequest::class);
+            $sucursal = $this->activa->exigir($request->user(), $formulario->integer('sucursal_id'));
+            $venta = $accion->ejecutar($request->user(), $sucursal, $formulario->datos());
+        }
+
+        $venta ??= $anterior;
+
+        return response()->json([
+            ...$venta->only(['id', 'total', 'redondeo', 'saldo']),
+            'nombre' => $venta->nombre(),
+            'documento' => $venta->tipo_documento->etiqueta(),
+            'sin_emitir' => $venta->tipo_documento !== DocumentoVenta::Nota,
+            'vuelto' => (string) Dinero::de((string) $venta->pagos()->sum('vuelto')),
+            'repetida' => $anterior !== null,
+        ]);
+    }
+
+    public function ticket(Request $request, Venta $venta): View
+    {
+        $this->exigirVisible($request, $venta);
+
+        return view('ventas.ticket', [
+            'venta' => $venta->load(['cliente', 'usuario', 'sucursal', 'sesion.caja', 'detalles', 'pagos.metodo']),
+            'empresa' => Empresa::actual(),
+            'impresion' => Configuracion::impresion(),
+        ]);
+    }
+
+    public function devolver(Request $request, Venta $venta, DevolverVenta $accion): RedirectResponse
+    {
+        $this->exigirVisible($request, $venta);
+        $datos = $request->validate([
+            'motivo' => ['required', 'string', 'max:255'],
+            'metodo_pago_id' => ['nullable', 'integer', Rule::exists('metodos_pago', 'id')->where('activo', true)],
+            'lineas' => ['required', 'array', 'list'],
+            'lineas.*.detalle_id' => ['required', 'integer'],
+            'lineas.*.cantidad' => ['required', 'decimal:0,3', 'gt:0', 'max:999999'],
+            'lineas.*.reingresa' => ['required', 'boolean'],
+        ], ['lineas.required' => 'Indica qué productos se devuelven.']);
+
+        $devolucion = $accion->ejecutar(
+            $request->user(),
+            $venta,
+            array_values(array_map(fn (array $linea): array => [
+                'detalle_id' => (int) $linea['detalle_id'],
+                'cantidad' => Cantidad::de((string) $linea['cantidad']),
+                'reingresa' => (bool) $linea['reingresa'],
+            ], $datos['lineas'])),
+            $datos['motivo'],
+            $request->filled('metodo_pago_id') ? MetodoPago::query()->findOrFail($request->integer('metodo_pago_id')) : null,
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => Dinero::de($devolucion->reembolso)->esCero()
+            ? 'Devolución registrada. No hay dinero que entregar.'
+            : "Devolución registrada. Entrega S/ {$devolucion->reembolso} al cliente."]);
+
+        return back(fallback: route('ventas.index'));
+    }
+
+    private function exigirVisible(Request $request, Venta $venta): void
+    {
+        $usuario = $request->user();
+
+        abort_unless(
+            $this->activa->exigir($usuario)->id === $venta->sucursal_id
+                && ($venta->user_id === $usuario->id || $usuario->can(Permiso::VentasVerTodas->value)),
+            403,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function fila(Venta $venta): array
+    {
+        return [
+            ...$venta->only(['id', 'subtotal', 'descuento', 'impuestos', 'icbper', 'total', 'redondeo', 'saldo', 'devuelto']),
+            'nombre' => $venta->nombre(),
+            'documento' => $venta->tipo_documento->etiqueta(),
+            'sin_emitir' => $venta->tipo_documento !== DocumentoVenta::Nota,
+            'modo_envio' => $venta->modo_envio?->etiqueta(),
+            'cliente' => $venta->cliente?->nombre,
+            'usuario' => $venta->usuario->name,
+            'fecha' => $venta->created_at->toIso8601String(),
+            'vence_el' => $venta->vence_el?->toDateString(),
+            'estado' => $venta->estado(),
+            'detalles' => $venta->detalles->map(fn (VentaDetalle $detalle): array => [
+                ...$detalle->only(['id', 'descripcion', 'presentacion', 'cantidad', 'devuelta', 'precio_unitario', 'descuento', 'total']),
+                'es_servicio' => $detalle->producto->es_servicio,
+            ]),
+            'pagos' => $venta->pagos->map(fn (VentaPago $pago): array => [
+                ...$pago->only(['id', 'monto', 'vuelto', 'referencia']),
+                'metodo' => $pago->metodo->nombre,
+            ]),
+            'abonos' => $venta->abonos->map(fn (Abono $abono): array => [
+                ...$abono->only(['id', 'monto', 'referencia']),
+                'metodo' => $abono->metodo->nombre,
+                'usuario' => $abono->usuario->name,
+                'fecha' => $abono->created_at->toIso8601String(),
+                'anulado' => $abono->anulado_at !== null,
+            ]),
+            'devoluciones' => $venta->devoluciones->map(fn (Devolucion $devolucion): array => [
+                ...$devolucion->only(['id', 'motivo', 'total', 'reembolso']),
+                'metodo' => $devolucion->metodo?->nombre,
+                'usuario' => $devolucion->usuario->name,
+                'fecha' => $devolucion->created_at->toIso8601String(),
+            ]),
+        ];
+    }
+}

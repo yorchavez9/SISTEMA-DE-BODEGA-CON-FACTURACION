@@ -63,6 +63,8 @@ class ClienteController extends Controller
         $guardar->ejecutar($request->user(), $cliente, $datos, $accion, $datos['nombre']);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $mensaje]);
+        // El punto de venta lo elige apenas se crea.
+        Inertia::flash('cliente_id', $cliente->id);
 
         return back(fallback: route('clientes.index'));
     }

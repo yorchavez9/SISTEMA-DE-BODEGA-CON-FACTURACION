@@ -8,6 +8,11 @@ namespace App\Modules\Seguridad\Enums;
  */
 enum Permiso: string
 {
+    case PosUsar = 'pos.usar';
+    case VentasCobrar = 'ventas.cobrar';
+    case VentasDescontar = 'ventas.descontar';
+    case VentasDevolver = 'ventas.devolver';
+    case VentasVerTodas = 'ventas.ver-todas';
     case ProductosVer = 'productos.ver';
     case ProductosGestionar = 'productos.gestionar';
     case InventarioVer = 'inventario.ver';
@@ -28,6 +33,7 @@ enum Permiso: string
     public function grupo(): string
     {
         return match ($this) {
+            self::PosUsar, self::VentasCobrar, self::VentasDescontar, self::VentasDevolver, self::VentasVerTodas => 'Ventas',
             self::ProductosVer, self::ProductosGestionar => 'Productos',
             self::InventarioVer, self::InventarioMover, self::TransferenciasGestionar, self::CostosVer => 'Inventario',
             self::ComprasGestionar => 'Compras',
@@ -41,6 +47,11 @@ enum Permiso: string
     public function etiqueta(): string
     {
         return match ($this) {
+            self::PosUsar => 'Usar el punto de venta y dejar ventas en espera',
+            self::VentasCobrar => 'Abrir su caja, cobrar ventas y recibir abonos',
+            self::VentasDescontar => 'Dar descuentos hasta el tope configurado',
+            self::VentasDevolver => 'Registrar devoluciones y anular abonos',
+            self::VentasVerTodas => 'Ver las ventas de los demás usuarios',
             self::ProductosVer => 'Ver productos y precios',
             self::ProductosGestionar => 'Crear y editar productos, categorías y marcas',
             self::InventarioVer => 'Ver el stock y el kardex',
@@ -69,7 +80,10 @@ enum Permiso: string
     public function rolesIniciales(): array
     {
         return match ($this) {
-            self::ProductosVer, self::InventarioVer, self::ClientesGestionar => [RolBase::Cajero, RolBase::Vendedor],
+            self::VentasCobrar, self::VentasDescontar => [RolBase::Cajero],
+            self::PosUsar, self::ProductosVer, self::InventarioVer, self::ClientesGestionar => [RolBase::Cajero, RolBase::Vendedor],
+            self::VentasDevolver,
+            self::VentasVerTodas,
             self::ProductosGestionar,
             self::InventarioMover,
             self::TransferenciasGestionar,

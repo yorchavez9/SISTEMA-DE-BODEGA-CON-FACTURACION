@@ -25,12 +25,14 @@ type FormularioClienteProps = {
     cliente: Cliente | null;
     tipos: Opcion[];
     onCerrar: () => void;
+    onCreado?: (id: number) => void;
 };
 
 export function FormularioCliente({
     cliente,
     tipos,
     onCerrar,
+    onCreado,
 }: FormularioClienteProps) {
     const autorizaCredito = usePermisos()('credito.autorizar');
     const { data, setData, submit, processing, errors } = useForm({
@@ -51,7 +53,13 @@ export function FormularioCliente({
             onGuardar={() =>
                 submit(cliente ? update(cliente.id) : store(), {
                     preserveScroll: true,
-                    onSuccess: alGuardar(onCerrar),
+                    onSuccess: (pagina) => {
+                        alGuardar(onCerrar)(pagina);
+
+                        if (typeof pagina.flash?.cliente_id === 'number') {
+                            onCreado?.(pagina.flash.cliente_id);
+                        }
+                    },
                 })
             }
         >

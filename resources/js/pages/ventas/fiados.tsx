@@ -1,0 +1,287 @@
+import { router, useForm } from '@inertiajs/react';
+import { HandCoins, NotebookText } from 'lucide-react';
+import { CamposPago } from '@/components/campos-pago';
+import type { Metodo } from '@/components/campos-pago';
+import { Busqueda } from '@/components/shared/busqueda';
+import { Campo } from '@/components/shared/campo';
+import { DataTable } from '@/components/shared/data-table';
+import type { Columna } from '@/components/shared/data-table';
+import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
+import { Pagina } from '@/components/shared/pagina';
+import { Paginacion } from '@/components/shared/paginacion';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useModal } from '@/hooks/use-modal';
+import { formatearDia, formatearFecha, formatearSoles } from '@/lib/formato';
+import { abonar, index } from '@/routes/fiados';
+import type { Paginado } from '@/types/paginacion';
+
+type Deuda = {
+    id: number;
+    nombre: string;
+    sucursal: string;
+    fecha: string;
+    total: string;
+    saldo: string;
+    vence_el: string | null;
+    vencida: boolean;
+};
+
+type Deudor = {
+    id: number;
+    nombre: string;
+    telefono: string | null;
+    limite_credito: string;
+    deuda: string;
+    ventas: Deuda[];
+};
+
+const columnasDeuda: Columna<Deuda>[] = [
+    {
+        clave: 'venta',
+        titulo: 'Venta',
+        celda: (fila) => (
+            <>
+                {fila.nombre}
+                <span className="block text-sm text-muted-foreground">
+                    {fila.sucursal} · {formatearFecha(fila.fecha)}
+                </span>
+            </>
+        ),
+    },
+    {
+        clave: 'vence',
+        titulo: 'Vence',
+        celda: (fila) => (
+            <>
+                {fila.vence_el && formatearDia(fila.vence_el)}
+                {fila.vencida && (
+                    <Badge variant="destructive" className="ml-2">
+                        Vencida
+                    </Badge>
+                )}
+            </>
+        ),
+    },
+    {
+        clave: 'total',
+        titulo: 'Total',
+        celda: (fila) => formatearSoles(fila.total),
+        numerica: true,
+        secundaria: true,
+    },
+    {
+        clave: 'saldo',
+        titulo: 'Debe',
+        celda: (fila) => formatearSoles(fila.saldo),
+        numerica: true,
+    },
+];
+
+function FormularioAbono({
+    cliente,
+    metodos,
+    onCerrar,
+}: {
+    cliente: Deudor;
+    metodos: Metodo[];
+    onCerrar: () => void;
+}) {
+    const { data, setData, submit, processing, errors } = useForm({
+        monto: cliente.deuda,
+        metodo_pago_id: '',
+        referencia: '',
+    });
+
+    return (
+        <Formulario
+            procesando={processing}
+            accion="Registrar abono"
+            onGuardar={() =>
+                submit(abonar(cliente.id), {
+                    preserveScroll: true,
+                    onSuccess: alGuardar(onCerrar),
+                })
+            }
+        >
+            <Campo
+                id="monto"
+                etiqueta="Monto (S/)"
+                error={errors.monto}
+                ayuda={`Debe ${formatearSoles(cliente.deuda)}. Se paga primero lo más antiguo.`}
+            >
+                <Input
+                    id="monto"
+                    type="number"
+                    min="0.01"
+                    max={cliente.deuda}
+                    step="0.01"
+                    value={data.monto}
+                    onChange={(e) => setData('monto', e.target.value)}
+                    autoFocus
+                    required
+                />
+            </Campo>
+            <CamposPago
+                metodos={metodos}
+                metodo={data.metodo_pago_id}
+                referencia={data.referencia}
+                errores={errors}
+                onCambiar={(cambio) =>
+                    setData((actual) => ({ ...actual, ...cambio }))
+                }
+            />
+        </Formulario>
+    );
+}
+
+type Props = {
+    clientes: Paginado<Deudor>;
+    filtros: { buscar: string };
+    resumen: { deuda: string; vencido: string };
+    metodos: Metodo[];
+};
+
+export default function Fiados({ clientes, filtros, resumen, metodos }: Props) {
+    const detalle = useModal<Deudor>();
+    const abono = useModal<Deudor>();
+
+    const columnas: Columna<Deudor>[] = [
+        {
+            clave: 'cliente',
+            titulo: 'Cliente',
+            celda: (fila) => (
+                <>
+                    <span className="font-medium">{fila.nombre}</span>
+                    {fila.telefono && (
+                        <span className="block text-sm text-muted-foreground">
+                            {fila.telefono}
+                        </span>
+                    )}
+                </>
+            ),
+        },
+        {
+            clave: 'estado',
+            titulo: 'Estado',
+            celda: (fila) =>
+                fila.ventas.some(({ vencida }) => vencida) ? (
+                    <Badge variant="destructive">Vencido</Badge>
+                ) : (
+                    <Badge variant="outline">Al día</Badge>
+                ),
+        },
+        {
+            clave: 'limite',
+            titulo: 'Límite',
+            celda: (fila) => formatearSoles(fila.limite_credito),
+            numerica: true,
+            secundaria: true,
+        },
+        {
+            clave: 'deuda',
+            titulo: 'Debe',
+            celda: (fila) => formatearSoles(fila.deuda),
+            numerica: true,
+        },
+        {
+            clave: 'acciones',
+            titulo: '',
+            numerica: true,
+            celda: (fila) => (
+                <div className="flex flex-wrap justify-end gap-1">
+                    <Button size="sm" onClick={() => abono.abrir(fila)}>
+                        Abonar
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Ver deudas de ${fila.nombre}`}
+                        onClick={() => detalle.abrir(fila)}
+                    >
+                        Ver
+                    </Button>
+                </div>
+            ),
+        },
+    ];
+
+    return (
+        <Pagina
+            titulo="Fiados"
+            descripcion="Lo que deben tus clientes en todas las sucursales"
+        >
+            <dl className="mb-6 grid gap-3 sm:grid-cols-2">
+                {[
+                    ['Por cobrar', resumen.deuda],
+                    ['Vencido', resumen.vencido],
+                ].map(([titulo, valor]) => (
+                    <div key={titulo} className="rounded-xl border p-4">
+                        <dt className="text-sm text-muted-foreground">
+                            {titulo}
+                        </dt>
+                        <dd className="text-2xl font-semibold tabular-nums">
+                            {formatearSoles(valor)}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            <div className="mb-4">
+                <Busqueda
+                    valor={filtros.buscar}
+                    etiqueta="Buscar cliente"
+                    onBuscar={(buscar) =>
+                        router.visit(index({ query: { buscar } }), {
+                            preserveState: true,
+                        })
+                    }
+                />
+            </div>
+            <DataTable
+                columnas={columnas}
+                filas={clientes.data}
+                claveFila={(fila) => fila.id}
+                vacio="Nadie debe nada."
+            />
+            <Paginacion pagina={clientes} />
+            {detalle.registro && (
+                <Modal
+                    abierto={detalle.abierto}
+                    onCerrar={detalle.cerrar}
+                    icono={NotebookText}
+                    amplio
+                    titulo={detalle.registro.nombre}
+                    descripcion={`Debe ${formatearSoles(detalle.registro.deuda)}`}
+                >
+                    <div className="overflow-y-auto p-6">
+                        <DataTable
+                            columnas={columnasDeuda}
+                            filas={detalle.registro.ventas}
+                            claveFila={(fila) => fila.id}
+                        />
+                    </div>
+                </Modal>
+            )}
+            {abono.registro && (
+                <Modal
+                    abierto={abono.abierto}
+                    onCerrar={abono.cerrar}
+                    icono={HandCoins}
+                    titulo="Registrar abono"
+                    descripcion={abono.registro.nombre}
+                >
+                    <FormularioAbono
+                        cliente={abono.registro}
+                        metodos={metodos}
+                        onCerrar={abono.cerrar}
+                    />
+                </Modal>
+            )}
+        </Pagina>
+    );
+}
+
+Fiados.layout = {
+    breadcrumbs: [{ title: 'Fiados', href: index() }],
+};

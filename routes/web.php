@@ -15,3 +15,4 @@ require __DIR__.'/inventario.php';
 require __DIR__.'/seguridad.php';
 require __DIR__.'/settings.php';
 require __DIR__.'/terceros.php';
+require __DIR__.'/ventas.php';

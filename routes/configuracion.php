@@ -30,6 +30,7 @@ Route::middleware('auth')->group(function () {
         Route::get('cobro', [CobroController::class, 'index'])->name('cobro.index');
         Route::post('metodos-pago', [CobroController::class, 'crearMetodo'])->name('metodos.store');
         Route::put('metodos-pago/{metodo}', [CobroController::class, 'actualizarMetodo'])->name('metodos.update');
+        Route::put('descuentos', [CobroController::class, 'descuentos'])->name('descuentos.update');
         Route::put('impresion', [CobroController::class, 'impresion'])->name('impresion.update');
     });
 

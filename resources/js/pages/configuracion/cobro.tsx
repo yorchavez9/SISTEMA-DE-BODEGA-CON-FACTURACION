@@ -15,6 +15,8 @@ import { useModal } from '@/hooks/use-modal';
 import { index } from '@/routes/configuracion/cobro';
 import { update as guardarImpresion } from '@/routes/configuracion/impresion';
 import { store, update } from '@/routes/configuracion/metodos';
+import { CajasYDescuentos } from './cajas-y-descuentos';
+import type { Caja } from './cajas-y-descuentos';
 
 type Metodo = {
     id: number;
@@ -139,9 +141,23 @@ function FormularioImpresion({
     );
 }
 
-type Props = { metodos: Metodo[]; tipos: Opcion[]; impresion: Impresion };
+type Props = {
+    metodos: Metodo[];
+    tipos: Opcion[];
+    impresion: Impresion;
+    cajas: Caja[];
+    sucursales: Opcion[];
+    descuento_maximo: string;
+};
 
-export default function Cobro({ metodos, tipos, impresion }: Props) {
+export default function Cobro({
+    metodos,
+    tipos,
+    impresion,
+    cajas,
+    sucursales,
+    descuento_maximo,
+}: Props) {
     const metodo = useModal<Metodo>();
     const ticket = useModal();
 
@@ -199,6 +215,11 @@ export default function Cobro({ metodos, tipos, impresion }: Props) {
                     claveFila={(fila) => fila.id}
                 />
             </Seccion>
+            <CajasYDescuentos
+                cajas={cajas}
+                sucursales={sucursales}
+                descuentoMaximo={descuento_maximo}
+            />
             <Seccion
                 titulo="Impresión del ticket"
                 acciones={

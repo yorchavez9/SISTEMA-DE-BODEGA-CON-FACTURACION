@@ -38,6 +38,12 @@ abstract class TestCase extends BaseTestCase
         return $usuario;
     }
 
+    /** @return list<Permiso> */
+    protected function permisosIniciales(RolBase $rol): array
+    {
+        return array_values(array_filter(Permiso::cases(), fn (Permiso $permiso): bool => in_array($rol, $permiso->rolesIniciales(), true)));
+    }
+
     /** Usuario con un rol propio que solo tiene los permisos indicados. */
     protected function usuarioConPermisos(Permiso ...$permisos): User
     {

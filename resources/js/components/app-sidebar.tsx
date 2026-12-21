@@ -2,11 +2,14 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowLeftRight,
     Boxes,
+    CircleDollarSign,
     Contact,
     History,
     LayoutGrid,
-    Settings,
+    HandCoins,
     Package,
+    ReceiptText,
+    Settings,
     ShieldCheck,
     ShoppingBasket,
     Tags,
@@ -37,6 +40,9 @@ import { index as categorias } from '@/routes/categorias';
 import { index as inventario } from '@/routes/inventario';
 import { index as productos } from '@/routes/productos';
 import { index as transferencias } from '@/routes/transferencias';
+import { index as fiados } from '@/routes/fiados';
+import { index as vender } from '@/routes/pos';
+import { index as ventas } from '@/routes/ventas';
 import { index as roles } from '@/routes/roles';
 import { index as usuarios } from '@/routes/usuarios';
 import type { NavItem } from '@/types';
@@ -48,6 +54,27 @@ const mainNavItems: NavItem[] = [
         title: 'Inicio',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+];
+
+const venta: Enlace[] = [
+    {
+        title: 'Vender',
+        href: vender(),
+        icon: CircleDollarSign,
+        permiso: 'pos.usar',
+    },
+    {
+        title: 'Ventas',
+        href: ventas(),
+        icon: ReceiptText,
+        permiso: 'ventas.cobrar',
+    },
+    {
+        title: 'Fiados',
+        href: fiados(),
+        icon: HandCoins,
+        permiso: 'ventas.cobrar',
     },
 ];
 
@@ -154,6 +181,10 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain titulo="Menú" items={mainNavItems} />
+                <NavMain
+                    titulo="Ventas"
+                    items={venta.filter(({ permiso }) => puede(permiso))}
+                />
                 <NavMain
                     titulo="Almacén"
                     items={almacen.filter(({ permiso }) => puede(permiso))}

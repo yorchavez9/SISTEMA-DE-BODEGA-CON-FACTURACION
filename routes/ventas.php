@@ -1,0 +1,43 @@
+<?php
+
+use App\Http\Middleware\ConservarAvisos;
+use App\Modules\Caja\Http\Controllers\CajaController;
+use App\Modules\Seguridad\Enums\Permiso;
+use App\Modules\Ventas\Http\Controllers\FiadoController;
+use App\Modules\Ventas\Http\Controllers\PosController;
+use App\Modules\Ventas\Http\Controllers\VentaController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function () {
+    Route::prefix('vender')->name('pos.')->middleware('can:'.Permiso::PosUsar->value)->group(function () {
+        Route::get('/', [PosController::class, 'index'])->name('index');
+
+        Route::middleware(ConservarAvisos::class)->group(function () {
+            Route::get('productos', [PosController::class, 'productos'])->name('productos');
+            Route::get('clientes', [PosController::class, 'clientes'])->name('clientes');
+            Route::post('espera', [PosController::class, 'guardarEspera'])->name('espera.store');
+            Route::post('espera/{espera}/recuperar', [PosController::class, 'recuperarEspera'])->whereNumber('espera')->name('espera.recuperar');
+        });
+
+        Route::delete('espera/{espera}', [PosController::class, 'quitarEspera'])->whereNumber('espera')->name('espera.destroy');
+    });
+
+    Route::middleware('can:'.Permiso::VentasCobrar->value)->group(function () {
+        Route::post('caja/abrir', [CajaController::class, 'abrir'])->name('caja.abrir');
+        Route::get('ventas', [VentaController::class, 'index'])->name('ventas.index');
+        Route::post('ventas', [VentaController::class, 'store'])->middleware(ConservarAvisos::class)->name('ventas.store');
+        Route::get('ventas/{venta}/ticket', [VentaController::class, 'ticket'])->middleware(ConservarAvisos::class)->name('ventas.ticket');
+        Route::get('fiados', [FiadoController::class, 'index'])->name('fiados.index');
+        Route::post('fiados/{cliente}/abonos', [FiadoController::class, 'abonar'])->name('fiados.abonar');
+    });
+
+    Route::middleware('can:'.Permiso::VentasDevolver->value)->group(function () {
+        Route::post('ventas/{venta}/devolver', [VentaController::class, 'devolver'])->name('ventas.devolver');
+        Route::post('abonos/{abono}/anular', [FiadoController::class, 'anular'])->name('abonos.anular');
+    });
+
+    Route::prefix('configuracion')->name('configuracion.')->middleware('can:'.Permiso::ConfiguracionGestionar->value)->group(function () {
+        Route::post('cajas', [CajaController::class, 'store'])->name('cajas.store');
+        Route::put('cajas/{caja}', [CajaController::class, 'update'])->name('cajas.update');
+    });
+});

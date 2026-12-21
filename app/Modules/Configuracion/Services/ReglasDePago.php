@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Modules\Compras\Services;
+namespace App\Modules\Configuracion\Services;
 
 use App\Modules\Configuracion\Models\MetodoPago;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** Método y número de operación, igual al comprar al contado que al pagar una deuda. */
+/** Método y número de operación, igual al pagar a un proveedor que al cobrar una deuda. */
 class ReglasDePago
 {
     /** @return array<string, mixed> */

@@ -4,6 +4,7 @@ namespace App\Modules\Catalogo\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -16,11 +17,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $unidad_id
  * @property string $factor Unidades base que contiene.
  * @property string $precio_venta
+ * @property-read UnidadMedida $unidad
  */
 #[Fillable(['nombre', 'unidad_id', 'factor', 'precio_venta'])]
 class Presentacion extends Model
 {
     protected $table = 'producto_presentaciones';
+
+    /** @return BelongsTo<UnidadMedida, $this> */
+    public function unidad(): BelongsTo
+    {
+        return $this->belongsTo(UnidadMedida::class);
+    }
 
     /** @return HasMany<CodigoBarras, $this> */
     public function codigos(): HasMany

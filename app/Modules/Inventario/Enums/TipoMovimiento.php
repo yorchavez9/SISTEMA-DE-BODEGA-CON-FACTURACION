@@ -7,6 +7,8 @@ enum TipoMovimiento: string
     case Entrada = 'entrada';
     case Salida = 'salida';
     case Ajuste = 'ajuste';
+    case Venta = 'venta';
+    case Devolucion = 'devolucion';
     case Compra = 'compra';
     case CompraAnulada = 'compra_anulada';
     case TransferenciaEnviada = 'transferencia_enviada';
@@ -19,6 +21,8 @@ enum TipoMovimiento: string
             self::Entrada => 'Entrada',
             self::Salida => 'Salida',
             self::Ajuste => 'Ajuste por conteo',
+            self::Venta => 'Venta',
+            self::Devolucion => 'Devolución de cliente',
             self::Compra => 'Compra',
             self::CompraAnulada => 'Compra anulada',
             self::TransferenciaEnviada => 'Transferencia enviada',

@@ -96,7 +96,7 @@ class UsuariosTest extends TestCase
 
     public function test_quien_gestiona_usuarios_no_alcanza_a_un_administrador(): void
     {
-        $encargado = $this->usuarioConPermisos(Permiso::UsuariosGestionar, Permiso::ProductosVer, Permiso::InventarioVer, Permiso::ClientesGestionar);
+        $encargado = $this->usuarioConPermisos(Permiso::UsuariosGestionar, ...$this->permisosIniciales(RolBase::Cajero));
         $admin = $this->usuarioConRol(RolBase::Administrador);
 
         $this->actingAs($encargado)->put("/usuarios/{$admin->id}", $this->datos())->assertForbidden();

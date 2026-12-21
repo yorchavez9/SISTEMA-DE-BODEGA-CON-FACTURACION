@@ -38,6 +38,12 @@ enum AccionAuditada: string
     case CompraAnulada = 'compra.anulada';
     case PagoProveedorRegistrado = 'pago_proveedor.registrado';
     case PagoProveedorAnulado = 'pago_proveedor.anulado';
+    case CajaGuardada = 'caja.guardada';
+    case CajaAbierta = 'caja.abierta';
+    case DescuentoAplicado = 'venta.descuento';
+    case VentaDevuelta = 'venta.devuelta';
+    case AbonoRegistrado = 'abono.registrado';
+    case AbonoAnulado = 'abono.anulado';
 
     public function etiqueta(): string
     {
@@ -76,6 +82,12 @@ enum AccionAuditada: string
             self::CompraAnulada => 'Compra anulada',
             self::PagoProveedorRegistrado => 'Pago a proveedor',
             self::PagoProveedorAnulado => 'Pago a proveedor anulado',
+            self::CajaGuardada => 'Caja guardada',
+            self::CajaAbierta => 'Caja abierta',
+            self::DescuentoAplicado => 'Venta con descuento',
+            self::VentaDevuelta => 'Devolución de venta',
+            self::AbonoRegistrado => 'Abono de cliente',
+            self::AbonoAnulado => 'Abono anulado',
         };
     }
 }

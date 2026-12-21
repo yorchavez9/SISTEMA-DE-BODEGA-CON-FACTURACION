@@ -1,5 +1,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { Plus, Truck, X } from 'lucide-react';
+import { CamposPago } from '@/components/campos-pago';
+import type { Metodo } from '@/components/campos-pago';
 import { BuscadorProducto } from '@/components/buscador-producto';
 import type { ProductoEncontrado } from '@/components/buscador-producto';
 import InputError from '@/components/input-error';
@@ -16,8 +18,6 @@ import { useModal } from '@/hooks/use-modal';
 import { usePermisos } from '@/hooks/use-permisos';
 import { formatearCantidad, formatearSoles } from '@/lib/formato';
 import { store } from '@/routes/compras';
-import { CamposPago } from './campos-pago';
-import type { Metodo } from './campos-pago';
 
 const FACTURA = '01';
 const SIN_COMPROBANTE = '00';
