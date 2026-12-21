@@ -1,0 +1,439 @@
+# ANÁLISIS TÉCNICO Y PLAN MAESTRO DE IMPLEMENTACIÓN – SISTEMA DE GESTIÓN PARA BODEGA CON FACTURACIÓN ELECTRÓNICA SUNAT PERÚ
+
+Actúa como un **arquitecto de software senior, analista funcional especializado en sistemas POS, experto en gestión comercial para bodegas, especialista en facturación electrónica SUNAT Perú y desarrollador full-stack experto en Laravel, MySQL, React, Inertia.js y shadcn/ui**.
+
+## 1. OBJETIVO PRINCIPAL
+
+Analizar exhaustivamente la colección de Postman de mi **API de facturación electrónica SUNAT Perú** y, tomando como referencia sus funcionalidades, endpoints, parámetros, estructuras de solicitudes, respuestas y reglas de negocio, elaborar un plan técnico y funcional de implementación para desarrollar un **sistema integral de gestión de bodegas con punto de venta (POS) y facturación electrónica**.
+
+El sistema se desarrollará utilizando el siguiente stack tecnológico:
+
+- **Backend:** PHP 8.2+ y Laravel.
+- **Base de datos:** MySQL.
+- **Frontend:** React.
+- **Integración frontend-backend:** Inertia.js.
+- **Componentes de interfaz:** shadcn/ui.
+- **Estilos:** Tailwind CSS.
+- **Arquitectura:** Monolítica (Monolithic Application).
+- **Autenticación y autorización:** Laravel con gestión de roles y permisos.
+
+La solución debe ser moderna, escalable, segura, intuitiva y orientada a operaciones comerciales reales de una bodega en Perú.
+
+## 2. ANÁLISIS EXHAUSTIVO DE LA COLECCIÓN DE POSTMAN
+
+Antes de proponer cualquier implementación, analiza detalladamente toda la colección de Postman proporcionada.
+
+Identifica y documenta:
+
+- Todos los endpoints disponibles.
+- Métodos HTTP utilizados.
+- Parámetros obligatorios y opcionales.
+- Estructuras JSON de solicitudes.
+- Estructuras de respuestas.
+- Autenticación y mecanismos de seguridad.
+- Headers requeridos.
+- Códigos de respuesta HTTP.
+- Manejo de errores y mensajes de validación.
+- Funcionalidades de emisión y consulta de comprobantes.
+- Reglas de negocio y validaciones.
+- Operaciones relacionadas con SUNAT.
+
+Identifica específicamente los endpoints para:
+
+1. Registro y configuración de empresas.
+2. Emisión de facturas electrónicas.
+3. Emisión de boletas de venta electrónicas.
+4. Notas de crédito.
+5. Notas de débito.
+6. Generación y descarga de PDF.
+7. Consulta y descarga de XML.
+8. Consulta de CDR.
+9. Envío de comprobantes a SUNAT.
+10. Resumen diario de boletas.
+11. Comunicación de baja.
+12. Consulta del estado de los comprobantes.
+13. Cualquier otra funcionalidad disponible en la colección.
+
+**Importante:** No inventes endpoints, parámetros ni funcionalidades. Utiliza exclusivamente las capacidades que realmente existan en la colección de Postman. Si alguna funcionalidad necesaria para el sistema no está disponible, indícalo expresamente.
+
+## 3. ANÁLISIS FUNCIONAL DEL SISTEMA DE BODEGA
+
+Diseña los módulos funcionales que debería tener un sistema profesional de gestión de bodegas.
+
+Evalúa y define los siguientes módulos:
+
+### 3.1. Dashboard
+- Resumen de ventas del día.
+- Ventas del mes.
+- Cantidad de comprobantes emitidos.
+- Productos más vendidos.
+- Productos con stock bajo.
+- Ingresos y egresos.
+- Resumen de caja.
+- Indicadores comerciales.
+
+### 3.2. Gestión de productos
+- Registro y edición de productos.
+- Categorías y subcategorías.
+- Marcas.
+- Unidades de medida.
+- Código de barras.
+- Código interno.
+- Precio de compra.
+- Precio de venta.
+- Control de stock.
+- Stock mínimo y máximo.
+- Productos activos e inactivos.
+- Control de productos por lotes, cuando corresponda.
+
+### 3.3. Gestión de inventario
+- Entradas de productos.
+- Salidas de productos.
+- Ajustes de inventario.
+- Kardex.
+- Control de existencias.
+- Historial de movimientos.
+- Alertas de stock mínimo.
+- Valoración del inventario.
+
+### 3.4. Punto de venta (POS)
+- Interfaz de venta rápida.
+- Búsqueda de productos.
+- Lectura de códigos de barras.
+- Agregar y eliminar productos.
+- Modificación de cantidades.
+- Descuentos.
+- Cálculo automático de subtotales, impuestos y totales.
+- Diferentes métodos de pago.
+- Pagos mixtos, si corresponde.
+- Ventas al contado y crédito.
+- Selección de cliente.
+- Emisión de comprobantes electrónicos.
+- Impresión de tickets.
+- Anulación y devolución de ventas según las reglas aplicables.
+
+### 3.5. Compras y proveedores
+- Registro de proveedores.
+- Registro de compras.
+- Detalle de productos adquiridos.
+- Costos de adquisición.
+- Actualización de inventario.
+- Historial de compras.
+- Cuentas por pagar.
+
+### 3.6. Clientes
+- Registro de clientes.
+- Personas naturales y jurídicas.
+- DNI y RUC.
+- Razón social y nombres.
+- Dirección.
+- Teléfono.
+- Correo electrónico.
+- Historial de compras.
+- Cuentas por cobrar.
+
+### 3.7. Caja
+- Apertura de caja.
+- Cierre de caja.
+- Ingresos y egresos.
+- Movimientos de efectivo.
+- Ventas por método de pago.
+- Arqueo de caja.
+- Diferencias de caja.
+- Historial de cierres.
+
+### 3.8. Reportes
+- Reporte de ventas.
+- Ventas por fechas.
+- Ventas por productos.
+- Ventas por categorías.
+- Ventas por usuarios.
+- Reporte de compras.
+- Reporte de inventario.
+- Kardex.
+- Productos más vendidos.
+- Utilidades y márgenes.
+- Reporte de caja.
+- Comprobantes electrónicos emitidos.
+
+### 3.9. Usuarios y permisos
+- Administración de usuarios.
+- Roles.
+- Permisos.
+- Administrador.
+- Cajero.
+- Vendedor.
+- Control de acceso por módulos y operaciones.
+- Historial de actividades.
+
+### 3.10. Configuración del sistema
+- Datos de la empresa.
+- Logo.
+- Datos comerciales.
+- Configuración de comprobantes.
+- Series y correlativos.
+- Configuración de impresión.
+- Métodos de pago.
+- Parámetros de inventario.
+- Configuración de conexión con la API SUNAT.
+
+## 4. INTEGRACIÓN CON LA API DE FACTURACIÓN ELECTRÓNICA SUNAT
+
+Este apartado es fundamental.
+
+Diseña la integración entre Laravel y la API SUNAT utilizando los endpoints identificados en la colección de Postman.
+
+Define:
+
+- Arquitectura de integración.
+- Servicio centralizado para consumir la API.
+- Gestión de autenticación.
+- Configuración de credenciales.
+- Manejo de solicitudes HTTP.
+- Validación de respuestas.
+- Manejo de errores.
+- Gestión de tiempos de espera.
+- Registro de solicitudes y respuestas.
+- Control de estados de comprobantes.
+- Almacenamiento de PDF, XML y CDR.
+- Reintentos controlados cuando corresponda.
+- Prevención de duplicidad en la emisión.
+- Trazabilidad de las operaciones.
+
+La configuración de conexión con la API debe ser administrable desde el sistema, permitiendo que el propietario de la bodega ingrese sus propios datos de conexión, credenciales y parámetros correspondientes.
+
+No se deben exponer credenciales en el frontend ni almacenarlas de manera insegura.
+
+Define también el flujo completo:
+
+1. El cajero registra una venta.
+2. El sistema calcula los importes.
+3. Se valida la información del cliente.
+4. Se determina el tipo de comprobante.
+5. Laravel construye la solicitud según el contrato real de la API.
+6. Se consume el endpoint correspondiente.
+7. Se procesa la respuesta.
+8. Se registra el estado del comprobante.
+9. Se almacena la información disponible del PDF, XML y CDR.
+10. Se permite consultar y descargar los documentos.
+
+Diferencia claramente una venta registrada de un comprobante aceptado por SUNAT. No marques una operación como emitida exitosamente si la API no ha confirmado el resultado correspondiente.
+
+## 5. ARQUITECTURA DEL SOFTWARE
+
+Propón una arquitectura monolítica organizada por módulos funcionales.
+
+La aplicación debe mantener backend y frontend dentro de un mismo proyecto Laravel, utilizando Inertia.js para conectar las páginas React con Laravel.
+
+Define:
+
+- Organización de directorios.
+- Controllers.
+- Models.
+- Form Requests.
+- Services.
+- Actions.
+- Repositories, únicamente cuando aporten valor.
+- Middleware.
+- Policies.
+- Jobs, cuando sean necesarios.
+- Events y Listeners.
+- Validaciones.
+- Manejo centralizado de excepciones.
+- Transacciones de base de datos.
+
+Evita introducir microservicios, APIs independientes o complejidad arquitectónica innecesaria.
+
+La arquitectura debe facilitar el mantenimiento, las futuras ampliaciones y la separación lógica de responsabilidades sin abandonar el modelo monolítico.
+
+## 6. DISEÑO Y ESTRUCTURA DE BASE DE DATOS
+
+Propón un modelo de base de datos MySQL completo y coherente.
+
+Identifica:
+
+- Tablas principales.
+- Campos.
+- Tipos de datos.
+- Claves primarias.
+- Claves foráneas.
+- Índices.
+- Relaciones.
+- Restricciones.
+- Campos de auditoría.
+
+Incluye especialmente las relaciones entre:
+
+- Productos.
+- Categorías.
+- Unidades de medida.
+- Clientes.
+- Proveedores.
+- Compras.
+- Detalles de compras.
+- Ventas.
+- Detalles de ventas.
+- Comprobantes electrónicos.
+- Inventario.
+- Movimientos de stock.
+- Cajas.
+- Movimientos de caja.
+- Usuarios.
+- Roles.
+- Permisos.
+- Configuraciones.
+
+Define cómo garantizar la consistencia de inventario, ventas, pagos y comprobantes mediante transacciones.
+
+## 7. EXPERIENCIA DE USUARIO Y DISEÑO UI/UX
+
+Diseña una interfaz profesional utilizando React, Inertia.js, shadcn/ui y Tailwind CSS.
+
+El sistema debe tener:
+
+- Diseño moderno y minimalista.
+- Interfaz intuitiva.
+- Navegación sencilla.
+- Dashboard administrativo.
+- Sidebar adaptable.
+- Tablas responsivas.
+- Formularios claros.
+- Modales y diálogos.
+- Selectores y filtros.
+- Notificaciones.
+- Estados de carga.
+- Confirmaciones de operaciones.
+- Diseño adaptable a computadoras, tablets y dispositivos móviles.
+
+El módulo POS debe priorizar la velocidad de atención, facilidad de uso y legibilidad.
+
+Evita interfaces recargadas, efectos visuales innecesarios y exceso de tarjetas, bordes o colores.
+
+Utiliza componentes reutilizables de shadcn/ui y establece una estructura consistente de diseño.
+
+## 8. SEGURIDAD Y REGLAS DE NEGOCIO
+
+Define las medidas necesarias para proteger la información y garantizar la integridad del sistema:
+
+- Autenticación segura.
+- Autorización por roles y permisos.
+- Protección CSRF.
+- Validación de datos en backend.
+- Protección de credenciales.
+- Registro de auditoría.
+- Protección contra operaciones duplicadas.
+- Control de concurrencia en inventario.
+- Transacciones SQL.
+- Restricciones de acceso.
+- Protección de información sensible.
+- Manejo seguro de errores.
+
+Considera también las reglas comerciales y tributarias aplicables en Perú.
+
+No asumas que todos los productos están afectos al mismo tratamiento tributario. Analiza las reglas correspondientes y contempla la configuración tributaria de los productos.
+
+## 9. PLAN DE IMPLEMENTACIÓN POR FASES
+
+Después de completar el análisis, desarrolla un plan de implementación ordenado y progresivo.
+
+Divide el proyecto en fases:
+
+**Fase 1:** Arquitectura, estructura inicial y configuración del proyecto.
+
+**Fase 2:** Autenticación, usuarios, roles y permisos.
+
+**Fase 3:** Configuración de empresa y parámetros generales.
+
+**Fase 4:** Productos, categorías, unidades de medida e inventario.
+
+**Fase 5:** Clientes y proveedores.
+
+**Fase 6:** Compras y abastecimiento.
+
+**Fase 7:** Punto de venta (POS).
+
+**Fase 8:** Caja y movimientos financieros.
+
+**Fase 9:** Integración con la API de facturación electrónica SUNAT.
+
+**Fase 10:** Reportes y dashboard.
+
+**Fase 11:** Pruebas, seguridad y optimización.
+
+**Fase 12:** Preparación para producción y despliegue.
+
+Para cada fase especifica:
+
+- Objetivo.
+- Funcionalidades.
+- Tareas backend.
+- Tareas frontend.
+- Tablas involucradas.
+- Dependencias.
+- Validaciones.
+- Criterios de aceptación.
+- Resultado esperado.
+
+Establece las dependencias entre fases y prioriza primero las funcionalidades indispensables para disponer de un sistema POS operativo.
+
+## 10. PRUEBAS Y CONTROL DE CALIDAD
+
+Define una estrategia de pruebas que contemple:
+
+- Pruebas unitarias.
+- Pruebas de integración.
+- Pruebas funcionales.
+- Pruebas de endpoints SUNAT.
+- Pruebas de emisión de comprobantes.
+- Pruebas de inventario.
+- Pruebas de caja.
+- Pruebas de concurrencia.
+- Pruebas de permisos.
+- Pruebas de errores y recuperación.
+
+Incluye escenarios reales de funcionamiento de una bodega.
+
+## 11. FORMATO DE ENTREGA DEL ANÁLISIS
+
+Presenta el resultado de manera técnica, estructurada y detallada, siguiendo este orden:
+
+1. Resumen ejecutivo.
+2. Análisis completo de la colección Postman.
+3. Inventario de endpoints y funcionalidades SUNAT.
+4. Matriz de correspondencia entre endpoints SUNAT y módulos del sistema.
+5. Análisis funcional del sistema de bodega.
+6. Módulos y funcionalidades propuestos.
+7. Arquitectura monolítica recomendada.
+8. Estructura de directorios Laravel y React.
+9. Diseño de base de datos.
+10. Estrategia de integración con la API SUNAT.
+11. Flujos de operación del sistema.
+12. Diseño UI/UX.
+13. Seguridad y reglas de negocio.
+14. Plan de implementación por fases.
+15. Estrategia de pruebas.
+16. Riesgos técnicos y recomendaciones.
+17. Priorización de funcionalidades para el MVP.
+18. Recomendaciones para futuras ampliaciones.
+
+## 12. CONSIDERACIONES IMPORTANTES
+
+- Analiza primero la colección Postman antes de proponer la integración.
+- No inventes funcionalidades ni endpoints.
+- No desarrolles código todavía.
+- No omitas funcionalidades importantes para una bodega peruana.
+- Evita convertir el sistema en un ERP excesivamente complejo.
+- Prioriza una solución práctica, rápida y fácil de utilizar.
+- Mantén una arquitectura monolítica.
+- Utiliza Laravel como núcleo de toda la lógica de negocio.
+- Utiliza Inertia.js para la comunicación entre Laravel y React.
+- Utiliza shadcn/ui para construir una interfaz consistente.
+- Prioriza la integridad de las ventas, inventario, caja y comprobantes electrónicos.
+- Identifica claramente qué funcionalidades dependen de la API SUNAT y cuáles son internas del sistema.
+- Si detectas información faltante en la colección Postman, documenta las limitaciones sin asumir comportamientos.
+
+**RESULTADO FINAL ESPERADO:**
+
+Obtener un plan maestro de desarrollo completo, técnicamente viable y organizado, que permita implementar un sistema profesional de gestión para bodegas en Perú, con punto de venta, inventario, compras, ventas, caja, reportes y facturación electrónica SUNAT, utilizando Laravel + MySQL + React + Inertia.js + shadcn/ui bajo una arquitectura monolítica.
+
+El análisis debe ser lo suficientemente detallado para utilizarlo posteriormente como documento de referencia durante el desarrollo del proyecto con Claude Code.

@@ -1,0 +1,1030 @@
+# Plan maestro: sistema de gestión para bodega con facturación electrónica SUNAT
+
+Versión 2, 2026-12-21: incorpora las decisiones del propietario. Alcance: análisis y diseño, sin código.
+Fuente del contrato: la colección Postman "API FACTURACION SUNAT PERU" de la raíz del proyecto. No se llamó a la API.
+
+**Convenciones**
+- **[API]**: consta en la colección.
+- **[Verificar]**: la colección no lo aclara; se prueba en beta antes de programar sobre ello.
+- **[Contador]**: regla tributaria que debe confirmar el contador del negocio.
+
+---
+
+## 1. Resumen ejecutivo
+
+Se construirá un monolito Laravel + Inertia + React para operar una bodega: POS, inventario, compras, caja, fiados y reportes. La emisión electrónica se delega a la API existente, que firma, envía a SUNAT y genera PDF, XML y CDR.
+
+**Conclusiones principales**
+
+1. **La API cubre lo fiscal que necesita una bodega:** facturas, boletas, notas, resumen diario, bajas y descargas. La consulta de DNI y RUC usará otro servicio, APIsPERU (sección 10.8).
+2. **No cubre la operación:** no hay endpoints de stock, compras de mercadería, caja, usuarios ni utilidades. Todo eso es interno.
+3. **El contrato está incompleto.** De 352 peticiones solo una guarda respuesta de ejemplo. No se conocen los campos dentro de `datos`, los códigos HTTP ni la forma exacta de los errores. Hace falta una verificación en beta antes de la Fase 9.
+4. **El envío es asíncrono.** Que la API acepte la petición no significa que SUNAT aceptó el comprobante. Venta y comprobante tendrán estados separados.
+5. **El mayor riesgo es duplicar comprobantes tras un timeout.** Se mitiga reservando el correlativo en nuestra base y consultando antes de reintentar.
+6. **La venta no depende de la API.** Se confirma localmente y el comprobante se emite en segundo plano. Si el sistema se aloja en internet, el POS sí necesita conexión con el servidor.
+
+**Decisiones del propietario**
+
+| Tema | Decisión | Dónde se detalla |
+|---|---|---|
+| Régimen tributario | Lo elige el usuario en un select de Configuración | 13.5 |
+| IGV | Lo elige el usuario en un select de Configuración | 13.5 |
+| Envío de boletas | Individual o resumen diario. Valor global en Configuración, modificable en el POS y en Ventas | 11.6 |
+| Sucursales | Multisucursal desde el inicio | 5.3 |
+| Stock | Se vende hasta llegar a 0; sin stock se bloquea para todos los roles. El mínimo solo alerta | 13.6 |
+| Consulta de DNI y RUC | API de APIsPERU, con token configurable desde el sistema | 10.8 |
+
+---
+
+## 2. Análisis de la colección Postman
+
+### 2.1 Datos generales
+
+| Aspecto | Hallazgo |
+|---|---|
+| Tamaño | 352 peticiones, 229 endpoints únicos, 26 áreas numeradas |
+| URL base | Variable `base_url`: `https://sunat.kodevo.es/api/v1` (producción) o `http://api-pro.test/api/v1` (local) |
+| Entorno SUNAT | Campo `entorno` de la empresa: `beta` o `production` |
+| Autenticación | Headers `X-Api-Key` y `X-Api-Secret`, por empresa |
+| Otros headers | `Accept: application/json`; `Content-Type: application/json` si hay cuerpo JSON |
+| Subida de archivos | `multipart/form-data` en registro, certificado y logo |
+| Sin credenciales, según su descripción | `/registro`, `/planes`, `/credenciales/recuperar`, `/credenciales/recuperar/verificar`, `(base_api)/health` |
+
+El `api_secret` se entrega al registrar la empresa y, según la colección, no se puede recuperar: si se pierde, hay que generar uno nuevo.
+
+### 2.2 Formato de respuesta
+
+```json
+{
+  "estado": "exito | error",
+  "mensaje": "texto",
+  "datos": {},
+  "meta": {},
+  "errores": {}
+}
+```
+
+`meta` aparece en listados paginados y `errores` en fallos de validación. La única respuesta guardada es la de `POST /facturas/enviar-pendientes` (HTTP 200, `datos.enviadas`).
+
+### 2.3 Estados de un comprobante
+
+`pendiente` → `enviado` → `aceptado` o `rechazado`
+
+- Crear con `enviar_automatico: false` deja el documento en `pendiente`.
+- `POST /{recurso}/{id}/enviar` encola el envío y pasa a `enviado`.
+- `PUT` solo funciona si no está aceptado, y **reenvía automáticamente** a SUNAT.
+- Un aceptado se corrige con nota de crédito o baja, nunca con edición.
+
+### 2.4 Campos para emitir
+
+La colección no declara qué campos son obligatorios. Se infiere de su frecuencia: "constante" significa que aparece en todos los ejemplos de creación.
+
+**Factura, `POST /facturas` (23 ejemplos) y boleta, `POST /boletas` (8 ejemplos)**
+
+| Campo | Factura | Boleta | Notas |
+|---|---|---|---|
+| `serie` | Constante | Constante | F001, B001 |
+| `correlativo` | 1 ejemplo, y en `/masivo` | No aparece | Si se omite, se entiende que lo asigna la API **[Verificar]** |
+| `fecha_emision` | Constante | Constante | AAAA-MM-DD |
+| `cliente.tipo_doc`, `num_doc`, `razon_social` | Constante | Constante | Catálogo 06 |
+| `cliente.direccion` | Ocasional | Ocasional | |
+| `items[]` | Constante | Constante | |
+| `tipo_operacion` | Constante | Ocasional | 0101 venta interna; 0113 automático en NRUS |
+| `tipo_moneda` | Constante | Ocasional | PEN |
+| `forma_pago` | Ocasional | Ocasional | `Contado` o `Credito` |
+| `cuotas[].monto`, `fecha_pago` | Con crédito | No aparece | La suma debe cuadrar con el total |
+| `fecha_vencimiento` | Con crédito | No aparece | |
+| `descuentos_globales[]` | Ocasional | No aparece | `cod_tipo` 02 afecta la base; 03 no |
+| `enviar_automatico` | Ocasional | Ocasional | Se enviará siempre explícito |
+| `solo_registro` | No aparece | Ocasional | Reserva la boleta para el resumen diario |
+
+**Ítems**
+
+| Campo | Uso |
+|---|---|
+| `descripcion`, `unidad`, `cantidad`, `precio_unitario`, `tip_afe_igv` | Constantes. En gravados, los ejemplos usan `precio_unitario` **con IGV incluido** |
+| `codigo` | Constante en facturas y boletas, casi ausente en notas |
+| `cod_producto_sunat` | Opcional, catálogo 25 |
+| `mto_valor_unitario` | Valor sin IGV; usado en gratuitos y bolsas |
+| `porcentaje_igv` | Usado en gratuitos e IVAP |
+| `descuentos[]` | Descuento por línea, `cod_tipo` 00 |
+| `factor_icbper` | Impuesto a bolsas plásticas |
+| `porcentaje_isc`, `tip_sis_isc` | ISC |
+
+Los ejemplos nunca envían subtotal, IGV ni total: los calcula la API.
+
+**Notas de crédito y débito.** Constantes: `serie`, `fecha_emision`, `doc_afectado_tipo`, `doc_afectado_serie`, `doc_afectado_correlativo`, `cod_motivo`, `des_motivo`, `cliente`, `items`.
+
+- Motivos NC: 01 anulación, 02 error de RUC, 03 corrección de descripción, 04 descuento global, 05 descuento por ítem, 06 devolución total, 07 devolución parcial, 08 bonificación, 09 ajuste, 10 otros.
+- Motivos ND: 01 intereses, 02 aumento de valor, 03 penalidades.
+- Series vistas: FC01 y FD01 para facturas; BC01 y BD01 para boletas.
+
+### 2.5 Reglas de negocio declaradas
+
+- Nuevo RUS emite solo boletas: ni facturas ni notas.
+- Consumidor final sin DNI: `tipo_doc` 0, `num_doc` 99999999, para boletas menores a S/ 700.
+- Las boletas aceptadas se anulan por **resumen diario** con `anular[]`, que usa el ID de la API.
+- Facturas y notas se anulan por **comunicación de baja**, que usa tipo, serie y correlativo.
+- Plazo de baja y de resumen: 7 días desde la emisión.
+- `POST /facturas/masivo` admite hasta 100 facturas y responde `creadas` y `errores` por índice.
+- `DELETE /boletas/{id}` solo procede si no fue aceptada. No hay equivalente para facturas.
+- El plan de suscripción tiene un cupo mensual, consultable en `/suscripcion/uso`.
+
+### 2.6 Información faltante
+
+| # | Vacío | Consecuencia | Tratamiento |
+|---|---|---|---|
+| L1 | Campos de `datos` al crear y consultar | No se puede mapear ID, estado ni mensaje SUNAT | Capturar respuestas reales en beta |
+| L2 | Códigos HTTP y estructura de `errores` | No se distingue un error corregible de uno transitorio | Provocar errores en beta |
+| L3 | Idempotencia: se menciona, sin header ni reglas | Riesgo de duplicados | Correlativo local y consulta previa |
+| L4 | Conducta ante un correlativo repetido | Igual que L3 | Prueba específica |
+| L5 | `webhook_url` sin payload, eventos ni firma | No se puede validar el origen | Usar consulta periódica |
+| L6 | Límites de peticiones y tiempos de respuesta | Riesgo de bloqueo | Medir y limitar la cola |
+| L7 | Si el PDF existe antes de la aceptación | Afecta el ticket en mostrador | Prueba específica |
+| L8 | Contingencia: el ejemplo solo usa `enviar_automatico: false` | No hay un modo offline demostrado | No prometerlo |
+| L9 | Boleta al crédito: sin ejemplo | Afecta los fiados | Probar; si no se admite, decidir el tratamiento con el contador |
+| L10 | Base del descuento: con o sin IGV | Descuadre de totales | Comparar con PDF y XML |
+| L11 | Estado final de un documento anulado | Afecta la bandeja de comprobantes | Capturar en beta |
+| L12 | Cómo se asocia un comprobante a su sucursal: ningún ejemplo de emisión envía `sucursal_id`, aunque sí se filtra por él y las series lo tienen | Dirección y local del emisor en el comprobante | Probar si se deduce de la serie |
+| L13 | Cómo retirar `igv_rate_override` para volver a la tasa del régimen | Cambio de IGV irreversible | Probar en beta |
+
+### 2.7 Inconsistencias detectadas
+
+- El régimen NRUS se escribe `rus` en la carpeta 02 y `nrus` en una nota de boletas. Usar `rus`.
+- El PDF se pide con `formato=a4` y también con `format=ticket-80`. Probar cuál tiene efecto.
+- La paginación usa `por_pagina`, pero retenciones y percepciones usan `per_page`.
+- Los planes aparecen como free/basic/premium/business y como free/pro/business. Leerlos de `/planes`.
+- "Las series no se eliminan", pero existe `DELETE /series/{id}`. Solo se desactivarán.
+- El ejemplo de sucursal principal usa `cod_local` 0002, aunque la nota exige 0000.
+- El ejemplo de ICBPER usa factor 0.20. La tasa general desde 2023 es S/ 0.50 por bolsa **[Contador]**. Será configurable.
+- Un ejemplo de NC por devolución parcial usa motivo 06; según el catálogo corresponde 07.
+- El ejemplo de crédito tiene una cuota posterior a `fecha_vencimiento`.
+- Las descripciones de `GET /empresa/credenciales` y de su regeneración corresponden a otro endpoint.
+- El cuerpo de `PUT /empresa` incluye un comentario `//`: no es JSON válido.
+
+---
+
+## 3. Inventario de endpoints y funcionalidades SUNAT
+
+El listado de los 229 endpoints está en [ANEXO_A_ENDPOINTS.md](ANEXO_A_ENDPOINTS.md). Este es el mapa de lo solicitado:
+
+| # | Funcionalidad | Endpoints | ¿Disponible? |
+|---|---|---|---|
+| 1 | Empresa | `POST /registro`, `GET/PUT /empresa`, `POST /empresa/logo`, `POST /empresa/certificado`, `/sucursales`, `/series` | Sí |
+| 2 | Facturas | `POST/GET /facturas`, `GET/PUT /facturas/{id}`, `POST /facturas/masivo` | Sí |
+| 3 | Boletas | `POST/GET /boletas`, `GET/PUT/DELETE /boletas/{id}` | Sí |
+| 4 | Notas de crédito | `POST/GET /notas-credito`, `GET/PUT /notas-credito/{id}` | Sí |
+| 5 | Notas de débito | `POST/GET /notas-debito`, `GET/PUT /notas-debito/{id}` | Sí |
+| 6 | PDF | `GET /{recurso}/{id}/pdf`; formatos vistos: a4, a5, ticket-80, ticket-58 | Sí |
+| 7 | XML | `GET /{recurso}/{id}/xml` | Sí |
+| 8 | CDR | `GET /{recurso}/{id}/cdr`, `POST /consultar-cdr` | Sí |
+| 9 | Envío a SUNAT | `POST /{recurso}/{id}/enviar`, `/reenviar` en facturas, boletas, notas y liquidaciones, `POST /facturas/enviar-pendientes` | Sí |
+| 10 | Resumen diario | `POST/GET /resumenes`, `GET /resumenes/{id}/estado` | Sí |
+| 11 | Comunicación de baja | `POST/GET /anulaciones`, `GET /anulaciones/{id}/estado` | Sí |
+| 12 | Estado | `GET /{recurso}/{id}`, `GET /consultar-cpe`, `GET /sunat/estado` | Sí |
+| 13 | Documento de identidad | `GET /buscar-documento?tipo=&numero=` | Sí, pero no se usará: se eligió APIsPERU |
+| 14 | Exportación | `GET /comprobantes/exportar-zip`, `GET /reportes/registro-ventas` | Sí |
+| 15 | Otros documentos | Guías, retenciones, percepciones, reversiones, liquidaciones de compra | Sí, fuera del MVP |
+| 16 | SIRE | Registro de compras (RCE). No hay endpoints para el de ventas | Parcial |
+| 17 | Documentos internos | `/cotizaciones`, `/notas-venta` | Sí, no se usarán |
+
+**Bloqueados en nuestro cliente HTTP:** `DELETE /empresa` (irreversible), `/bridge/*` y `/debug/*` (internos) y los alias `(base_api)/sunat/*`, que duplican rutas de `/v1`.
+
+---
+
+## 4. Matriz de endpoints y módulos
+
+| Módulo | Endpoints | Dependencia de la API | Fase |
+|---|---|---|---|
+| Configuración | `/empresa` (incluye `tax_regime` e `igv_rate_override`), `/empresa/logo`, `/empresa/certificado`, `/sucursales`, `/series`, `/suscripcion/uso` | Media | 3 y 9 |
+| Clientes y proveedores | Ninguno de esta API; usa APIsPERU `/dni/{numero}` y `/ruc/{numero}` | Nula: permite carga manual | 5 |
+| Compras | `/consultar-cpe` para validar la factura del proveedor | Opcional | Posterior |
+| POS | Ninguno directo; encola la emisión | Nula al vender | 7 |
+| Comprobantes | `/facturas`, `/boletas` y sus `/pdf`, `/xml`, `/cdr`, `/enviar` | **Total** | 9 |
+| Devoluciones y anulaciones | `/notas-credito`, `/anulaciones`, `/resumenes` | **Total** en lo fiscal | 9 |
+| Productos | `/catalogos/producto-sunat` | Opcional | Posterior |
+| Reporte para el contador | `/reportes/registro-ventas`, `/comprobantes/exportar-zip` | Total | Posterior |
+| Dashboard y reportes | Ninguno | Nula | 10 |
+| Inventario, caja, usuarios | Ninguno | Nula | 2, 4, 8 |
+
+**No se usarán:**
+- `/panel/*`: no conoce los costos, la caja ni las ventas internas.
+- `/clientes` y `/{recurso}/{id}/pagos`: duplicarían datos cuya fuente es nuestra base.
+- `/notas-venta` y `/cotizaciones`: son documentos internos que resolvemos localmente.
+
+---
+
+## 5. Análisis funcional de la bodega
+
+### 5.1 Particularidades que condicionan el diseño
+
+| Realidad | Respuesta del sistema |
+|---|---|
+| Ventas pequeñas y muy frecuentes | POS por teclado y lector, sin recargas |
+| Compra por caja, venta por unidad | Presentaciones con factor de conversión |
+| Venta a granel | Cantidades con 3 decimales; venta por importe ("S/ 2 de azúcar") |
+| Fiado | Crédito por cliente con límite, abonos y estado de cuenta |
+| Yape y Plin | Métodos de pago con referencia; pago mixto |
+| Vencimientos | Lotes opcionales por producto |
+| Productos sin código de barras | Código interno y accesos rápidos |
+| Falta de monedas de 1 y 5 céntimos | Redondeo del efectivo, separado del total del comprobante |
+| Internet inestable | Emisión diferida |
+
+### 5.2 Roles
+
+| Operación | Administrador | Cajero | Vendedor |
+|---|---|---|---|
+| Vender y cobrar | Sí | Sí | Solo prepara; cobra el cajero |
+| Descuento | Sí | Hasta un tope | No |
+| Abrir y cerrar caja | Sí | La propia | No |
+| Anular o devolver | Sí | Con autorización | No |
+| Ver costos y utilidad | Sí | No | No |
+| Compras y ajustes de stock | Sí | No | No |
+| Configuración, credenciales y usuarios | Sí | No | No |
+
+Son valores iniciales: los permisos se editan por rol. El vendedor deja la venta en espera y el cajero la recupera y la cobra.
+
+### 5.3 Operación multisucursal
+
+- **Una empresa, un RUC, varias sucursales.** Catálogo, precios, clientes y proveedores se comparten.
+- **Propio de cada sucursal:** stock, stock mínimo y máximo, costo promedio, cajas, series, ventas y compras.
+- Cada usuario se asigna a una o varias sucursales. Si tiene más de una, elige la activa en la cabecera; el administrador también puede ver el consolidado.
+- El servidor valida la sucursal activa en cada operación. No basta con filtrarla en pantalla.
+- El POS vende solo stock de su sucursal, pero muestra la disponibilidad en las demás.
+- **Transferencias:** la sucursal de origen envía (sale stock), la de destino confirma lo recibido (entra stock). Las diferencias quedan registradas con motivo.
+- El traslado físico puede requerir guía de remisión. La API la soporta (`/guias-remision`), pero queda para una ampliación **[Contador]**.
+- El fiado y su límite son por cliente en toda la empresa.
+
+---
+
+## 6. Módulos y funcionalidades
+
+| Módulo | Funcionalidades iniciales | Después |
+|---|---|---|
+| **Dashboard** | Ventas de hoy y del mes, ingresos y egresos, caja abierta, stock bajo, comprobantes con problemas, más vendidos | Comparativos y metas |
+| **Productos** | Categorías y subcategorías, marcas, unidades SUNAT, varios códigos de barras, presentaciones, precios, stock mínimo y máximo, tratamiento tributario, estado | Importación Excel, etiquetas, precios por volumen, catálogo SUNAT |
+| **Inventario** | Stock por sucursal, entradas, salidas, ajustes con motivo, transferencias entre sucursales, kardex, alertas, valoración a costo promedio | Lotes y vencimientos, conteo físico |
+| **POS** | Búsqueda, lector, cantidades, descuentos, pago mixto, crédito, ventas en espera, ticket | Balanza, pantalla de cliente |
+| **Compras** | Registro con costos, ingreso a stock, historial, cuentas por pagar | Órdenes de compra, validación del CPE |
+| **Clientes** | DNI/RUC con consulta a APIsPERU, historial, límite de crédito, abonos | Recordatorios |
+| **Caja** | Apertura, ingresos, egresos, arqueo por denominación, diferencia, historial | Traspasos entre cajas |
+| **Comprobantes** | Emisión, estados, descargas, reintento, nota de crédito, baja, boletas individuales o por resumen diario | Nota de débito, guías |
+| **Reportes** | Ventas por fecha, producto, categoría y usuario; compras; utilidad; inventario; caja; comprobantes | Registro de ventas en Excel |
+| **Usuarios** | Roles, permisos, historial de actividad | Doble factor |
+| **Configuración** | Empresa, logo, régimen e IGV, sucursales, series, modo de envío de boletas, impresión, métodos de pago, inventario, conexión API SUNAT, token de APIsPERU | Asistente de certificado |
+
+La nota de débito se usa poco en una bodega. Por eso queda para después, aunque la API la soporte.
+
+---
+
+## 7. Arquitectura monolítica
+
+### 7.1 Tecnología
+
+| Capa | Elección | Motivo |
+|---|---|---|
+| Backend | Laravel 13 sobre PHP 8.3 | PHP 8.3.30 ya está en Laragon |
+| Frontend | Starter kit oficial de React (Inertia, TypeScript, Tailwind, shadcn/ui) | Trae autenticación y layout |
+| Base de datos | MySQL 8.4 InnoDB | Instalada; bloqueo por fila |
+| Permisos | `spatie/laravel-permission` | Paquete habitual en Laravel |
+| Colas, caché y sesión | Driver `database` | Evita depender de Redis al inicio |
+| Pruebas | PHPUnit y Playwright | PHPUnit viene en el starter kit; Playwright cubre los flujos del POS |
+
+### 7.2 Responsabilidades
+
+| Pieza | Responsabilidad |
+|---|---|
+| Controller | Recibe, autoriza, llama a una Action y responde con Inertia |
+| Form Request | Valida formato y permisos de entrada |
+| Action | Un caso de uso con su transacción: `RegistrarVenta`, `CerrarCaja` |
+| Service | Lógica compartida: `StockService`, `CalculadoraTributaria` |
+| Policy | Autorización sobre un registro concreto |
+| Job | Trabajo con la API: emitir, consultar, descargar |
+| Event y Listener | Efectos secundarios no críticos, como avisos |
+| Middleware | Usuario activo, sucursal activa, caja abierta, datos compartidos de Inertia |
+| Query class | Reportes con SQL complejo |
+
+**Reglas**
+- Stock, pagos, caja y auditoría de operaciones sensibles se escriben **dentro de la Action**, nunca en listeners: deben confirmarse o revertirse juntos.
+- No se crean repositories sobre Eloquent. La única interfaz es la de la API de facturación, para poder simularla en pruebas.
+- Los Jobs de emisión se despachan con `afterCommit`.
+- Las excepciones de dominio (`StockInsuficiente`, `CajaCerrada`) se traducen a mensajes en un solo lugar.
+
+---
+
+## 8. Estructura de directorios
+
+Cada módulo contiene, según necesite: `Actions`, `Http`, `Models`, `Policies`, `Services` y `Enums`.
+
+```text
+app/
+├── Modules/
+│   ├── Catalogo/        # productos, categorías, marcas, unidades
+│   ├── Inventario/
+│   ├── Ventas/          # POS, ventas, devoluciones
+│   ├── Compras/
+│   ├── Terceros/        # clientes, proveedores, consulta DNI/RUC
+│   ├── Caja/
+│   ├── Facturacion/
+│   │   ├── Contracts/   # FacturadorElectronico
+│   │   ├── Client/      # cliente HTTP y registro sin secretos
+│   │   ├── Payloads/    # factura, boleta, NC, baja
+│   │   ├── Jobs/        # emitir, consultar estado, descargar
+│   │   └── Enums/       # EstadoComprobante
+│   ├── Reportes/
+│   ├── Seguridad/       # usuarios, roles, auditoría
+│   └── Configuracion/
+├── Exceptions/
+└── Support/             # dinero, cantidad
+
+resources/js/
+├── components/ui/       # shadcn/ui
+├── components/shared/   # DataTable, MoneyInput, EstadoBadge, ConfirmDialog
+├── features/pos/        # carrito, búsqueda, cobro, atajos
+├── layouts/             # AppLayout, PosLayout
+├── pages/               # una carpeta por módulo
+└── lib/                 # formato, permisos
+
+tests/{Unit,Feature,Contract,Browser}
+```
+
+---
+
+## 9. Diseño de base de datos
+
+### 9.1 Convenciones
+
+- Clave primaria `BIGINT UNSIGNED`; claves foráneas con `RESTRICT` en datos transaccionales.
+- Dinero `DECIMAL(12,2)`; costos y precios unitarios `DECIMAL(14,6)`; cantidades `DECIMAL(14,3)`. Nunca `FLOAT`.
+- Todas las tablas llevan `created_at` y `updated_at`; las transaccionales, además, `user_id`.
+- Ventas, pagos, movimientos y comprobantes no se borran: se anulan o se compensan.
+- El detalle de venta copia nombre, precio, costo e impuesto del momento.
+
+En las tablas siguientes, UQ es índice único, IX es índice y FK es clave foránea.
+
+### 9.2 Tablas
+
+**Seguridad y configuración**
+
+| Tabla | Campos principales | Restricciones |
+|---|---|---|
+| `users` | name, email, password, activo | UQ email |
+| `sucursal_user` | sucursal_id, user_id, predeterminada | UQ (sucursal_id, user_id) |
+| `roles`, `permissions` y pivotes | Los del paquete spatie | |
+| `auditorias` | user_id, accion, entidad_tipo, entidad_id, antes JSON, despues JSON, ip | IX (entidad_tipo, entidad_id), IX created_at |
+| `empresa` | ruc CHAR(11), razon_social, nombre_comercial, direccion, ubigeo CHAR(6), regimen, nrus_categoria nullable, igv_tasa DECIMAL(5,2), modo_envio_boletas, hora_resumen, sincronizada_at, logo_path | Una fila |
+| `sucursales` | nombre, cod_local CHAR(4), direccion, ubigeo, telefono, es_principal, activa, api_sucursal_id | UQ cod_local; la principal usa 0000 |
+| `configuraciones` | clave, valor JSON | UQ clave |
+| `conexiones_facturacion` | base_url, api_key cifrada, api_secret cifrado, entorno, activa, verificada_at | |
+| `conexion_documentos` | token cifrado, activa, verificada_at | Una fila |
+| `series` | sucursal_id, tipo_comprobante CHAR(2), serie CHAR(4), ultimo_correlativo, entorno, activa | UQ (entorno, tipo_comprobante, serie) |
+| `metodos_pago` | nombre, tipo, afecta_efectivo, requiere_referencia, activo | UQ nombre |
+
+**Catálogo e inventario**
+
+| Tabla | Campos principales | Restricciones |
+|---|---|---|
+| `categorias` | parent_id nullable, nombre, activo | FK a sí misma, máximo 2 niveles |
+| `marcas` | nombre | UQ nombre |
+| `unidades_medida` | codigo_sunat (NIU, KGM...), nombre, permite_decimales | UQ codigo_sunat |
+| `productos` | codigo_interno, nombre, categoria_id, marca_id, unidad_id, tip_afe_igv CHAR(2), porcentaje_isc, tip_sis_isc, afecto_icbper, cod_producto_sunat, precio_venta, es_servicio, controla_lotes, activo | UQ codigo_interno, IX nombre |
+| `producto_presentaciones` | producto_id, nombre, unidad_id, factor, precio_venta | factor > 0 |
+| `producto_codigos` | producto_id, presentacion_id nullable, codigo | UQ codigo |
+| `existencias` | producto_id, sucursal_id, cantidad, stock_minimo, stock_maximo, costo_promedio | UQ (producto_id, sucursal_id), CHECK cantidad ≥ 0 |
+| `lotes` | producto_id, sucursal_id, codigo, vence_el, cantidad | IX vence_el |
+| `movimientos_stock` | producto_id, sucursal_id, lote_id, tipo, cantidad con signo, costo_unitario, saldo_cantidad, saldo_costo, origen_tipo, origen_id, motivo, user_id | IX (producto_id, sucursal_id, id) |
+| `transferencias` | sucursal_origen_id, sucursal_destino_id, estado (enviada, recibida, anulada), enviada_at, recibida_at, user_envia_id, user_recibe_id | origen ≠ destino |
+| `transferencia_detalles` | transferencia_id, producto_id, cantidad_enviada, cantidad_recibida, costo_unitario, motivo_diferencia | |
+
+**Terceros y compras**
+
+| Tabla | Campos principales | Restricciones |
+|---|---|---|
+| `clientes` | tipo_doc, num_doc, nombre, direccion, telefono, email, limite_credito, activo | UQ (tipo_doc, num_doc) |
+| `proveedores` | tipo_doc, num_doc, razon_social, contacto, telefono | UQ (tipo_doc, num_doc) |
+| `compras` | proveedor_id, sucursal_id, tipo_comprobante, serie, numero, fecha, condicion, subtotal, impuestos, total, estado | UQ (proveedor_id, tipo_comprobante, serie, numero) |
+| `compra_detalles` | compra_id, producto_id, presentacion_id, cantidad, factor, costo_unitario, total, lote_id | |
+| `cuentas_por_pagar` | compra_id, vence_el, monto, saldo | saldo ≥ 0 |
+| `pagos_proveedor` | cuenta_por_pagar_id, metodo_pago_id, sesion_caja_id nullable, monto, fecha | |
+
+**Ventas y caja**
+
+| Tabla | Campos principales | Restricciones |
+|---|---|---|
+| `cajas` | sucursal_id, nombre, activa | |
+| `sesiones_caja` | caja_id, user_id, monto_apertura, abierta_at, cerrada_at, efectivo_esperado, efectivo_contado, diferencia, arqueo JSON, caja_abierta_id | UQ caja_abierta_id |
+| `movimientos_caja` | sesion_caja_id, metodo_pago_id, tipo, monto con signo, origen_tipo, origen_id, concepto, user_id | IX sesion_caja_id |
+| `ventas_en_espera` | sucursal_id, user_id, cliente_id, carrito JSON | |
+| `ventas` | uuid, sucursal_id, sesion_caja_id, cliente_id, user_id, tipo_documento, condicion, igv_tasa, subtotal, descuento, impuestos, redondeo, total, estado, vendida_at | UQ uuid, IX (sucursal_id, vendida_at) |
+| `venta_detalles` | venta_id, producto_id, presentacion_id, descripcion, cantidad, factor, precio_unitario, descuento, tip_afe_igv, base, igv, isc, icbper, total, costo_unitario | |
+| `venta_pagos` | venta_id, metodo_pago_id, monto, recibido, vuelto, referencia | |
+| `cuentas_por_cobrar` | venta_id, cliente_id, vence_el, monto, saldo | saldo ≥ 0 |
+| `abonos` | cuenta_por_cobrar_id, metodo_pago_id, sesion_caja_id, monto, fecha | |
+| `devoluciones` | venta_id, motivo, total, reembolso, user_id | |
+| `devolucion_detalles` | devolucion_id, venta_detalle_id, cantidad, reingresa_stock | |
+
+`caja_abierta_id` es una columna generada: vale `caja_id` mientras `cerrada_at` es nulo. Así MySQL impide dos sesiones abiertas en la misma caja.
+
+**Facturación electrónica**
+
+| Tabla | Campos principales | Restricciones |
+|---|---|---|
+| `comprobantes` | sucursal_id, venta_id, devolucion_id, comprobante_afectado_id, resumen_id nullable, tipo CHAR(2), modo_envio (individual o resumen), serie_id, serie, correlativo, entorno, fecha_emision, cod_motivo, total, api_id, estado, payload JSON, mensaje_sunat, intentos, proximo_intento_at, aceptado_at, xml_path, cdr_path, pdf_path | UQ (entorno, tipo, serie, correlativo), IX (estado, proximo_intento_at), IX (modo_envio, fecha_emision, estado) |
+| `resumenes_diarios` | fecha_resumen, api_id, estado, automatico, mensaje_sunat, xml_path, cdr_path, user_id | IX (fecha_resumen, estado) |
+| `anulaciones_electronicas` | tipo (baja o resumen), api_id, estado, fecha_referencia, mensaje_sunat | |
+| `anulacion_detalles` | anulacion_id, comprobante_id, motivo | |
+| `api_logs` | comprobante_id, metodo, ruta, http_status, duracion_ms, request JSON, response JSON, error | Sin headers de autenticación; depuración a 90 días |
+
+### 9.3 Relaciones clave
+
+```text
+venta 1─N venta_detalles N─1 producto 1─N existencias (una por sucursal)
+venta 1─N venta_pagos              producto 1─N movimientos_stock
+venta 1─N comprobantes 1─N comprobantes (notas que lo afectan)
+resumen_diario 1─N comprobantes (boletas)
+sucursal 1─N existencias, cajas, series, ventas, compras
+sucursal N─N users
+venta 1─0..1 cuenta_por_cobrar 1─N abonos
+compra 1─0..1 cuenta_por_pagar 1─N pagos_proveedor
+sesion_caja 1─N ventas y movimientos_caja
+```
+
+### 9.4 Consistencia transaccional
+
+`RegistrarVenta` ejecuta en **una sola transacción**:
+
+1. Comprobar el `uuid`. Si ya existe, devolver esa venta.
+2. Bloquear la sesión de caja y confirmar que sigue abierta.
+3. Bloquear `existencias` con `FOR UPDATE`, **ordenadas por producto_id** para reducir interbloqueos.
+4. Validar stock según 13.6 y recalcular importes en el servidor.
+5. Guardar venta, detalles y pagos.
+6. Descontar stock y escribir el kardex.
+7. Registrar el movimiento de caja o la cuenta por cobrar.
+8. Bloquear la serie, reservar el correlativo y crear el comprobante en `por_emitir`.
+9. Confirmar y despachar el Job.
+
+**Ninguna llamada HTTP ocurre dentro de la transacción.** El bloqueo de la serie va al final para retenerlo el menor tiempo posible.
+
+`existencias.cantidad` es un saldo rápido; `movimientos_stock` es la verdad. Una tarea nocturna los compara y avisa si difieren.
+
+---
+
+## 10. Estrategia de integración con la API SUNAT
+
+### 10.1 Componentes
+
+```text
+Action → Job → FacturadorElectronico (interfaz)
+                 ├── ApiSunatClient     → API real
+                 └── FacturadorSimulado → desarrollo y pruebas
+```
+
+El cliente centraliza la URL, los headers, los timeouts, el registro y la conversión de errores.
+
+### 10.2 Credenciales
+
+- El administrador ingresa URL, API key y API secret desde Configuración.
+- Se guardan con el cast `encrypted` de Laravel. La interfaz solo muestra los últimos 4 caracteres.
+- Nunca se envían como props de Inertia ni se escriben en logs.
+- El botón "Probar conexión" llama a `GET /empresa` y compara el RUC con el configurado.
+- La URL exige HTTPS fuera de desarrollo y rechaza direcciones internas.
+- La clave SOL, el certificado y su contraseña se transmiten a la API y **no se almacenan**.
+- `APP_KEY` se respalda aparte: sin ella las credenciales guardadas no se pueden descifrar.
+- Pasar a producción pide confirmación y usa numeración separada de beta.
+
+### 10.3 Estados locales
+
+| Estado | Significado | Siguiente paso |
+|---|---|---|
+| `por_emitir` | Registrado aquí, aún sin enviar a la API | Job de emisión |
+| `emitiendo` | Petición en curso | Respuesta o timeout |
+| `incierto` | No se sabe si la API lo recibió | **Consultar**, nunca reenviar a ciegas |
+| `error_datos` | La API rechazó los datos | Corregir y reintentar con el mismo número |
+| `pendiente`, `enviado` | Estados propios de la API | Consulta periódica |
+| `aceptado` | Aceptación confirmada | Descargar XML, CDR y PDF |
+| `rechazado` | SUNAT lo rechazó | Corregir con `PUT` o revisar |
+| `anulando`, `anulado` | Baja en proceso o confirmada | Consulta de la baja |
+
+Solo `aceptado` se muestra como emitido con éxito.
+
+### 10.4 Prevención de duplicados
+
+1. **Doble clic en el POS:** `uuid` generado al abrir el cobro, con índice único.
+2. **Doble Job:** Job único por comprobante y cambio de estado condicionado.
+3. **Proceso interrumpido:** un comprobante que queda demasiado tiempo en `emitiendo` pasa a `incierto`.
+4. **Timeout:** pasa a `incierto` y se busca con `GET /facturas?serie=&correlativo=`.
+   - Si existe, se vincula su ID.
+   - Si no existe, se reenvía con el **mismo correlativo**.
+5. **Numeración:** el correlativo se reserva localmente y se envía explícito. Las series serán de uso exclusivo de este sistema.
+
+Enviar `correlativo` y buscar por él consta en facturas, pero no en boletas. Ambos puntos se confirman en beta. Si las boletas no lo admitieran, habría que usar el número que asigne la API, y un timeout exigiría conciliar por fecha, cliente y total antes de reenviar.
+
+### 10.5 Tiempos de espera y reintentos
+
+| Situación | Acción |
+|---|---|
+| Sin conexión establecida | Reintentar a 1, 5, 15 y 60 minutos |
+| Timeout tras enviar | `incierto` → consultar |
+| Error de validación | No reintentar; avisar |
+| Error de autenticación | Pausar toda la cola y avisar al administrador |
+| Límite de peticiones | Respetar la espera indicada |
+| Error de servidor | Tratar como `incierto` |
+| SUNAT no disponible | Consultar `GET /sunat/estado` y espaciar envíos |
+| Cupo agotado | Pausar y avisar; se vigila con `/suscripcion/uso` |
+
+Valores iniciales: 5 s para conectar y 30 s de respuesta. Se ajustan con las mediciones de beta.
+
+La consulta de `pendiente` y `enviado` es escalonada: 10 s, 30 s, 2 min, 10 min y luego cada hora. A las 24 horas sin resolver se genera una alerta.
+
+### 10.6 Archivos
+
+XML, CDR y PDF se guardan en disco privado: `comprobantes/{entorno}/{año}/{mes}/{tipo}-{serie}-{correlativo}.*`. Se descargan por una ruta con permiso y entran en la copia de seguridad.
+
+### 10.7 Verificación en beta, requisito de la Fase 9
+
+| # | Prueba | Resuelve |
+|---|---|---|
+| V1 | Crear factura y boleta; guardar las respuestas completas y medir tiempos | L1, L6 |
+| V2 | Enviar datos inválidos y credenciales erróneas | L2 |
+| V3 | Repetir la misma serie y correlativo | L3, L4 |
+| V4 | Boleta con `correlativo` explícito y búsqueda por él | 10.4 |
+| V5 | Pedir el PDF inmediatamente después de crear, con `format` y con `formato` | L7 |
+| V6 | Descuento por línea y global; contrastar con PDF y XML | L10 |
+| V7 | Boleta al crédito | L9 |
+| V8 | Mezcla de gravado, exonerado, ICBPER y cantidades decimales | Cálculo |
+| V9 | NC de factura y de boleta, incluida la creación de la serie BC01 | Notas |
+| V10 | Baja de factura y anulación de boleta por resumen | L11 |
+| V11 | Emitir con series de dos sucursales y revisar local y dirección en XML y PDF | L12 |
+| V12 | Cambiar régimen e IGV, emitir, y volver al valor original | L13 |
+| V13 | Boleta con `solo_registro`, luego `/enviar` individual; y resumen con boletas de dos sucursales | 11.6 |
+
+Las respuestas, sin datos sensibles, serán los fixtures de las pruebas de contrato. L5 y L8 dependen de documentación del proveedor.
+
+### 10.8 Consulta de DNI y RUC con APIsPERU
+
+Fuente: especificación OpenAPI de <https://dniruc.apisperu.com/doc>, revisada el 2026-12-21.
+
+| Aspecto | Detalle |
+|---|---|
+| Base | `https://dniruc.apisperu.com/api/v1` |
+| DNI | `GET /dni/{numero}?token=` → `dni`, `nombres`, `apellidoPaterno`, `apellidoMaterno`, `codVerifica` |
+| RUC | `GET /ruc/{numero}?token=` → `ruc`, `razonSocial`, `nombreComercial`, `telefonos[]`, `estado`, `condicion`, `direccion`, `departamento`, `provincia`, `distrito`, `ubigeo`, `capital` |
+| Autenticación | Parámetro obligatorio `token` en la URL |
+| Error documentado | **HTTP 200** con `success: false` y `message` |
+| Error observado sin token | HTTP 401 con `status: "error"` y `message`. No figura en la especificación |
+| Planes publicados | Gratis: 1000 consultas al mes. Premium: S/ 30 al mes más IGV, ilimitado |
+
+**Reglas de integración**
+- El token se ingresa en Configuración, se guarda cifrado y se muestra enmascarado. "Probar token" hace una consulta real y consume cupo.
+- La consulta sale siempre de Laravel; el navegador nunca recibe el token.
+- Como el token viaja en la URL, se elimina de logs y mensajes de excepción.
+- Un HTTP 200 no basta: se exige que la respuesta traiga `dni` o `razonSocial`.
+- El número se trata como texto, para conservar los ceros iniciales del DNI.
+- Primero se busca en nuestra base; solo se consulta la API si el cliente no existe. Así se ahorra cupo.
+- Timeout de 5 s, límite de consultas por usuario y carga manual siempre disponible.
+- Si el RUC no figura activo o habido, se muestra una advertencia.
+- Solo se guardan los datos necesarios para el comprobante, por tratarse de datos personales.
+- Los códigos ante token inválido, cupo agotado y documento inexistente no están documentados: se comprueban con un token real **[Verificar]**.
+
+---
+
+## 11. Flujos de operación
+
+### 11.1 Venta con comprobante
+
+1. El cajero arma el carrito y elige cliente. Por defecto, consumidor final.
+2. El servidor calcula base, IGV, ISC, ICBPER y total.
+3. Se valida el cliente:
+   - Factura: RUC de 11 dígitos con dígito verificador.
+   - Boleta desde S/ 700: documento obligatorio, según el límite de la colección **[Contador]**.
+4. Se determina el tipo: factura (01), boleta (03) o nota de venta interna.
+5. La transacción de 9.4 confirma la venta.
+6. El Job construye la solicitud y llama a `POST /facturas` o `POST /boletas`.
+7. Se guarda el ID devuelto y se consulta hasta tener un estado final.
+8. Con la aceptación se descargan XML, CDR y PDF.
+9. El POS muestra el estado sin bloquear la siguiente venta.
+
+**Ticket en mostrador.** Se espera el PDF unos segundos. Si no llega, se imprime una constancia local que dice "Comprobante en proceso", sin aparentar ser el comprobante. La reimpresión queda disponible.
+
+### 11.2 Anulación y devolución
+
+| Caso | Vía fiscal |
+|---|---|
+| Nota de venta interna | Ninguna; solo reversión interna |
+| Comprobante en `por_emitir` | Se retiene la emisión; el destino del número reservado se define con el contador **[Contador]** |
+| Factura aceptada, dentro de 7 días, anulación total | `POST /anulaciones` |
+| Boleta aceptada, dentro de 7 días, anulación total | `POST /resumenes` con `anular[]` |
+| Devolución parcial | NC motivo 07 |
+| Fuera de plazo | NC motivo 01 o 06 |
+| Régimen `rus` | La API no emite notas: solo anulación por resumen dentro del plazo |
+
+El reingreso de mercadería y el reembolso son hechos físicos: se registran al ocurrir. El trámite fiscal sigue su propio estado. Si SUNAT rechaza la baja, el sistema alerta y propone la nota de crédito.
+
+### 11.3 Compra
+
+Registrar compra → validar que no esté duplicada → convertir presentaciones a unidad base → sumar stock → recalcular costo promedio → generar cuenta por pagar si es a crédito. Anularla exige que quede stock suficiente.
+
+### 11.4 Caja
+
+Apertura con monto inicial → ventas, abonos, ingresos y egresos → conteo por denominación **sin mostrar antes el monto esperado** → diferencia con motivo → cierre inmutable.
+
+`efectivo esperado = apertura + ventas en efectivo + abonos en efectivo + ingresos − egresos − reembolsos`
+
+Los pagos a proveedores hechos desde la caja cuentan como egresos.
+
+### 11.5 Fiado
+
+Venta a crédito → valida el límite del cliente → crea cuenta por cobrar → los abonos se aplican a la deuda más antigua → cada abono entra a la caja abierta con su método de pago.
+
+### 11.6 Envío de boletas: individual o resumen diario
+
+**Dónde se elige**
+1. **Configuración:** valor global para toda la empresa.
+2. **POS:** selector en el cobro, con el valor global preseleccionado. Vale solo para esa venta.
+3. **Ventas:** las boletas aún pendientes permiten "Enviar ahora", o quedar para el resumen, de una en una o en grupo.
+
+Cambiar el valor global no altera las boletas ya registradas. Las facturas siempre se envían individualmente.
+
+| Modo | Solicitud a la API |
+|---|---|
+| Individual | `POST /boletas` con `enviar_automatico: true` y `solo_registro: false` |
+| Resumen diario | `POST /boletas` con `solo_registro: true`; luego `POST /resumenes` con `fecha_resumen` |
+| De resumen a individual | `POST /boletas/{id}/enviar` mientras siga pendiente |
+
+**Reglas del resumen**
+- Se genera a la hora configurada o manualmente desde Ventas, con permiso.
+- Según la colección, toma **todas** las boletas pendientes de esa fecha. No permite elegir algunas ni separar por sucursal, así que se genera uno por fecha para toda la empresa.
+- Antes de generarlo se resuelven las boletas en `por_emitir` o `incierto` de esa fecha.
+- Las boletas registradas después del resumen entran en otro de la misma fecha **[Verificar]**.
+- Cada boleta sigue como "pendiente de resumen" hasta que SUNAT acepta el resumen.
+- Hay alerta diaria si quedan boletas sin resumen. El plazo de la colección es de 7 días.
+
+---
+
+## 12. Diseño UI/UX
+
+**Principios:** fondo neutro, un color de acción, tablas antes que tarjetas, tipografía legible. Rojo, ámbar y verde se reservan para estados y siempre van con texto.
+
+**Navegación:** sidebar plegable con Inicio, Vender, Ventas, Productos, Inventario, Compras, Clientes, Proveedores, Caja, Comprobantes, Reportes y Configuración. Solo se muestra lo permitido. En móvil se abre como panel lateral.
+
+### POS
+
+```text
+┌──────────────────────────────┬────────────────────┐
+│ [Buscar o escanear...]       │ Cliente: Varios    │
+│ Categorías                   │ 2 Arroz 1kg   9.60 │
+│ Accesos rápidos              │ 1 Aceite     10.50 │
+│                              │ ────────────────── │
+│                              │ TOTAL     S/ 20.10 │
+│ En espera (2)                │ [COBRAR F9]        │
+└──────────────────────────────┴────────────────────┘
+```
+
+- El foco vuelve siempre al buscador. Un escaneo agrega el producto y repetirlo suma cantidad.
+- Atajos: F2 buscar, F4 cliente, F8 poner en espera, F9 cobrar, Esc cerrar.
+- El cobro muestra botones de billetes y el vuelto en grande.
+- El carrito vive en React y se guarda en el navegador ante recargas. El servidor siempre recalcula.
+- La búsqueda usa un endpoint JSON del mismo Laravel. El objetivo es responder en menos de 200 ms.
+- En tablet el carrito es lateral; en móvil es una segunda pestaña.
+
+**Componentes shadcn/ui:** Sidebar, Table, Dialog, Sheet, Command, Select, Form, Badge, Sonner, Skeleton, AlertDialog.
+
+**Estados obligatorios por pantalla:** cargando, vacío con acción sugerida, error con reintento y sin permiso.
+
+---
+
+## 13. Seguridad y reglas de negocio
+
+### 13.1 Seguridad
+
+| Riesgo | Medida |
+|---|---|
+| Acceso indebido | Sesión de Laravel, límite de intentos, usuarios desactivables, registro público deshabilitado |
+| Elevación de permisos | Policies en el servidor; ocultar un botón no es seguridad |
+| CSRF y XSS | Protección nativa de Laravel y escape de React |
+| Precio manipulado en el navegador | El servidor usa el precio de la base y valida descuentos por permiso |
+| Fuga de credenciales | Cifrado, enmascarado y logs filtrados |
+| Operación duplicada | `uuid`, índices únicos, Jobs únicos |
+| Concurrencia en stock y caja | Transacciones y bloqueo de filas |
+| Errores con detalle técnico | `APP_DEBUG=false`, mensaje genérico y código de referencia |
+| Acciones sensibles | Auditoría de anulaciones, descuentos, ajustes, precios, permisos y configuración |
+
+### 13.2 Tratamiento tributario por producto
+
+| Tratamiento | `tip_afe_igv` | Ejemplo orientativo |
+|---|---|---|
+| Gravado | 10 | Abarrotes envasados, limpieza, bebidas |
+| Exonerado | 20 | Varios productos agrícolas frescos |
+| Inafecto | 30 | Casos específicos |
+| IVAP | 17, tasa 4 % | Arroz pilado en la operación que corresponda |
+| Gratuito | 11 a 16, 21, 31 a 36 | Bonificaciones |
+| Bolsa plástica | El suyo, más `factor_icbper` | Bolsa de despacho |
+
+- La clasificación de cada producto es un dato de configuración y la valida el contador. No se deduce del nombre.
+- Al crear un producto hay que elegir el tratamiento; no se asume "gravado" en silencio.
+- El arroz merece revisión especial: el IVAP grava la primera venta, no necesariamente la venta minorista **[Contador]**.
+- El ISC suele gravar al fabricante o importador. Por lo general la bodega no lo aplica al revender **[Contador]**.
+- La tasa del IGV se elige en Configuración, según 13.5.
+
+### 13.3 Cálculo
+
+- Los precios de venta incluyen IGV. Para gravados, `base = total / (1 + tasa)`; con 18 %, `total / 1.18`.
+- Se redondea a 2 decimales por línea y se compara con el total de la API. Cualquier diferencia genera una alerta.
+- El redondeo de efectivo se guarda aparte y no altera el comprobante.
+
+### 13.4 Reglas por confirmar con el contador
+
+- Ventas de hasta S/ 5: posibilidad de no entregar boleta si el cliente no la pide, y de consolidarlas al final del día.
+- Plazos vigentes de envío y de baja; la colección indica 7 días para bajas y resúmenes.
+- Límites y comprobantes permitidos si es Nuevo RUS.
+- Uso de la nota de venta interna. **No reemplaza al comprobante de pago** cuando hay obligación de emitirlo.
+
+### 13.5 Selección de régimen e IGV
+
+**Régimen** (select; valores que acepta la API en `tax_regime`)
+
+| Opción | Valor | Efecto |
+|---|---|---|
+| Régimen General | `general` | Todos los comprobantes |
+| Régimen Especial | `rer` | Todos los comprobantes |
+| MYPE Tributario | `mype` | Todos los comprobantes |
+| Nuevo RUS | `rus` + `nrus_categoria` 1 o 2 | Solo boletas; IGV 0 |
+
+**IGV** (select)
+
+| Opción | Uso |
+|---|---|
+| 18 % | Tasa general. Valor inicial y la que corresponde normalmente a una bodega |
+| 10.5 % | Tasa reducida de restaurantes y hoteles que cita la colección para 2026 (Ley 31556) **[Contador]** |
+| 0 % | Automático y bloqueado con Nuevo RUS |
+
+- Las tasas del select se mantienen en configuración, para agregar otra si cambia la ley.
+- La tasa se aplica a productos gravados. Exonerados e inafectos no llevan IGV sea cual sea la selección.
+- La API guarda ambos valores **por empresa**, no por sucursal ni por venta. Se sincronizan con `PUT /empresa` (`tax_regime`, `igv_rate_override`).
+- Primero se actualiza la API y se confirma con `GET /empresa`; solo entonces cambia el valor local. Si falla, se conserva el anterior.
+- No se permite el cambio con comprobantes sin emitir: se calcularían con la tasa nueva.
+- El cambio exige permiso, confirmación y auditoría. Muestra una advertencia: elegir una opción no cambia el régimen inscrito en SUNAT.
+- Cada venta guarda la tasa usada; el histórico no se recalcula.
+
+### 13.6 Bloqueo de venta por stock
+
+Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad vendida ≥ 0`.
+
+- **Stock 0 o insuficiente:** la venta se bloquea para todos los roles. Lo impiden la validación con bloqueo de fila y una restricción `CHECK` en MySQL.
+- **Stock mínimo:** solo genera una alerta. El producto se sigue vendiendo hasta llegar a 0.
+- Si el conteo real difiere, se registra un ajuste de inventario.
+- Los servicios no manejan stock y quedan fuera de la regla.
+- El POS muestra la cantidad disponible, deshabilita lo agotado y explica el motivo. El servidor repite la validación al cobrar.
+- Las ventas en espera no reservan stock: se validan al cobrar.
+
+---
+
+## 14. Plan de implementación por fases
+
+**Ajuste al orden:** se conservan las 12 fases, pero la apertura de caja y el registro de cobros se construyen al inicio de la 7, porque una venta en efectivo necesita una caja abierta. La verificación en beta (10.7) puede correr en paralelo desde la Fase 3.
+
+| Fase | Depende de |
+|---|---|
+| 1 Arquitectura | — |
+| 2 Usuarios | 1 |
+| 3 Configuración | 2 |
+| 4 Productos e inventario | 3 |
+| 5 Clientes y proveedores | 3 |
+| 6 Compras | 4, 5 |
+| 7 POS, con núcleo de caja | 4, 5 |
+| 8 Caja completa | 7 |
+| 9 Facturación | 3, 7 y verificación beta |
+| 10 Reportes | 6, 8, 9 |
+| 11 Calidad | 1 a 10 |
+| 12 Producción | 11 |
+
+### Fase 1. Arquitectura y configuración
+- **Objetivo:** base ejecutable y ordenada.
+- **Funcionalidades:** aplicación inicial con layout y navegación.
+- **Backend:** proyecto Laravel, módulos, base MySQL, colas, manejo de excepciones, tipos de dinero y cantidad.
+- **Frontend:** starter kit React, tema, layout, tabla y formularios compartidos.
+- **Tablas:** las del framework.
+- **Validaciones:** formato y análisis estático en cada cambio.
+- **Aceptación:** la aplicación abre en Laragon, las pruebas pasan y un Job de ejemplo se procesa.
+- **Resultado:** esqueleto con repositorio Git.
+
+### Fase 2. Autenticación, usuarios, roles y permisos
+- **Objetivo:** controlar quién hace qué.
+- **Funcionalidades:** acceso, usuarios, roles, historial de actividad.
+- **Backend:** login, usuarios, roles iniciales, policies, auditoría.
+- **Frontend:** acceso, gestión de usuarios y matriz de permisos.
+- **Tablas:** `users`, `roles`, `permissions`, `auditorias`.
+- **Validaciones:** correo único, contraseña robusta, siempre queda un administrador activo.
+- **Aceptación:** un cajero recibe 403 al abrir Configuración por URL directa.
+- **Resultado:** acceso por rol.
+
+### Fase 3. Empresa y parámetros
+- **Objetivo:** datos del negocio y conexión.
+- **Funcionalidades:** empresa, logo, select de régimen e IGV, sucursales, series por sucursal, modo de envío de boletas, métodos de pago, impresión, conexión API SUNAT y token de APIsPERU.
+- **Backend:** configuración, sucursal activa, credenciales cifradas, pruebas de conexión, sincronización de régimen e IGV.
+- **Frontend:** configuración por secciones y selector de sucursal en la cabecera.
+- **Tablas:** `empresa`, `sucursales`, `sucursal_user`, `series`, `metodos_pago`, `configuraciones`, `conexiones_facturacion`, `conexion_documentos`.
+- **Validaciones:** RUC válido, formato de serie según tipo, HTTPS.
+- **Aceptación:** las conexiones se prueban y ningún secreto aparece en HTML, props ni logs; un usuario no accede a una sucursal que no tiene asignada; con Nuevo RUS el IGV queda en 0.
+- **Resultado:** sistema configurable sin tocar código.
+
+### Fase 4. Productos e inventario
+- **Objetivo:** catálogo y stock confiables.
+- **Funcionalidades:** productos, presentaciones, stock por sucursal, entradas, salidas, ajustes, transferencias, kardex, alertas.
+- **Backend:** CRUD, `StockService`, costo promedio.
+- **Frontend:** listado con filtros, ficha, ajustes, kardex, alertas.
+- **Tablas:** `categorias`, `marcas`, `unidades_medida`, `productos`, `producto_presentaciones`, `producto_codigos`, `existencias`, `movimientos_stock`, `transferencias`, `transferencia_detalles`.
+- **Validaciones:** código único, existencia nunca negativa, factor positivo, tratamiento tributario obligatorio, ajuste con motivo.
+- **Aceptación:** el saldo del kardex coincide con la existencia tras operaciones simultáneas.
+- **Resultado:** inventario operativo.
+
+### Fase 5. Clientes y proveedores
+- **Objetivo:** directorio para vender y comprar.
+- **Funcionalidades:** registro, búsqueda por documento, límite de crédito.
+- **Backend:** CRUD y cliente de APIsPERU.
+- **Frontend:** listados y alta rápida reutilizable en el POS.
+- **Tablas:** `clientes`, `proveedores`.
+- **Validaciones:** DNI de 8 dígitos, RUC con verificador, documento único.
+- **Aceptación:** un DNI o RUC válido completa el formulario; si APIsPERU no responde o no hay token, el alta manual funciona.
+- **Resultado:** directorio listo.
+
+### Fase 6. Compras
+- **Objetivo:** abastecer con costos correctos.
+- **Funcionalidades:** compras, historial, cuentas por pagar.
+- **Backend:** registro y anulación de compras, costo promedio, pagos.
+- **Frontend:** formulario de compra, historial, pagos.
+- **Tablas:** `compras`, `compra_detalles`, `cuentas_por_pagar`, `pagos_proveedor`.
+- **Validaciones:** documento no repetido por proveedor; pago no mayor al saldo.
+- **Aceptación:** comprar 2 cajas de 12 suma 24 unidades y recalcula el costo.
+- **Resultado:** abastecimiento trazable.
+
+### Fase 7. Punto de venta
+- **Objetivo:** vender rápido y sin inconsistencias.
+- **Funcionalidades:** venta, pago mixto, fiado, ventas en espera, selector de envío de boleta, ticket, devolución interna.
+- **Backend:** núcleo de caja, `RegistrarVenta`, calculadora tributaria, crédito, devoluciones.
+- **Frontend:** pantalla POS, cobro, atajos, ticket interno.
+- **Tablas:** `cajas`, `sesiones_caja`, `movimientos_caja`, `ventas_en_espera`, `ventas`, `venta_detalles`, `venta_pagos`, `cuentas_por_cobrar`, `abonos`, `devoluciones`, `devolucion_detalles`.
+- **Validaciones:** caja abierta, stock según 13.6, pagos iguales al total, límite de crédito, tope de descuento.
+- **Aceptación:** dos cajas que venden la última unidad a la vez generan una sola venta; un doble clic, también.
+- **Resultado:** **POS operativo con documentos internos.**
+
+### Fase 8. Caja y movimientos
+- **Objetivo:** cuadrar el dinero.
+- **Funcionalidades:** ingresos, egresos, arqueo, cierre, historial.
+- **Backend:** movimientos manuales, cálculo del esperado, cierre.
+- **Frontend:** panel de caja, conteo por denominación, detalle de cierre.
+- **Tablas:** `sesiones_caja`, `movimientos_caja`.
+- **Validaciones:** egreso no mayor al efectivo; cierre inmutable.
+- **Aceptación:** el esperado coincide con la fórmula de 11.4 en una jornada con pagos mixtos, abonos y devolución.
+- **Resultado:** control diario de efectivo.
+
+### Fase 9. Facturación electrónica
+- **Objetivo:** emitir y seguir comprobantes reales.
+- **Funcionalidades:** boleta individual o por resumen diario, factura, NC, baja, anulación de boletas, descargas.
+- **Backend:** cliente, payloads, Jobs, estados, alertas.
+- **Frontend:** bandeja de comprobantes, detalle con línea de tiempo, corrección y reintento.
+- **Tablas:** `comprobantes`, `resumenes_diarios`, `anulaciones_electronicas`, `anulacion_detalles`, `api_logs`.
+- **Validaciones:** reglas de cliente por tipo de comprobante, plazo de baja, documento afectado aceptado.
+- **Aceptación:** boleta individual, resumen diario, factura, NC y baja aceptados en beta desde dos sucursales; un timeout simulado no duplica; ningún comprobante figura como aceptado sin confirmación.
+- **Resultado:** facturación electrónica trazable.
+
+### Fase 10. Reportes y dashboard
+- **Objetivo:** decidir con datos.
+- **Funcionalidades:** los reportes e indicadores iniciales de la sección 6.
+- **Backend:** consultas agregadas, exportación, índices.
+- **Frontend:** dashboard, filtros, gráficos simples.
+- **Tablas:** lectura de las existentes.
+- **Validaciones:** rango de fechas acotado; costos solo con permiso.
+- **Aceptación:** los totales coinciden con ventas, caja y kardex del mismo período.
+- **Resultado:** información de gestión.
+
+### Fase 11. Pruebas, seguridad y optimización
+- **Objetivo:** confianza antes de operar.
+- **Funcionalidades:** ninguna nueva.
+- **Backend:** concurrencia, permisos, revisión de consultas, restauración de copias.
+- **Frontend:** pruebas de extremo a extremo, accesibilidad, equipos modestos.
+- **Tablas:** ajuste de índices.
+- **Validaciones:** los escenarios de la sección 15.
+- **Aceptación:** sin fallos críticos abiertos y restauración comprobada.
+- **Resultado:** versión candidata.
+
+### Fase 12. Producción y despliegue
+- **Objetivo:** salida controlada.
+- **Funcionalidades:** carga inicial de productos, stock y deudas.
+- **Backend:** HTTPS, worker supervisado, tareas programadas, copias diarias externas, monitoreo.
+- **Frontend:** compilación final y prueba con impresora y lector reales.
+- **Tablas:** todas, con datos reales.
+- **Validaciones:** `APP_DEBUG=false`, certificado digital vigente, credenciales y series de producción, correlativo inicial correcto.
+- **Aceptación:** primeros comprobantes reales aceptados y primera caja cuadrada.
+- **Resultado:** bodega operando.
+
+El hosting debe permitir un worker permanente y cron.
+
+---
+
+## 15. Estrategia de pruebas
+
+| Tipo | Cobertura |
+|---|---|
+| Unitarias | Impuestos, redondeos, conversiones, costo promedio, estados |
+| Integración | Actions completas sobre MySQL real; SQLite no reproduce sus bloqueos |
+| Funcionales | Cada pantalla y operación por HTTP |
+| Contrato SUNAT | Payloads y respuestas contra los fixtures de beta |
+| Emisión en beta | Suite manual, separada de la integración continua |
+| Inventario y caja | Saldos contra la suma de movimientos |
+| Concurrencia | Procesos simultáneos sobre el mismo stock, serie y caja |
+| Permisos | Cada ruta sensible contra cada rol |
+| Navegador | Vender, cobrar, cerrar caja |
+| Recuperación | API caída, timeout, worker detenido, credencial inválida |
+
+**Escenarios de bodega**
+
+1. Venta de S/ 3.50 en efectivo con billete de S/ 20.
+2. 0.350 kg de queso y venta de "S/ 2 de azúcar".
+3. S/ 50 pagados con S/ 30 en Yape y S/ 20 en efectivo.
+4. Fiado de S/ 45 con límite de S/ 40: se bloquea.
+5. Compra de una caja de 24 y venta por unidad.
+6. Factura con productos gravados, exonerados y bolsa.
+7. Boleta de S/ 750 sin documento: se bloquea.
+8. La API deja de responder durante diez ventas y luego vuelve: diez comprobantes, sin duplicados.
+9. SUNAT rechaza una factura; se corrige y se acepta.
+10. Devolución de 1 de 3 unidades con NC parcial.
+11. Anulación de una boleta aceptada ayer.
+12. Cierre con faltante de S/ 5.
+13. Cajero que manipula el precio desde el navegador: el servidor lo ignora.
+14. Producto con existencia 8 y mínimo 5: vender 4 se acepta y alerta; vender 9 se bloquea, también para el administrador.
+15. Producto agotado en una sucursal y disponible en otra: el POS lo informa y no vende.
+16. Transferencia de 10 unidades con 9 recibidas: la diferencia queda registrada.
+17. Global en resumen y una boleta marcada como individual en el POS: solo esa se envía de inmediato.
+18. APIsPERU responde HTTP 200 con `success: false`: se ofrece la carga manual.
+19. Cambio de IGV con comprobantes sin emitir: se bloquea.
+
+---
+
+## 16. Riesgos y recomendaciones
+
+| Riesgo | Prob. | Impacto | Mitigación |
+|---|---|---|---|
+| Contrato de la API incompleto | Alta | Alto | Verificación beta y cliente aislado tras una interfaz |
+| Comprobante duplicado por timeout | Media | Alto | Estado `incierto`, correlativo local, consulta previa |
+| Clasificación tributaria errónea | Media | Alto | Revisión del contador antes de producción |
+| Worker detenido sin que nadie lo note | Media | Alto | Alerta por comprobantes antiguos en cola |
+| Diferencias de redondeo | Media | Medio | Prueba V8 y alerta de descuadre |
+| Dependencia de un único proveedor | Media | Alto | XML y CDR propios; interfaz reemplazable |
+| Certificado vencido | Media | Alto | Aviso con 30 días, si `GET /empresa` entrega la fecha |
+| Cupo del plan agotado | Media | Medio | Aviso al 80 % |
+| Régimen o IGV mal elegido | Media | Alto | Advertencia, permiso, auditoría y validación del contador |
+| Boletas sin resumen dentro del plazo | Media | Alto | Generación automática y alerta diaria |
+| APIsPERU caída o sin cupo | Media | Bajo | Búsqueda local primero y carga manual |
+| Stock inicial incorrecto | Alta | Medio | Conteo físico antes de iniciar |
+| Pérdida de datos | Baja | Alto | Copia diaria externa y restauración probada |
+| Crecimiento del alcance | Alta | Medio | Respetar la sección 17 |
+
+**Recomendaciones inmediatas**
+1. Conseguir la carpeta `documentacion/` que cita la colección (`README.md`, `04-Facturas.md`, `05-Boletas.md`). Podría cerrar varios vacíos.
+2. Obtener credenciales de beta y un token de APIsPERU.
+3. Definir régimen y clasificación de productos con el contador.
+4. Mantener fuera de Git cualquier colección exportada con credenciales reales.
+
+---
+
+## 17. Priorización del MVP
+
+| Prioridad | Funcionalidades |
+|---|---|
+| **Imprescindible** | Usuarios y roles, empresa, régimen e IGV, multisucursal y series, consulta DNI/RUC, transferencias, productos con tratamiento tributario, stock y kardex, POS con pago mixto, caja, clientes, fiado, boleta individual o por resumen, factura, NC, baja, anulación de boletas, descargas |
+| **Importante** | Compras con costo promedio, proveedores, dashboard, reportes de ventas, utilidad y caja |
+| **Deseable** | Lotes y vencimientos, importación Excel, registro de ventas en Excel |
+| **Fuera** | Guías, retenciones, percepciones, liquidaciones de compra, SIRE, exportación, detracciones |
+
+**Hitos**
+- **A, Fases 1 a 5, 7 y 8:** POS, stock y caja en prueba interna. No sustituye la emisión legal de comprobantes.
+- **B, Fase 9:** emisión en beta. Con esto el MVP está completo.
+- **C, Fases 6 y 10:** compras, utilidad y reportes.
+
+Las Fases 11 y 12 se aplican antes de llevar cualquier hito a operación real.
+
+Compras puede esperar al hito C porque los ingresos se cubren con entradas de inventario con costo.
+
+---
+
+## 18. Ampliaciones futuras
+
+| Ampliación | Apoyo existente en la API |
+|---|---|
+| Precios distintos por sucursal | Ninguno |
+| Guías para reparto o traslado | `/guias-remision` |
+| Conciliación de compras con SUNAT | `/sire/rce/*` |
+| Validación de facturas de proveedores | `/consultar-cpe` |
+| Cotizaciones | `/cotizaciones`, o interno |
+| Impresión térmica directa y cajón de dinero | Ninguno |
+| Balanza | Ninguno |
+| Envío del comprobante por correo o WhatsApp | Ninguno en la colección |
+| Pedidos sugeridos por rotación | Ninguno |
+| POS sin conexión al servidor | Ninguno; exige rediseñar numeración y stock |
+
+---
+
+## Siguiente paso
+
+Plan aprobado por el propietario el 2026-12-21. Se inicia la Fase 1, y la verificación en beta en cuanto haya credenciales.
