@@ -7,6 +7,7 @@ use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\SucursalActiva;
+use App\Modules\Facturacion\Services\RepresentacionImpresa;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Ventas\Actions\DevolverVenta;
 use App\Modules\Ventas\Actions\RegistrarVenta;
@@ -23,6 +24,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -51,7 +53,7 @@ class VentaController extends Controller
             'filtros' => ['buscar' => $buscar, 'filtro' => $filtro, 'fecha' => $fecha],
             'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get(['id', 'nombre']),
             'ventas' => Venta::query()
-                ->with(['cliente', 'usuario', 'detalles.producto.unidad', 'pagos.metodo', 'abonos.metodo', 'abonos.usuario', 'devoluciones.metodo', 'devoluciones.usuario'])
+                ->with(['cliente', 'usuario', 'detalles.producto.unidad', 'pagos.metodo', 'abonos.metodo', 'abonos.usuario', 'devoluciones.metodo', 'devoluciones.usuario', 'comprobante'])
                 ->where('sucursal_id', $sucursal->id)
                 ->when($request->user()->cannot(Permiso::VentasVerTodas->value), fn ($consulta) => $consulta->where('user_id', $request->user()->id))
                 ->when($buscar !== '', fn ($consulta) => $consulta->where(fn ($grupo) => $grupo
@@ -85,7 +87,7 @@ class VentaController extends Controller
             ...$venta->only(['id', 'total', 'redondeo', 'saldo']),
             'nombre' => $venta->nombre(),
             'documento' => $venta->tipo_documento->etiqueta(),
-            'sin_emitir' => $venta->tipo_documento !== DocumentoVenta::Nota,
+            'comprobante' => $this->comprobante($venta),
             'vuelto' => (string) Dinero::de((string) $venta->pagos()->sum('vuelto')),
             'repetida' => $anterior !== null,
         ]);
@@ -96,10 +98,26 @@ class VentaController extends Controller
         $this->exigirVisible($request, $venta);
 
         return view('ventas.ticket', [
-            'venta' => $venta->load(['cliente', 'usuario', 'sucursal', 'sesion.caja', 'detalles', 'pagos.metodo']),
+            'venta' => $venta->load(['cliente', 'usuario', 'sucursal', 'sesion.caja', 'detalles', 'pagos.metodo', 'comprobante']),
             'empresa' => Empresa::actual(),
             'impresion' => Configuracion::impresion(),
         ]);
+    }
+
+    /** El punto de venta lo consulta mientras espera la respuesta de SUNAT. */
+    public function estado(Request $request, Venta $venta): JsonResponse
+    {
+        $this->exigirVisible($request, $venta);
+
+        return response()->json($this->comprobante($venta));
+    }
+
+    public function pdf(Request $request, Venta $venta, RepresentacionImpresa $pdf): HttpResponse
+    {
+        $this->exigirVisible($request, $venta);
+        abort_if($venta->comprobante === null, 404);
+
+        return $pdf->respuesta($venta->comprobante, Configuracion::impresion()['ancho_mm'] === 58 ? 'ticket-58' : 'ticket-80');
     }
 
     public function devolver(Request $request, Venta $venta, DevolverVenta $accion): RedirectResponse
@@ -133,6 +151,19 @@ class VentaController extends Controller
         return back(fallback: route('ventas.index'));
     }
 
+    /** @return array<string, mixed>|null */
+    private function comprobante(Venta $venta): ?array
+    {
+        $comprobante = $venta->comprobante;
+
+        return $comprobante === null ? null : [
+            'nombre' => $comprobante->nombre(),
+            'estado' => $comprobante->estado->value,
+            'estado_nombre' => $comprobante->esperaResumen() ? 'Espera el resumen' : $comprobante->estado->etiqueta(),
+            'pdf' => $comprobante->tienePdf(),
+        ];
+    }
+
     private function exigirVisible(Request $request, Venta $venta): void
     {
         $usuario = $request->user();
@@ -151,7 +182,8 @@ class VentaController extends Controller
             ...$venta->only(['id', 'subtotal', 'descuento', 'impuestos', 'icbper', 'total', 'redondeo', 'saldo', 'devuelto']),
             'nombre' => $venta->nombre(),
             'documento' => $venta->tipo_documento->etiqueta(),
-            'sin_emitir' => $venta->tipo_documento !== DocumentoVenta::Nota,
+            'sin_emitir' => $venta->tipo_documento !== DocumentoVenta::Nota && $venta->comprobante === null,
+            'comprobante' => $this->comprobante($venta),
             'modo_envio' => $venta->modo_envio?->etiqueta(),
             'cliente' => $venta->cliente?->nombre,
             'usuario' => $venta->usuario->name,

@@ -429,8 +429,8 @@ En las tablas siguientes, UQ es índice único, IX es índice y FK es clave for�
 |---|---|---|
 | `comprobantes` | sucursal_id, venta_id, devolucion_id, comprobante_afectado_id, resumen_id nullable, tipo CHAR(2), modo_envio (individual o resumen), serie_id, serie, correlativo, entorno, fecha_emision, cod_motivo, total, api_id, estado, payload JSON, mensaje_sunat, intentos, proximo_intento_at, aceptado_at, xml_path, cdr_path, pdf_path | UQ (entorno, tipo, serie, correlativo), IX (estado, proximo_intento_at), IX (modo_envio, fecha_emision, estado) |
 | `resumenes_diarios` | fecha_resumen, api_id, estado, automatico, mensaje_sunat, xml_path, cdr_path, user_id | IX (fecha_resumen, estado) |
-| `anulaciones_electronicas` | tipo (baja o resumen), api_id, estado, fecha_referencia, mensaje_sunat | |
-| `anulacion_detalles` | anulacion_id, comprobante_id, motivo | |
+| `anulaciones_electronicas` | comprobante_id, devolucion_id, motivo, clave, api_id, estado, mensaje | UQ (devolucion_id) |
+| `comprobante_eventos` | comprobante_id, user_id, estado, mensaje | Línea de tiempo; no se modifica |
 | `api_logs` | comprobante_id, metodo, ruta, http_status, duracion_ms, request JSON, response JSON, error | Sin headers de autenticación; depuración a 90 días |
 
 ### 9.3 Relaciones clave
@@ -614,7 +614,7 @@ Fuente: especificación OpenAPI de <https://dniruc.apisperu.com/doc>, revisada e
 | Boleta aceptada, dentro de 7 días, anulación total | `POST /resumenes` con `anular[]` |
 | Devolución parcial | NC motivo 07 |
 | Fuera de plazo | NC motivo 01 o 06 |
-| Régimen `rus` | La API no emite notas: solo anulación por resumen dentro del plazo |
+| Régimen `rus` | Igual que las demás boletas: el código de la API admite sus notas **[Contador]** |
 
 El reingreso de mercadería y el reembolso son hechos físicos: se registran al ocurrir. El trámite fiscal sigue su propio estado. Si SUNAT rechaza la baja, el sistema alerta y propone la nota de crédito.
 
@@ -923,10 +923,22 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Funcionalidades:** boleta individual o por resumen diario, factura, NC, baja, anulación de boletas, descargas.
 - **Backend:** cliente, payloads, Jobs, estados, alertas.
 - **Frontend:** bandeja de comprobantes, detalle con línea de tiempo, corrección y reintento.
-- **Tablas:** `comprobantes`, `resumenes_diarios`, `anulaciones_electronicas`, `anulacion_detalles`, `api_logs`.
+- **Tablas:** `comprobantes`, `comprobante_eventos`, `resumenes_diarios`, `anulaciones_electronicas`, `api_logs`.
 - **Validaciones:** reglas de cliente por tipo de comprobante, plazo de baja, documento afectado aceptado.
 - **Aceptación:** boleta individual, resumen diario, factura, NC y baja aceptados en beta desde dos sucursales; un timeout simulado no duplica; ningún comprobante figura como aceptado sin confirmación.
 - **Resultado:** facturación electrónica trazable.
+- **Ajustes al implementar (2026-12-21):**
+  - **Pendiente para dar la fase por aceptada:** las pruebas V1 a V13 en beta con credenciales reales. Lo hecho se probó contra una imitación construida leyendo el código de la API.
+  - Según ese código, `correlativo` se admite en facturas, boletas y notas, y `Idempotency-Key` repite la respuesta si el cuerpo es idéntico. Cada comprobante guarda su cuerpo y su clave, así que un reintento nunca crea otro.
+  - No hay `FacturadorSimulado`: un simulador dentro del sistema podría mostrar como aceptado algo que SUNAT no vio. La imitación vive solo en las pruebas.
+  - Para emitir hacen falta la conexión verificada, el régimen e IGV confirmados por la API y una serie enviada a ella. Si falta algo, el POS solo ofrece la nota de venta.
+  - Los importes de cada línea van explícitos y el descuento se incluye en el precio. Si la API devuelve otro total, se avisa.
+  - Toda devolución espera a que SUNAT acepte la venta; así no quedan números sin usar. Total y dentro de 7 días: anulación. Parcial o fuera de plazo: nota de crédito 07 o 06. Si SUNAT rechaza la anulación, se ofrece la nota.
+  - El código de la API sí admite notas de crédito de boletas en Nuevo RUS **[Contador]**.
+  - Cada anulación lleva un solo comprobante, por lo que no existe `anulacion_detalles`. Se agregó `comprobante_eventos` para la línea de tiempo.
+  - Resumen automático: uno por fecha y día, desde la hora elegida. Lo vendido después entra en el del día siguiente.
+  - Credenciales rechazadas o cupo agotado pausan los envíos; se reintenta cada hora o al probar la conexión.
+  - Sin prever: vender bolsas por paquete declara el ICBPER por paquete, no por bolsa **[Contador]**.
 
 ### Fase 10. Reportes y dashboard
 - **Objetivo:** decidir con datos.

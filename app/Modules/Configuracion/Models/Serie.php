@@ -4,9 +4,12 @@ namespace App\Modules\Configuracion\Models;
 
 use App\Modules\Facturacion\Enums\Entorno;
 use App\Modules\Facturacion\Enums\TipoComprobante;
+use App\Modules\Facturacion\Models\Comprobante;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -16,7 +19,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $ultimo_correlativo
  * @property Entorno $entorno
  * @property bool $activa
+ * @property CarbonImmutable|null $sincronizada_at Nula si la API aún no la conoce.
  * @property-read Sucursal $sucursal
+ * @property-read bool $comprobantes_exists Solo con `withExists`.
  */
 #[Fillable(['sucursal_id', 'tipo_comprobante', 'serie', 'ultimo_correlativo', 'entorno', 'activa'])]
 class Serie extends Model
@@ -29,6 +34,12 @@ class Serie extends Model
         return $this->belongsTo(Sucursal::class);
     }
 
+    /** @return HasMany<Comprobante, $this> */
+    public function comprobantes(): HasMany
+    {
+        return $this->hasMany(Comprobante::class);
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -36,6 +47,7 @@ class Serie extends Model
             'tipo_comprobante' => TipoComprobante::class,
             'entorno' => Entorno::class,
             'activa' => 'boolean',
+            'sincronizada_at' => 'immutable_datetime',
         ];
     }
 }

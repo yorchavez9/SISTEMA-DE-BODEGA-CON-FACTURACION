@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
         Route::put('tributacion', [ComprobanteController::class, 'tributacion'])->middleware('throttle:10,1')->name('tributacion.update');
         Route::put('boletas', [ComprobanteController::class, 'boletas'])->name('boletas.update');
         Route::post('series', [ComprobanteController::class, 'crearSerie'])->name('series.store');
+        Route::post('series/sincronizar', [ComprobanteController::class, 'sincronizarSeries'])->middleware('throttle:10,1')->name('series.sincronizar');
         Route::put('series/{serie}', [ComprobanteController::class, 'actualizarSerie'])->name('series.update');
 
         Route::get('cobro', [CobroController::class, 'index'])->name('cobro.index');

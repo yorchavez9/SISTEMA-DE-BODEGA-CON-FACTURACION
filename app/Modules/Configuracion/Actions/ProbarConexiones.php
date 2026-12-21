@@ -33,7 +33,7 @@ class ProbarConexiones
             throw new ConfiguracionInvalida('La API respondió, pero está configurada en otro entorno. Revisa si es de pruebas o de producción.');
         }
 
-        $conexion->forceFill(['verificada_at' => now()])->save();
+        $conexion->forceFill(['verificada_at' => now(), 'pausada_at' => null, 'pausa_motivo' => null])->save();
     }
 
     public function documentos(): void

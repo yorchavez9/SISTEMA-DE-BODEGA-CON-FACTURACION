@@ -5,9 +5,13 @@ namespace App\Modules\Configuracion\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Configuracion\Actions\GuardarAuditado;
 use App\Modules\Configuracion\Actions\ProbarConexiones;
+use App\Modules\Configuracion\Exceptions\ConfiguracionInvalida;
 use App\Modules\Configuracion\Models\Empresa;
+use App\Modules\Configuracion\Models\Serie;
 use App\Modules\Documentos\Models\ConexionDocumentos;
 use App\Modules\Facturacion\Enums\Entorno;
+use App\Modules\Facturacion\Enums\EstadoComprobante;
+use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ConexionFacturacion;
 use App\Modules\Facturacion\Rules\UrlDeApi;
 use App\Modules\Seguridad\Enums\AccionAuditada;
@@ -68,12 +72,22 @@ class ConexionController extends Controller
             'confirmado.accepted' => 'Confirma que emitirás comprobantes reales.',
         ]);
 
+        $otroDestino = $conexion->exists && ($exigir || $conexion->entorno->value !== $datos['entorno']);
+
+        if ($otroDestino && Comprobante::query()->whereIn('estado', EstadoComprobante::enProceso())->exists()) {
+            throw new ConfiguracionInvalida('Hay comprobantes en proceso en la conexión actual. Espera a que terminen antes de cambiar la dirección o el entorno.');
+        }
+
         unset($datos['confirmado']);
         $datos = array_filter($datos, filled(...));
         $conexion->verificada_at = null;
 
-        $guardar->ejecutar($request->user(), $conexion, $datos, AccionAuditada::ConexionActualizada, 'API de facturación', function () use ($request, $conexion, $datos, $auditor): void {
+        $guardar->ejecutar($request->user(), $conexion, $datos, AccionAuditada::ConexionActualizada, 'API de facturación', function () use ($request, $conexion, $datos, $auditor, $otroDestino): void {
             Empresa::query()->update(['sincronizada_at' => null]);
+
+            if ($otroDestino) {
+                Serie::query()->update(['sincronizada_at' => null]);
+            }
 
             if (isset($datos['api_key']) || isset($datos['api_secret'])) {
                 $auditor->registrar(AccionAuditada::CredencialesReemplazadas, $request->user(), $conexion, 'API de facturación');

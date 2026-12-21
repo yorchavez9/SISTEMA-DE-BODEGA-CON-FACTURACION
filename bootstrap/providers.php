@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Caja\CajaServiceProvider;
+use App\Modules\Facturacion\FacturacionServiceProvider;
 use App\Modules\Inventario\InventarioServiceProvider;
 use App\Modules\Seguridad\SeguridadServiceProvider;
 use App\Providers\AppServiceProvider;
@@ -12,4 +13,5 @@ return [
     SeguridadServiceProvider::class,
     InventarioServiceProvider::class,
     CajaServiceProvider::class,
+    FacturacionServiceProvider::class,
 ];

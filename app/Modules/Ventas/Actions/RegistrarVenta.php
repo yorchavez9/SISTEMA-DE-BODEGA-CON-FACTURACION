@@ -7,6 +7,7 @@ use App\Modules\Caja\Enums\TipoMovimientoCaja;
 use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Configuracion\Models\Sucursal;
+use App\Modules\Facturacion\Actions\ReservarComprobante;
 use App\Modules\Inventario\Enums\TipoMovimiento;
 use App\Modules\Inventario\Services\LineaStock;
 use App\Modules\Inventario\Services\StockService;
@@ -23,8 +24,8 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Cobra un carrito: guarda la venta, descuenta el stock y registra el dinero,
- * todo o nada. Repetir el mismo `uuid` devuelve la venta ya hecha.
+ * Cobra un carrito: guarda la venta, descuenta el stock, registra el dinero y
+ * reserva el número del comprobante, todo o nada. Repetir el mismo `uuid` devuelve la venta ya hecha.
  */
 class RegistrarVenta
 {
@@ -32,6 +33,7 @@ class RegistrarVenta
         private readonly CajaService $cajas,
         private readonly StockService $stock,
         private readonly Auditor $auditor,
+        private readonly ReservarComprobante $comprobantes,
     ) {}
 
     public function ejecutar(User $usuario, Sucursal $sucursal, DatosVenta $datos): Venta
@@ -47,7 +49,7 @@ class RegistrarVenta
 
     private function registrar(User $usuario, Sucursal $sucursal, SesionCaja $sesion, DatosVenta $datos): Venta
     {
-        // El orden de los bloqueos es siempre caja, cliente, ventas y stock.
+        // El orden de los bloqueos es siempre caja, cliente, ventas, stock y serie.
         $sesion = $this->cajas->bloquear($sesion);
         $repetida = Venta::query()->where('uuid', $datos->uuid)->first();
 
@@ -119,6 +121,9 @@ class RegistrarVenta
                 'total' => $venta->total,
             ]);
         }
+
+        // Al final: así la serie queda bloqueada el menor tiempo posible.
+        $this->comprobantes->venta($venta);
 
         return $venta;
     }

@@ -1,0 +1,296 @@
+<?php
+
+namespace Tests\Soporte;
+
+use App\Modules\Configuracion\Models\Empresa;
+use App\Modules\Configuracion\Models\Serie;
+use App\Modules\Configuracion\Models\Sucursal;
+use App\Modules\Facturacion\Enums\Entorno;
+use App\Modules\Facturacion\Enums\TipoComprobante;
+use App\Modules\Facturacion\Models\ConexionFacturacion;
+use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Imita la API de facturación con la forma y las reglas de su código: claves de
+ * idempotencia, números repetidos, resúmenes y totales por línea.
+ */
+class ApiSunatFalsa
+{
+    /** @var array<int, array<string, mixed>> */
+    public array $documentos = [];
+
+    /** @var array<int, array<string, mixed>> */
+    public array $tramites = [];
+
+    /** Estado con el que nace un comprobante enviado a SUNAT. */
+    public string $alEnviar = 'aceptado';
+
+    /** @var list<string> Fallas de las próximas peticiones que crean algo: timeout_antes, timeout_despues, o un código HTTP. */
+    public array $fallas = [];
+
+    /** @var array<string, array{cuerpo: string, respuesta: array<string, mixed>, estado: int}> */
+    private array $claves = [];
+
+    public static function activar(): self
+    {
+        $api = new self;
+        ConexionFacturacion::query()->delete();
+        (new ConexionFacturacion)->forceFill([
+            'base_url' => 'https://93.184.216.34/api/v1', 'api_key' => 'clave-privada', 'api_secret' => 'secreto-privado',
+            'entorno' => Entorno::Beta, 'verificada_at' => now(),
+        ])->save();
+        Empresa::actual()->forceFill(['sincronizada_at' => now()])->save();
+        Http::preventStrayRequests();
+        Http::fake(fn (Request $peticion) => $api->responder($peticion));
+
+        return $api;
+    }
+
+    /** Una serie de cada tipo, ya conocida por la API. */
+    public static function series(Sucursal $sucursal, string $numero = '01'): void
+    {
+        foreach ([[TipoComprobante::Factura, 'F0'], [TipoComprobante::Boleta, 'B0'], [TipoComprobante::NotaCredito, 'FC'], [TipoComprobante::NotaCredito, 'BC']] as [$tipo, $letras]) {
+            (new Serie)->forceFill([
+                'sucursal_id' => $sucursal->id, 'tipo_comprobante' => $tipo, 'serie' => $letras.$numero,
+                'entorno' => Entorno::Beta, 'activa' => true, 'sincronizada_at' => now(),
+            ])->save();
+        }
+    }
+
+    /** @param  array<string, mixed>  $sunat */
+    public function responderSunat(int $id, array $sunat): void
+    {
+        $this->documentos[$id]['sunat'] = [...$this->documentos[$id]['sunat'], ...$sunat];
+    }
+
+    private function responder(Request $peticion): PromiseInterface
+    {
+        $ruta = str_replace('/api/v1', '', (string) parse_url($peticion->url(), PHP_URL_PATH));
+        $crea = $peticion->method() === 'POST';
+        $falla = $crea ? array_shift($this->fallas) : null;
+
+        if ($falla === 'timeout_antes') {
+            throw new ConnectionException('cURL error 28');
+        }
+
+        if ($falla !== null && $falla !== 'timeout_despues') {
+            return Http::response(['estado' => 'error', 'mensaje' => 'Falla simulada', 'errores' => ['cliente.num_doc' => ['Documento no válido.']]], (int) $falla);
+        }
+
+        [$datos, $estado] = $this->conClave($peticion, fn (): array => $this->atender($peticion, $ruta));
+
+        if ($falla === 'timeout_despues') {
+            throw new ConnectionException('cURL error 28');
+        }
+
+        return is_string($datos) ? Http::response($datos, $estado) : Http::response($datos, $estado);
+    }
+
+    /**
+     * @param  callable(): array{array<string, mixed>|string, int}  $atender
+     * @return array{array<string, mixed>|string, int}
+     */
+    private function conClave(Request $peticion, callable $atender): array
+    {
+        $clave = $peticion->header('Idempotency-Key')[0] ?? null;
+
+        if ($clave === null) {
+            return $atender();
+        }
+
+        $previa = $this->claves[$clave] ?? null;
+
+        if ($previa !== null) {
+            return $previa['cuerpo'] === $peticion->body()
+                ? [$previa['respuesta'], $previa['estado']]
+                : [['estado' => 'error', 'mensaje' => 'La clave ya se usó con otro cuerpo.'], 422];
+        }
+
+        [$respuesta, $estado] = $atender();
+
+        if (is_array($respuesta)) {
+            $this->claves[$clave] = ['cuerpo' => $peticion->body(), 'respuesta' => $respuesta, 'estado' => $estado];
+        }
+
+        return [$respuesta, $estado];
+    }
+
+    /** @return array{array<string, mixed>|string, int} */
+    private function atender(Request $peticion, string $ruta): array
+    {
+        $datos = $peticion->data();
+
+        if (preg_match('#^/(facturas|boletas|notas-credito)$#', $ruta, $partes) === 1) {
+            return $peticion->method() === 'POST' ? $this->crear($partes[1], $datos) : $this->listar($partes[1], $datos);
+        }
+
+        if (preg_match('#^/(?:facturas|boletas|notas-credito)/(\d+)(?:/(\w+))?$#', $ruta, $partes) === 1) {
+            $id = (int) $partes[1];
+
+            return match ($partes[2] ?? '') {
+                '' => $peticion->method() === 'PUT' ? $this->corregir($id, $datos) : $this->exito($this->documentos[$id]),
+                'enviar' => $this->reenviar($id),
+                'xml' => ['<?xml version="1.0"?><Invoice/>', 200],
+                'cdr' => ["PK\x03\x04cdr", 200],
+                'pdf' => ['%PDF-1.4 '.($datos['formato'] ?? ''), 200],
+                default => [['estado' => 'error', 'mensaje' => 'No existe'], 404],
+            };
+        }
+
+        return match (true) {
+            $ruta === '/resumenes' => $this->resumir($datos),
+            $ruta === '/anulaciones' => $this->baja($datos),
+            preg_match('#^/(?:resumenes|anulaciones)/(\d+)/estado$#', $ruta, $partes) === 1 => $this->estadoTramite((int) $partes[1]),
+            default => [['estado' => 'error', 'mensaje' => "Ruta no simulada: {$ruta}"], 404],
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function crear(string $tipo, array $datos): array
+    {
+        foreach ($this->documentos as $documento) {
+            if ([$documento['tipo'], $documento['serie'], $documento['correlativo']] === [$tipo, $datos['serie'], $datos['correlativo']]) {
+                return [['estado' => 'error', 'mensaje' => 'Datos no válidos', 'errores' => ['correlativo' => ['El número ya existe.']]], 422];
+            }
+        }
+
+        $total = array_sum(array_map(fn (array $item): float => $item['mto_valor_venta'] + $item['igv'] + ($item['icbper'] ?? 0), $datos['items']));
+        $id = count($this->documentos) + 101;
+        $this->documentos[$id] = [
+            'id' => $id, 'tipo' => $tipo, 'serie' => $datos['serie'], 'correlativo' => $datos['correlativo'],
+            'fecha_emision' => $datos['fecha_emision'], 'cliente' => $datos['cliente'], 'totales' => ['total' => round($total, 2)],
+            'sunat' => ['estado' => ($datos['solo_registro'] ?? false) ? 'pendiente' : $this->alEnviar, 'codigo' => null, 'descripcion' => null],
+            'solicitud' => $datos,
+        ];
+
+        return $this->exito($this->documentos[$id], 201);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filtros
+     * @return array{array<string, mixed>, int}
+     */
+    private function listar(string $tipo, array $filtros): array
+    {
+        return $this->exito(['datos' => array_values(array_filter(
+            $this->documentos,
+            fn (array $documento): bool => $documento['tipo'] === $tipo && $documento['serie'] === $filtros['serie']
+                && $documento['correlativo'] >= (int) $filtros['correlativo_desde'] && $documento['correlativo'] <= (int) $filtros['correlativo_hasta'],
+        )), 'paginacion' => []]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function corregir(int $id, array $datos): array
+    {
+        $this->documentos[$id]['cliente'] = $datos['cliente'];
+
+        return $this->reenviar($id);
+    }
+
+    /** @return array{array<string, mixed>, int} */
+    private function reenviar(int $id): array
+    {
+        if ($this->documentos[$id]['sunat']['estado'] === 'aceptado') {
+            return [['estado' => 'error', 'mensaje' => 'Ya fue aceptada por SUNAT.'], 422];
+        }
+
+        $this->responderSunat($id, ['estado' => $this->alEnviar]);
+
+        return $this->exito([...$this->documentos[$id], 'sunat' => ['estado' => 'enviado']]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function resumir(array $datos): array
+    {
+        $anula = isset($datos['anular']);
+        $enCurso = array_merge(...array_column($this->tramites, 'ids'), ...[[]]);
+        $ids = $anula
+            ? array_column($datos['anular'], 'id')
+            : array_keys(array_filter($this->documentos, fn (array $documento, int $id): bool => $documento['tipo'] === 'boletas'
+                && $documento['sunat']['estado'] === 'pendiente'
+                && str_starts_with($documento['fecha_emision'], $datos['fecha_resumen'])
+                && ! in_array($id, $enCurso, true), ARRAY_FILTER_USE_BOTH));
+
+        if ($ids === []) {
+            return [['estado' => 'error', 'mensaje' => 'No hay boletas pendientes para la fecha.'], 422];
+        }
+
+        return $this->tramite('RC', $ids, $anula, ['id_resumen']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function baja(array $datos): array
+    {
+        $detalle = $datos['detalles'][0];
+        $ids = array_keys(array_filter($this->documentos, fn (array $documento): bool => $documento['serie'] === $detalle['serie'] && (string) $documento['correlativo'] === $detalle['correlativo']));
+
+        return $this->tramite('RA', $ids, true, ['id_anulacion']);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @param  array{string}  $campo
+     * @return array{array<string, mixed>, int}
+     */
+    private function tramite(string $prefijo, array $ids, bool $anula, array $campo): array
+    {
+        $id = count($this->tramites) + 901;
+        $this->tramites[$id] = ['ids' => $ids, 'anula' => $anula, 'estado' => 'enviado', 'descripcion' => null];
+
+        foreach ($anula ? $ids : [] as $documento) {
+            $this->responderSunat($documento, ['estado' => 'anulacion_en_proceso']);
+        }
+
+        return $this->exito([
+            $campo[0] => $id, 'identifier' => "{$prefijo}-20261221-{$id}", 'estado_sunat' => 'enviado', 'restantes' => 0,
+            'documentos' => array_map(fn (int $documento): array => ['id' => $documento, 'estado_sunat' => 'pendiente'], $ids),
+        ], 201);
+    }
+
+    /** SUNAT responde al ticket de un resumen o de una baja. */
+    public function resolver(int $id, string $estado, ?string $descripcion = null): void
+    {
+        $this->tramites[$id] = [...$this->tramites[$id], 'estado' => $estado, 'descripcion' => $descripcion];
+        $aceptado = $estado === 'aceptado';
+
+        foreach ($this->tramites[$id]['ids'] as $documento) {
+            $this->responderSunat($documento, ['estado' => match (true) {
+                $this->tramites[$id]['anula'] => $aceptado ? 'anulado' : 'aceptado',
+                default => $estado,
+            }]);
+        }
+    }
+
+    /** @return array{array<string, mixed>, int} */
+    private function estadoTramite(int $id): array
+    {
+        return $this->exito([
+            'estado_sunat' => $this->tramites[$id]['estado'], 'codigo_sunat' => null, 'descripcion_sunat' => $this->tramites[$id]['descripcion'],
+            'documentos' => array_map(fn (int $documento): array => ['id' => $documento, 'estado_sunat' => $this->documentos[$documento]['sunat']['estado']], $this->tramites[$id]['ids']),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function exito(array $datos, int $estado = 200): array
+    {
+        return [['estado' => 'exito', 'mensaje' => 'OK', 'datos' => $datos], $estado];
+    }
+}

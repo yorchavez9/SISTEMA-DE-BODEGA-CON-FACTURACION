@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Soporte\ApiSunatFalsa;
 use Tests\Soporte\CreaProductos;
 use Tests\TestCase;
 
@@ -116,10 +117,12 @@ class VentasTest extends TestCase
 
     public function test_reglas_de_boleta_y_factura(): void
     {
+        ApiSunatFalsa::activar();
+        ApiSunatFalsa::series($this->principal());
         $empresa = Cliente::query()->create(['tipo_doc' => '6', 'num_doc' => '20100070970', 'nombre' => 'CLIENTE SA']);
         $factura = ['tipo_documento' => '01'];
         $this->rechaza('RUC', cambios: $factura);
-        $this->vender(cambios: [...$factura, 'cliente_id' => $empresa->id])->assertOk()->assertJson(['sin_emitir' => true]);
+        $this->vender(cambios: [...$factura, 'cliente_id' => $empresa->id])->assertOk()->assertJson(['comprobante' => ['nombre' => 'Factura F001-00000001']]);
 
         $boleta = ['tipo_documento' => '03'];
         $this->vender(cambios: $boleta)->assertJsonValidationErrorFor('modo_envio');
@@ -273,9 +276,11 @@ class VentasTest extends TestCase
 
     public function test_cada_cajero_ve_solo_sus_ventas_y_el_ticket_no_aparenta_ser_comprobante(): void
     {
+        ApiSunatFalsa::activar()->alEnviar = 'enviado';
+        ApiSunatFalsa::series($this->principal());
         $venta = $this->vender(cambios: ['tipo_documento' => '03', 'modo_envio' => 'individual'])->json('id');
-        $this->get("/ventas/{$venta}/ticket")->assertOk()->assertSee('BOLETA PENDIENTE DE EMISIÓN')->assertSee('no es el comprobante de pago');
-        $this->get('/ventas')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('ventas.data', 1)->where('ventas.data.0.sin_emitir', true));
+        $this->get("/ventas/{$venta}/ticket")->assertOk()->assertSee('CONSTANCIA DE BOLETA B001-00000001')->assertSee('Comprobante en proceso')->assertSee('no es el comprobante de pago');
+        $this->get('/ventas')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('ventas.data', 1)->where('ventas.data.0.comprobante.estado', 'enviado'));
 
         $this->actingAs($this->usuarioConRol(RolBase::Cajero));
         $this->get('/ventas')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('ventas.data', 0));

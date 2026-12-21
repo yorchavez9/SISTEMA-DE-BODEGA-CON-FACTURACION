@@ -1,5 +1,12 @@
-import { Head, useForm } from '@inertiajs/react';
-import { FileText, Landmark, Plus, Send, TriangleAlert } from 'lucide-react';
+import { Head, router, useForm } from '@inertiajs/react';
+import {
+    CloudUpload,
+    FileText,
+    Landmark,
+    Plus,
+    Send,
+    TriangleAlert,
+} from 'lucide-react';
 import InputError from '@/components/input-error';
 import { Campo } from '@/components/shared/campo';
 import { Casilla } from '@/components/shared/casilla';
@@ -16,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { update as guardarBoletas } from '@/routes/configuracion/boletas';
 import { index } from '@/routes/configuracion/comprobantes';
-import { store, update } from '@/routes/configuracion/series';
+import { sincronizar, store, update } from '@/routes/configuracion/series';
 import { update as guardarTributacion } from '@/routes/configuracion/tributacion';
 import type { SucursalResumen } from '@/types/auth';
 
@@ -43,6 +50,9 @@ type Serie = {
     entorno: string;
     entorno_nombre: string;
     activa: boolean;
+    /** La API ya la conoce. */
+    sincronizada: boolean;
+    usada: boolean;
 };
 
 type Opciones = {
@@ -203,6 +213,8 @@ function FormularioSerie({
         valor: String(id),
         etiqueta: nombre,
     }));
+    // Con comprobantes emitidos solo se puede activar o desactivar.
+    const usada = serie?.usada ?? false;
     const { data, setData, submit, processing, errors } = useForm({
         sucursal_id: String(
             serie?.sucursal_id ??
@@ -234,6 +246,7 @@ function FormularioSerie({
                     opciones={sucursales}
                     onCambiar={(valor) => setData('sucursal_id', valor)}
                     error={errors.sucursal_id}
+                    disabled={usada}
                 />
                 <Seleccion
                     id="entorno"
@@ -242,6 +255,7 @@ function FormularioSerie({
                     opciones={opciones.entornos}
                     onCambiar={(valor) => setData('entorno', valor)}
                     error={errors.entorno}
+                    disabled={usada}
                 />
                 <Seleccion
                     id="tipo_comprobante"
@@ -250,6 +264,7 @@ function FormularioSerie({
                     opciones={opciones.tipos}
                     onCambiar={(valor) => setData('tipo_comprobante', valor)}
                     error={errors.tipo_comprobante}
+                    disabled={usada}
                 />
                 <Campo
                     id="serie"
@@ -265,6 +280,7 @@ function FormularioSerie({
                         }
                         maxLength={4}
                         autoComplete="off"
+                        disabled={usada}
                         required
                     />
                 </Campo>
@@ -273,13 +289,18 @@ function FormularioSerie({
                 id="ultimo_correlativo"
                 etiqueta="Último número usado"
                 error={errors.ultimo_correlativo}
-                ayuda="Deja 0 si la serie es nueva. Un número equivocado puede repetir comprobantes."
+                ayuda={
+                    usada
+                        ? 'Ya tiene comprobantes: solo puedes activarla o desactivarla.'
+                        : 'Deja 0 si la serie es nueva. Un número equivocado puede repetir comprobantes.'
+                }
             >
                 <Input
                     id="ultimo_correlativo"
                     type="number"
                     min={0}
                     max={99999999}
+                    disabled={usada}
                     value={data.ultimo_correlativo}
                     onChange={(e) =>
                         setData('ultimo_correlativo', e.target.value)
@@ -342,7 +363,11 @@ export default function Comprobantes({
             clave: 'estado',
             titulo: 'Estado',
             celda: (fila) => (
-                <Estado activo={fila.activa} si="Activa" no="Inactiva" />
+                <Estado
+                    activo={fila.activa && fila.sincronizada}
+                    si="Lista"
+                    no={fila.activa ? 'Falta enviar a la API' : 'Inactiva'}
+                />
             ),
         },
         {
@@ -443,9 +468,24 @@ export default function Comprobantes({
                 titulo="Series"
                 descripcion="Numeración de cada sucursal. No las uses en otro sistema."
                 acciones={
-                    <Button variant="outline" onClick={() => serie.abrir()}>
-                        <Plus /> Nueva serie
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        {conexionVerificada && series.length > 0 && (
+                            <Button
+                                variant="outline"
+                                onClick={() =>
+                                    router.visit(sincronizar(), {
+                                        preserveScroll: true,
+                                        preserveState: true,
+                                    })
+                                }
+                            >
+                                <CloudUpload /> Enviar a la API
+                            </Button>
+                        )}
+                        <Button variant="outline" onClick={() => serie.abrir()}>
+                            <Plus /> Nueva serie
+                        </Button>
+                    </div>
                 }
             >
                 <DataTable

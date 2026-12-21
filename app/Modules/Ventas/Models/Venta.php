@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Models\Sucursal;
+use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Ventas\Enums\DocumentoVenta;
 use App\Support\Dinero;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -39,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read SesionCaja $sesion
  * @property-read Cliente|null $cliente
  * @property-read User $usuario
+ * @property-read Comprobante|null $comprobante
  */
 #[Fillable([
     'uuid', 'sucursal_id', 'sesion_caja_id', 'cliente_id', 'user_id', 'tipo_documento', 'modo_envio', 'igv_tasa',
@@ -97,6 +100,22 @@ class Venta extends Model
     public function devoluciones(): HasMany
     {
         return $this->hasMany(Devolucion::class);
+    }
+
+    /**
+     * La boleta o factura de la venta; las notas de crédito cuelgan de ella.
+     *
+     * @return HasOne<Comprobante, $this>
+     */
+    public function comprobante(): HasOne
+    {
+        return $this->hasOne(Comprobante::class)->whereNull('devolucion_id');
+    }
+
+    /** @return HasMany<Comprobante, $this> */
+    public function comprobantes(): HasMany
+    {
+        return $this->hasMany(Comprobante::class);
     }
 
     public function nombre(): string

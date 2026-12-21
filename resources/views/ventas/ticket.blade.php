@@ -1,5 +1,6 @@
 @php
     use App\Modules\Ventas\Enums\DocumentoVenta;
+    use App\Modules\Facturacion\Enums\EstadoComprobante;
     use App\Support\Cantidad;
 
     $nota = $venta->tipo_documento === DocumentoVenta::Nota;
@@ -34,6 +35,9 @@
         <p class="aviso">
             @if ($nota)
                 NOTA DE VENTA<br>Documento interno. No es comprobante de pago.
+            @elseif ($venta->comprobante)
+                CONSTANCIA DE {{ mb_strtoupper($venta->comprobante->nombre()) }}<br>
+                {{ $venta->comprobante->estado === EstadoComprobante::Aceptado ? 'Aceptada por SUNAT.' : 'Comprobante en proceso.' }} Este papel no es el comprobante de pago.
             @else
                 {{ mb_strtoupper($venta->tipo_documento->etiqueta()) }} PENDIENTE DE EMISIÓN<br>Esta constancia no es el comprobante de pago.
             @endif

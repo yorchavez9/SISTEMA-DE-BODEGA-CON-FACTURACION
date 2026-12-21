@@ -1,0 +1,489 @@
+<?php
+
+namespace Tests\Feature\Facturacion;
+
+use App\Models\User;
+use App\Modules\Caja\Models\Caja;
+use App\Modules\Caja\Services\CajaService;
+use App\Modules\Catalogo\Enums\AfectacionIgv;
+use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Configuracion\Enums\Regimen;
+use App\Modules\Configuracion\Models\Empresa;
+use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Configuracion\Models\Serie;
+use App\Modules\Facturacion\Models\ApiLog;
+use App\Modules\Facturacion\Models\Comprobante;
+use App\Modules\Facturacion\Models\ConexionFacturacion;
+use App\Modules\Facturacion\Models\ResumenDiario;
+use App\Modules\Inventario\Actions\RegistrarMovimiento;
+use App\Modules\Seguridad\Enums\RolBase;
+use App\Modules\Terceros\Models\Cliente;
+use App\Modules\Ventas\Models\Devolucion;
+use App\Modules\Ventas\Models\Venta;
+use App\Support\Cantidad;
+use App\Support\Dinero;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
+use Tests\Soporte\ApiSunatFalsa;
+use Tests\Soporte\CreaProductos;
+use Tests\TestCase;
+
+class FacturacionTest extends TestCase
+{
+    use CreaProductos, RefreshDatabase;
+
+    private ApiSunatFalsa $api;
+
+    private Producto $producto;
+
+    private User $admin;
+
+    private Cliente $empresa;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo('2026-12-21 10:00:00');
+        Storage::fake('local');
+        Empresa::actual()->update(['regimen' => Regimen::Mype, 'igv_tasa' => '18.00']);
+        $this->admin = $this->usuarioConRol(RolBase::Administrador);
+        $this->producto = $this->producto('Aceite'); // S/ 5.00
+        app(RegistrarMovimiento::class)->entrada($this->admin, $this->principal(), $this->producto, Cantidad::de(100), '3', 'Inicial');
+        app(CajaService::class)->abrir($this->admin, Caja::query()->firstOrFail(), Dinero::de(500));
+        $this->empresa = Cliente::query()->create(['tipo_doc' => '6', 'num_doc' => '20100070970', 'nombre' => 'CLIENTE SA'])->refresh();
+        $this->actingAs($this->admin);
+        $this->api = ApiSunatFalsa::activar();
+        ApiSunatFalsa::series($this->principal());
+    }
+
+    public function test_una_boleta_aceptada_guarda_sus_archivos_y_numera_en_orden(): void
+    {
+        $this->boleta();
+        $this->boleta();
+
+        [$primera, $segunda] = Comprobante::query()->orderBy('id')->get()->all();
+        $this->assertSame(['B001-00000001', 'B001-00000002'], [$primera->numero(), $segunda->numero()]);
+        $this->estado('aceptado', $primera);
+        $this->assertSame('10.00', $primera->total_api);
+        Storage::disk('local')->assertExists(['comprobantes/beta/2026/12/03-B001-1.xml', 'comprobantes/beta/2026/12/03-B001-1.zip']);
+
+        $solicitud = $this->api->documentos[101]['solicitud'];
+        $this->assertSame(['tipo_doc' => '0', 'num_doc' => '99999999', 'razon_social' => 'CONSUMIDOR FINAL'], $solicitud['cliente']);
+        $this->assertSame([8.47, 1.53, 5], [$solicitud['items'][0]['mto_valor_venta'], $solicitud['items'][0]['igv'], $solicitud['items'][0]['precio_unitario']]);
+        $this->get("/ventas/{$primera->venta_id}/pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get("/ventas/{$primera->venta_id}/ticket")->assertSee('Aceptada por SUNAT')->assertSee('no es el comprobante de pago');
+    }
+
+    public function test_los_totales_coinciden_con_descuento_bolsa_exonerado_e_ivap(): void
+    {
+        $bolsa = $this->producto('Bolsa', datos: ['precio_venta' => '0.70', 'afecto_icbper' => true, 'es_servicio' => true]);
+        $papa = $this->producto('Papa', 'KGM', ['precio_venta' => '3.33', 'tip_afe_igv' => AfectacionIgv::Exonerado, 'es_servicio' => true]);
+        $arroz = $this->producto('Arroz', datos: ['precio_venta' => '4.19', 'tip_afe_igv' => AfectacionIgv::Ivap, 'es_servicio' => true]);
+
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'total' => '24.97', 'lineas' => [
+            $this->linea($this->producto, '3', '0.37'), $this->linea($bolsa, '3'), $this->linea($papa, '1.255'), $this->linea($arroz, '1', '0.13'),
+        ], 'pagos' => [$this->pago('50')]]);
+
+        $comprobante = $this->ultimo();
+        $this->assertSame([$comprobante->total, 'aceptado', false], [$comprobante->total_api, $comprobante->estado->value, $comprobante->totalDistinto()]);
+        $items = $this->api->documentos[101]['solicitud']['items'];
+        $this->assertSame([1.5, 0.5], [$items[1]['icbper'], $items[1]['factor_icbper']]);
+        $this->assertSame(['10', '10', '20', '17'], array_column($items, 'tip_afe_igv'));
+    }
+
+    public function test_en_nuevo_rus_todo_va_inafecto(): void
+    {
+        Empresa::actual()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);
+        $this->boleta();
+
+        $item = $this->api->documentos[101]['solicitud']['items'][0];
+        $this->assertSame(['30', 0, 10], [$item['tip_afe_igv'], $item['igv'], $item['mto_valor_venta']]);
+    }
+
+    public function test_un_fiado_con_factura_declara_la_cuota(): void
+    {
+        $this->empresa->update(['limite_credito' => '100']);
+        $datos = ['tipo_documento' => '01', 'cliente_id' => $this->empresa->id, 'credito' => true, 'pagos' => [$this->pago('4')]];
+
+        $this->assertStringContainsString('desde mañana', $this->vender([...$datos, 'vence_el' => '2026-12-21'], 422));
+        $this->vender([...$datos, 'vence_el' => '2027-01-10']);
+
+        $solicitud = $this->api->documentos[101]['solicitud'];
+        $this->assertSame(['Credito', [['monto' => 6, 'fecha_pago' => '2027-01-10']]], [$solicitud['forma_pago'], $solicitud['cuotas']]);
+        $this->assertSame('20100070970', $solicitud['cliente']['num_doc']);
+    }
+
+    public function test_un_timeout_no_duplica_tanto_si_llego_como_si_no(): void
+    {
+        $this->api->fallas = ['timeout_despues'];
+        $this->boleta();
+        $this->estado('incierto');
+
+        $this->api->fallas = [];
+        $this->avanzar(1);
+        $this->estado('aceptado');
+        $this->assertCount(1, $this->api->documentos);
+
+        $this->api->fallas = ['timeout_antes', '503'];
+        $this->boleta();
+        $this->avanzar(1);
+        $this->estado('incierto');
+        $this->avanzar(5);
+        $this->estado('aceptado');
+        $this->assertSame([1, 2], array_column($this->api->documentos, 'correlativo'));
+    }
+
+    public function test_un_proceso_interrumpido_se_retoma_consultando(): void
+    {
+        $this->boleta();
+        $comprobante = $this->ultimo();
+        // Se cortó la luz después de que la API lo recibió y antes de guardar la respuesta.
+        $comprobante->update(['estado' => 'emitiendo', 'api_id' => null, 'proximo_intento_at' => now()->addMinutes(5)]);
+
+        $this->avanzar(1);
+        $this->estado('emitiendo');
+        $this->avanzar(5);
+        $this->estado('aceptado');
+        $this->assertCount(1, $this->api->documentos);
+    }
+
+    public function test_un_numero_ocupado_por_otro_documento_no_se_da_por_propio(): void
+    {
+        $this->boleta();
+        Serie::query()->where('serie', 'B001')->update(['ultimo_correlativo' => 0]);
+        Comprobante::query()->first()?->forceFill(['correlativo' => 99])->save();
+
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'total' => '5', 'lineas' => [$this->linea($this->producto, '1')], 'pagos' => [$this->pago('5')]]);
+
+        $this->estado('error_datos');
+        $this->assertStringContainsString('ya existe en la API con otros datos', (string) $this->ultimo()->mensaje);
+        $this->assertNull($this->ultimo()->api_id);
+    }
+
+    public function test_un_estado_desconocido_nunca_se_da_por_aceptado(): void
+    {
+        $this->api->alEnviar = 'algo_nuevo';
+        $this->boleta();
+
+        $this->estado('pendiente');
+        $this->assertNull($this->ultimo()->aceptado_at);
+    }
+
+    public function test_la_consulta_es_escalonada_y_pide_el_envio_si_sunat_no_responde(): void
+    {
+        $this->api->alEnviar = 'pendiente';
+        $this->boleta();
+        $envios = fn (): int => Http::recorded(fn (Request $peticion): bool => str_ends_with($peticion->url(), '/enviar'))->count();
+
+        foreach ([10, 30, 120] as $segundos) {
+            $this->travel($segundos)->seconds();
+            $this->artisan('facturacion:procesar');
+        }
+
+        $this->assertSame(0, $envios());
+        $this->avanzar(10);
+        $this->assertSame(1, $envios());
+
+        $this->api->responderSunat(101, ['estado' => 'aceptado']);
+        $this->avanzar(60);
+        $this->estado('aceptado');
+    }
+
+    public function test_datos_rechazados_se_corrigen_con_el_mismo_numero(): void
+    {
+        $this->api->fallas = ['422'];
+        $this->vender(['tipo_documento' => '01', 'cliente_id' => $this->empresa->id]);
+        $this->estado('error_datos');
+        $this->avanzar(120);
+        $this->assertCount(0, $this->api->documentos);
+
+        $url = "/comprobantes/{$this->ultimo()->id}/reintentar";
+        $this->post($url, ['tipo_doc' => '1', 'num_doc' => '12345678', 'razon_social' => 'X'])->assertSessionHasErrors('tipo_doc');
+        $this->post($url, ['tipo_doc' => '6', 'num_doc' => '20131312955', 'razon_social' => 'SUNAT'])->assertInertiaFlash('toast.type', 'info');
+
+        $this->estado('aceptado');
+        $this->assertSame([1, '20131312955'], [$this->api->documentos[101]['correlativo'], $this->api->documentos[101]['cliente']['num_doc']]);
+        $this->post($url, ['tipo_doc' => '6', 'num_doc' => '20131312955', 'razon_social' => 'SUNAT'])->assertInertiaFlash('toast.type', 'error');
+    }
+
+    public function test_un_rechazo_de_sunat_se_corrige_y_reenvia(): void
+    {
+        $this->api->alEnviar = 'rechazado';
+        $this->vender(['tipo_documento' => '01', 'cliente_id' => $this->empresa->id]);
+        $this->estado('rechazado');
+
+        $this->api->alEnviar = 'aceptado';
+        $this->post("/comprobantes/{$this->ultimo()->id}/reintentar", ['tipo_doc' => '6', 'num_doc' => '20131312955', 'razon_social' => 'SUNAT']);
+        $this->estado('enviado');
+        $this->avanzar(1);
+        $this->estado('aceptado');
+        $this->assertSame('20131312955', $this->ultimo()->payload['cliente']['num_doc']);
+    }
+
+    public function test_sin_acceso_se_pausan_los_envios_y_siguen_al_verificar(): void
+    {
+        $this->api->fallas = ['401'];
+        $this->boleta();
+        $this->boleta();
+        $this->assertSame(['por_emitir', 'por_emitir'], Comprobante::query()->pluck('estado')->map->value->all());
+        $this->assertCount(1, Http::recorded(fn (Request $peticion): bool => $peticion->method() === 'POST'));
+        $this->get('/comprobantes')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('avisos.pausa', 'La API de facturación rechazó las credenciales.'));
+
+        ConexionFacturacion::actual()?->forceFill(['pausada_at' => null])->save();
+        $this->artisan('facturacion:procesar');
+        $this->assertSame(2, Comprobante::query()->where('estado', 'aceptado')->count());
+    }
+
+    public function test_el_resumen_diario_sale_a_su_hora_y_acepta_todas_sus_boletas(): void
+    {
+        $this->boleta('resumen');
+        $this->boleta('resumen');
+        $this->estado('pendiente');
+        $this->artisan('facturacion:procesar');
+        $this->assertSame(0, ResumenDiario::query()->count());
+
+        $this->travelTo('2026-12-21 23:00:00');
+        $this->artisan('facturacion:procesar');
+        $this->artisan('facturacion:procesar');
+        $this->assertSame(1, ResumenDiario::query()->count());
+        $this->estado('enviado');
+
+        $this->api->resolver(901, 'aceptado');
+        $this->avanzar(1);
+        $this->assertSame(2, Comprobante::query()->where('estado', 'aceptado')->count());
+        $this->assertSame('aceptado', ResumenDiario::query()->firstOrFail()->estado->value);
+    }
+
+    public function test_un_resumen_cuya_respuesta_se_perdio_no_se_repite(): void
+    {
+        $this->boleta('resumen');
+        $this->api->fallas = ['timeout_despues'];
+        $this->post('/comprobantes/resumen', ['fecha' => '2026-12-21'])->assertInertiaFlash('toast.type', 'info');
+        $this->post('/comprobantes/resumen', ['fecha' => '2026-12-21'])->assertInertiaFlash('toast.type', 'error');
+
+        $this->avanzar(1);
+        $this->assertCount(1, $this->api->tramites);
+        $this->estado('enviado');
+        $this->api->resolver(901, 'rechazado', 'Error en el archivo');
+        $this->avanzar(1);
+        $this->estado('rechazado');
+        $this->assertSame('Error en el archivo', $this->ultimo()->mensaje);
+    }
+
+    public function test_una_boleta_del_resumen_puede_enviarse_antes(): void
+    {
+        $this->boleta('resumen');
+        $url = "/comprobantes/{$this->ultimo()->id}/enviar";
+        $this->post($url)->assertInertiaFlash('toast.type', 'info');
+        $this->post($url)->assertInertiaFlash('toast.type', 'error');
+        $this->avanzar(1);
+
+        $this->estado('aceptado');
+        $this->assertSame('individual', $this->ultimo()->modo_envio?->value);
+        $this->post('/comprobantes/resumen', ['fecha' => '2026-12-21'])->assertInertiaFlash('toast.type', 'error');
+    }
+
+    public function test_devolver_todo_anula_la_factura_con_una_baja(): void
+    {
+        $this->vender(['tipo_documento' => '01', 'cliente_id' => $this->empresa->id]);
+        $this->devolver('2');
+        $this->estado('anulando');
+
+        $this->api->resolver(901, 'aceptado');
+        $this->avanzar(1);
+        $this->estado('anulado');
+        $this->assertSame('anulacion', Devolucion::query()->firstOrFail()->tramite?->value);
+        Http::assertSent(fn (Request $peticion): bool => str_ends_with($peticion->url(), '/anulaciones')
+            && $peticion['fecha_generacion'] === '2026-12-21' && $peticion['detalles'][0]['correlativo'] === '1');
+    }
+
+    public function test_si_sunat_no_anula_la_boleta_se_ofrece_una_nota(): void
+    {
+        $this->boleta();
+        $this->devolver('2');
+        $this->api->resolver(901, 'rechazado', 'Fuera de plazo');
+        $this->avanzar(1);
+        $this->estado('aceptado');
+
+        $this->get('/comprobantes')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('devoluciones.0.puede_emitir', true)->where('devoluciones.0.mensaje', 'Fuera de plazo'));
+        $url = '/comprobantes/devoluciones/'.Devolucion::query()->firstOrFail()->id.'/nota';
+        $this->post($url)->assertInertiaFlash('toast.type', 'info');
+        $this->post($url)->assertInertiaFlash('toast.type', 'error');
+
+        $nota = $this->ultimo();
+        $this->assertSame(['BC01-00000001', 'aceptado', '10.00'], [$nota->numero(), $nota->estado->value, $nota->total_api]);
+        $this->assertSame(['06', '1'], [$nota->payload['cod_motivo'], $nota->payload['doc_afectado_correlativo']]);
+    }
+
+    public function test_devolver_por_partes_emite_notas_que_suman_exacto(): void
+    {
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'total' => '14.97', 'lineas' => [$this->linea($this->producto, '3', '0.03')]]);
+        $this->devolver('1');
+        $this->devolver('2');
+
+        $notas = Comprobante::query()->whereNotNull('devolucion_id')->get();
+        $this->assertSame(['07', '07'], $notas->map(fn (Comprobante $nota) => $nota->payload['cod_motivo'])->all());
+        $this->assertSame(['4.99', '9.98'], $notas->pluck('total_api')->all());
+        $base = array_sum($notas->map(fn (Comprobante $nota) => $nota->payload['items'][0]['mto_valor_venta'])->all());
+        $this->assertSame(Venta::query()->firstOrFail()->subtotal, number_format($base, 2));
+    }
+
+    public function test_fuera_de_plazo_o_sin_serie_la_devolucion_espera_o_usa_nota(): void
+    {
+        $this->boleta();
+        $this->travel(8)->days();
+        Serie::query()->where('serie', 'BC01')->update(['activa' => false]);
+        $this->devolver('2');
+
+        $this->assertStringContainsString('Falta una serie', (string) Devolucion::query()->firstOrFail()->tramite_mensaje);
+        Serie::query()->where('serie', 'BC01')->update(['activa' => true]);
+        $this->artisan('facturacion:procesar');
+        $this->assertSame('06', $this->ultimo()->payload['cod_motivo']);
+        $this->assertCount(0, $this->api->tramites);
+    }
+
+    public function test_una_devolucion_espera_a_que_sunat_acepte_la_venta(): void
+    {
+        $this->api->alEnviar = 'enviado';
+        $this->boleta();
+        $this->devolver('2');
+        $this->assertCount(0, $this->api->tramites);
+
+        $this->api->responderSunat(101, ['estado' => 'aceptado']);
+        $this->avanzar(1);
+        $this->assertCount(1, $this->api->tramites);
+        $this->estado('anulando');
+    }
+
+    public function test_sin_serie_en_la_api_no_se_ofrece_ni_se_vende_con_boleta(): void
+    {
+        Serie::query()->where('serie', 'B001')->update(['sincronizada_at' => null]);
+        $this->get('/vender')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('documentos', 2)->where('preferencias.documento', '00'));
+
+        $this->assertStringContainsString('todavía no puede emitir', $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual'], 422));
+        $this->assertDatabaseCount('ventas', 0);
+
+        // Sin el régimen confirmado, la API podría aplicar otra tasa.
+        Empresa::actual()->forceFill(['sincronizada_at' => null])->save();
+        $this->get('/vender')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('documentos', 1));
+        $this->assertSame('100.000', $this->existencia($this->producto, $this->principal())->cantidad);
+    }
+
+    public function test_no_se_guardan_credenciales_y_cada_quien_ve_lo_suyo(): void
+    {
+        $this->boleta();
+        $registro = ApiLog::query()->get()->toJson();
+        $this->assertStringNotContainsString('clave-privada', $registro);
+        $this->assertStringNotContainsString('secreto-privado', $registro);
+
+        $comprobante = $this->ultimo();
+        $this->get("/comprobantes/{$comprobante->id}/archivos/xml")->assertOk()->assertDownload('03-B001-1.xml');
+        $this->get("/comprobantes/{$comprobante->id}/archivos/env")->assertNotFound();
+
+        $this->actingAs($this->usuarioConRol(RolBase::Cajero));
+        $this->get('/comprobantes')->assertForbidden();
+        $this->get("/comprobantes/{$comprobante->id}/archivos/xml")->assertForbidden();
+        $this->get("/ventas/{$comprobante->venta_id}/pdf")->assertForbidden();
+    }
+
+    public function test_no_se_cambia_lo_que_afecta_a_comprobantes_sin_enviar(): void
+    {
+        $this->api->fallas = ['422'];
+        $this->boleta();
+        $this->put('/configuracion/tributacion', ['regimen' => 'general', 'igv_tasa' => '10.50', 'confirmado' => true])->assertInertiaFlash('toast.type', 'error');
+        $this->assertSame('18.00', Empresa::actual()->igv_tasa);
+
+        $serie = Serie::query()->where('serie', 'B001')->firstOrFail();
+        $datos = ['sucursal_id' => $serie->sucursal_id, 'tipo_comprobante' => '03', 'serie' => 'B001', 'ultimo_correlativo' => 1, 'entorno' => 'beta', 'activa' => false];
+        $this->put("/configuracion/series/{$serie->id}", [...$datos, 'serie' => 'B009'])->assertInertiaFlash('toast.type', 'error');
+        $this->put("/configuracion/series/{$serie->id}", [...$datos, 'ultimo_correlativo' => 0])->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame([false, 1], [$serie->refresh()->activa, $serie->ultimo_correlativo]);
+    }
+
+    public function test_las_series_se_registran_en_la_sucursal_correcta(): void
+    {
+        $sucursal = $this->sucursal();
+        ApiSunatFalsa::series($sucursal, '02');
+        Serie::query()->update(['sincronizada_at' => null, 'activa' => false]);
+        Serie::query()->whereIn('serie', ['B001', 'B002'])->update(['activa' => true]);
+        $this->app->forgetInstance(Factory::class);
+        Http::clearResolvedInstances();
+        $creados = [];
+        Http::fake(function (Request $peticion) use (&$creados) {
+            if ($peticion->method() === 'POST') {
+                $creados[] = $peticion->data();
+
+                return Http::response(['estado' => 'exito', 'datos' => ['id' => 8, 'cod_local' => '0001']], 201);
+            }
+
+            return Http::response(['estado' => 'exito', 'datos' => str_ends_with($peticion->url(), '/sucursales')
+                ? [['id' => 7, 'cod_local' => '0000']]
+                : [['tipo_documento' => '03', 'serie' => 'B001', 'correlativo' => 0, 'sucursal' => ['cod_local' => '0000']]]]);
+        });
+
+        $this->post('/configuracion/series/sincronizar')->assertInertiaFlash('toast.message', 'Completa la dirección y el ubigeo de Norte antes de enviar sus series.');
+        $sucursal->update(['direccion' => 'Av. Norte 1', 'ubigeo' => '150101']);
+        $this->post('/configuracion/series/sincronizar')->assertInertiaFlash('toast.type', 'success');
+
+        $this->assertSame(['0001', 8], [$creados[0]['cod_local'], $creados[1]['series'][0]['sucursal_id']]);
+        $this->assertSame(2, Serie::query()->whereNotNull('sincronizada_at')->count());
+    }
+
+    private function boleta(string $modo = 'individual'): void
+    {
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => $modo]);
+    }
+
+    /** @param  array<string, mixed>  $cambios */
+    private function vender(array $cambios, int $estado = 200): string
+    {
+        return (string) $this->postJson('/ventas', [
+            'uuid' => (string) Str::uuid(), 'sucursal_id' => $this->principal()->id, 'cliente_id' => null, 'modo_envio' => null,
+            'credito' => false, 'vence_el' => null, 'total' => '10', 'lineas' => [$this->linea($this->producto, '2')], 'pagos' => [$this->pago('20')], ...$cambios,
+        ])->assertStatus($estado)->json('message');
+    }
+
+    /** @return array<string, mixed> */
+    private function linea(Producto $producto, string $cantidad, string $descuento = '0'): array
+    {
+        return ['producto_id' => $producto->id, 'presentacion_id' => null, 'cantidad' => $cantidad, 'descuento' => $descuento];
+    }
+
+    /** @return array<string, mixed> */
+    private function pago(string $monto): array
+    {
+        return ['metodo_pago_id' => MetodoPago::query()->where('nombre', 'Efectivo')->value('id'), 'monto' => $monto, 'referencia' => null];
+    }
+
+    private function devolver(string $cantidad): void
+    {
+        $venta = Venta::query()->firstOrFail();
+        $this->post("/ventas/{$venta->id}/devolver", [
+            'motivo' => 'Vencido', 'metodo_pago_id' => $this->pago('0')['metodo_pago_id'],
+            'lineas' => [['detalle_id' => $venta->detalles()->firstOrFail()->id, 'cantidad' => $cantidad, 'reingresa' => true]],
+        ])->assertInertiaFlash('toast.type', 'success');
+    }
+
+    private function avanzar(int $minutos): void
+    {
+        $this->travel($minutos)->minutes();
+        $this->artisan('facturacion:procesar');
+    }
+
+    private function ultimo(): Comprobante
+    {
+        return Comprobante::query()->latest('id')->firstOrFail();
+    }
+
+    private function estado(string $esperado, ?Comprobante $comprobante = null): void
+    {
+        $actual = ($comprobante ?? $this->ultimo())->refresh();
+        $this->assertSame($esperado, $actual->estado->value, (string) $actual->mensaje);
+    }
+}

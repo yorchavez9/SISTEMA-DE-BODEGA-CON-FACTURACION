@@ -4,8 +4,10 @@ namespace App\Modules\Configuracion\Actions;
 
 use App\Models\User;
 use App\Modules\Configuracion\Enums\Regimen;
+use App\Modules\Configuracion\Exceptions\ConfiguracionInvalida;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
+use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ConexionFacturacion;
 use App\Modules\Facturacion\Services\ApiSunatClient;
 use App\Modules\Seguridad\Enums\AccionAuditada;
@@ -25,6 +27,10 @@ class CambiarTributacion
 
     public function ejecutar(User $actor, Regimen $regimen, ?int $categoriaNrus, string $igvTasa): bool
     {
+        if (Comprobante::haySinRegistrar()) {
+            throw new ConfiguracionInvalida('Hay comprobantes sin enviar con el régimen actual. Resuélvelos en Comprobantes antes de cambiarlo.');
+        }
+
         if ($regimen === Regimen::NuevoRus) {
             $igvTasa = '0.00';
         } else {

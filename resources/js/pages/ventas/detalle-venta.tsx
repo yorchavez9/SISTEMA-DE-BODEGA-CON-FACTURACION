@@ -19,6 +19,7 @@ import {
 } from '@/lib/formato';
 import { anular as anularAbono } from '@/routes/abonos';
 import { devolver } from '@/routes/ventas';
+import type { ComprobanteVenta } from './cobro';
 
 type Detalle = {
     id: number;
@@ -65,6 +66,7 @@ export type Venta = {
     nombre: string;
     documento: string;
     sin_emitir: boolean;
+    comprobante: ComprobanteVenta | null;
     modo_envio: string | null;
     cliente: string | null;
     usuario: string;
@@ -223,9 +225,11 @@ export function DetalleVenta({
                     ['Cliente', venta.cliente ?? 'Sin cliente'],
                     [
                         'Documento',
-                        venta.sin_emitir
-                            ? `${venta.documento}, pendiente de emisión`
-                            : venta.documento,
+                        venta.comprobante
+                            ? `${venta.comprobante.nombre} · ${venta.comprobante.estado_nombre}`
+                            : venta.sin_emitir
+                              ? `${venta.documento}, sin emitir`
+                              : venta.documento,
                     ],
                     ...(venta.modo_envio
                         ? [['Envío', venta.modo_envio] as [string, string]]

@@ -4,6 +4,7 @@ import {
     Boxes,
     CircleDollarSign,
     Contact,
+    FileCheck2,
     History,
     LayoutGrid,
     HandCoins,
@@ -34,6 +35,7 @@ import { dashboard } from '@/routes';
 import { index as conexiones } from '@/routes/conexiones';
 import { edit as empresa } from '@/routes/configuracion/empresa';
 import { index as actividad } from '@/routes/actividad';
+import { index as comprobantes } from '@/routes/comprobantes';
 import { index as compras } from '@/routes/compras';
 import { index as clientes } from '@/routes/clientes';
 import { index as proveedores } from '@/routes/proveedores';
@@ -71,6 +73,12 @@ const venta: Enlace[] = [
         href: ventas(),
         icon: ReceiptText,
         permiso: 'ventas.cobrar',
+    },
+    {
+        title: 'Comprobantes',
+        href: comprobantes(),
+        icon: FileCheck2,
+        permiso: 'comprobantes.gestionar',
     },
     {
         title: 'Fiados',

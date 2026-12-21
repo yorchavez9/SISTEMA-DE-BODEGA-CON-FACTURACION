@@ -109,6 +109,11 @@ class RegistrarVentaRequest extends FormRequest
             }
         }
 
+        // SUNAT rechaza las cuotas que vencen el mismo día de la emisión.
+        if ($documento !== DocumentoVenta::Nota && $this->boolean('credito') && ! CarbonImmutable::parse($this->string('vence_el')->toString())->isAfter(today())) {
+            throw new OperacionDeVentaInvalida('Con boleta o factura, el fiado debe vencer desde mañana.');
+        }
+
         $limite = config()->string('bodega.boleta_sin_documento');
 
         if ($documento === DocumentoVenta::Boleta && $cliente?->num_doc === null && ! Dinero::de($limite)->esMayorQue($total)) {

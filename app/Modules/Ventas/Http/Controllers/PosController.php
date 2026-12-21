@@ -14,6 +14,8 @@ use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\SucursalActiva;
+use App\Modules\Facturacion\Enums\TipoComprobante;
+use App\Modules\Facturacion\Services\Emision;
 use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Ventas\Enums\DocumentoVenta;
@@ -39,12 +41,18 @@ class PosController extends Controller
 
     public function __construct(private readonly SucursalActiva $activa) {}
 
-    public function index(Request $request, CajaService $cajas): Response
+    public function index(Request $request, CajaService $cajas, Emision $emision): Response
     {
         $sucursal = $this->activa->exigir($request->user());
         $empresa = Empresa::actual();
         $sesion = $cajas->abierta($request->user(), $sucursal);
-        $rus = $empresa->regimen === Regimen::NuevoRus;
+        $documentos = array_values(array_filter(
+            Opciones::de(DocumentoVenta::class),
+            fn (array $opcion): bool => $opcion['valor'] === DocumentoVenta::Nota->value || (
+                $emision->disponible($sucursal, TipoComprobante::from((string) $opcion['valor']))
+                && ($empresa->regimen !== Regimen::NuevoRus || $opcion['valor'] !== DocumentoVenta::Factura->value)
+            ),
+        ));
 
         return Inertia::render('ventas/pos', [
             'sucursal' => $sucursal->only(['id', 'nombre']),
@@ -57,13 +65,11 @@ class PosController extends Controller
                     ...$metodo->only(['id', 'nombre', 'requiere_referencia']),
                     'efectivo' => $metodo->tipo->value === 'efectivo',
                 ]),
-            'documentos' => array_values(array_filter(
-                Opciones::de(DocumentoVenta::class),
-                fn (array $opcion): bool => ! $rus || $opcion['valor'] !== DocumentoVenta::Factura->value,
-            )),
+            'documentos' => $documentos,
             'modos_envio' => Opciones::de(ModoEnvioBoletas::class),
             'tipos_doc' => Opciones::de(TipoDocumento::class),
             'preferencias' => [
+                'documento' => in_array(DocumentoVenta::Boleta->value, array_column($documentos, 'valor'), true) ? DocumentoVenta::Boleta->value : DocumentoVenta::Nota->value,
                 'modo_envio' => $empresa->modo_envio_boletas->value,
                 'descuento_maximo' => Configuracion::descuentoMaximo(),
                 'moneda_minima' => config()->string('bodega.moneda_minima'),

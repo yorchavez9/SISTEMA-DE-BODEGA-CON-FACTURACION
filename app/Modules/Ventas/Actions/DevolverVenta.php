@@ -7,6 +7,8 @@ use App\Modules\Caja\Enums\TipoMovimientoCaja;
 use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Facturacion\Enums\TramiteDevolucion;
+use App\Modules\Facturacion\Jobs\TramitarDevolucion;
 use App\Modules\Inventario\Enums\TipoMovimiento;
 use App\Modules\Inventario\Services\LineaStock;
 use App\Modules\Inventario\Services\StockService;
@@ -106,6 +108,12 @@ class DevolverVenta
 
             if (! $reembolso->esCero() && $metodo !== null) {
                 $this->reembolsar($sesion, $metodo, $reembolso, $usuario, $venta);
+            }
+
+            if ($venta->comprobante()->exists()) {
+                // Se informa a SUNAT aparte: el dinero y el stock no esperan su respuesta.
+                $devolucion->update(['tramite' => TramiteDevolucion::Pendiente]);
+                TramitarDevolucion::dispatch($devolucion->id)->afterCommit();
             }
 
             $this->auditor->registrar(AccionAuditada::VentaDevuelta, $usuario, $venta, $venta->nombre(), despues: [

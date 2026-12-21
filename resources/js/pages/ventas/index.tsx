@@ -3,6 +3,7 @@ import { CircleDollarSign, ReceiptText, Undo2 } from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
+import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
@@ -15,7 +16,7 @@ import { usePermisos } from '@/hooks/use-permisos';
 import { formatearFecha, formatearSoles } from '@/lib/formato';
 import { imprimir } from '@/lib/imprimir';
 import { index as vender } from '@/routes/pos';
-import { index, ticket } from '@/routes/ventas';
+import { index, pdf, ticket } from '@/routes/ventas';
 import type { Paginado } from '@/types/paginacion';
 import { DetalleVenta, FormularioDevolucion } from './detalle-venta';
 import type { Venta } from './detalle-venta';
@@ -69,9 +70,10 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                 <>
                     {fila.cliente ?? 'Sin cliente'}
                     <span className="block text-sm text-muted-foreground">
-                        {fila.sin_emitir
-                            ? `${fila.documento} pendiente`
-                            : fila.documento}
+                        {fila.comprobante?.nombre ??
+                            (fila.sin_emitir
+                                ? `${fila.documento} sin emitir`
+                                : fila.documento)}
                     </span>
                 </>
             ),
@@ -81,9 +83,17 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
             clave: 'estado',
             titulo: 'Estado',
             celda: (fila) => (
-                <Badge variant={ESTADOS[fila.estado].variante}>
-                    {ESTADOS[fila.estado].texto}
-                </Badge>
+                <div className="flex flex-wrap gap-1">
+                    <Badge variant={ESTADOS[fila.estado].variante}>
+                        {ESTADOS[fila.estado].texto}
+                    </Badge>
+                    {fila.comprobante && (
+                        <EstadoComprobante
+                            estado={fila.comprobante.estado}
+                            nombre={fila.comprobante.estado_nombre}
+                        />
+                    )}
+                </div>
             ),
         },
         {
@@ -114,6 +124,18 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                     >
                         Ticket
                     </Button>
+                    {fila.comprobante?.pdf && (
+                        <Button variant="ghost" size="sm" asChild>
+                            <a
+                                href={pdf.url(fila.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`PDF de ${fila.comprobante.nombre}`}
+                            >
+                                PDF
+                            </a>
+                        </Button>
+                    )}
                     {devuelve && fila.estado !== 'devuelta' && (
                         <Button
                             variant="ghost"

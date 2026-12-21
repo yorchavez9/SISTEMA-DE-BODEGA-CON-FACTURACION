@@ -32,6 +32,7 @@ export type OpcionesCobro = {
     documentos: Opcion[];
     modos_envio: Opcion[];
     preferencias: {
+        documento: string;
         modo_envio: string;
         descuento_maximo: string;
         moneda_minima: string;
@@ -41,11 +42,19 @@ export type OpcionesCobro = {
     };
 };
 
+export type ComprobanteVenta = {
+    nombre: string;
+    estado: string;
+    estado_nombre: string;
+    pdf: boolean;
+};
+
 export type VentaHecha = {
     id: number;
     nombre: string;
     documento: string;
-    sin_emitir: boolean;
+    /** Nulo en una nota de venta. */
+    comprobante: ComprobanteVenta | null;
     total: string;
     redondeo: string;
     saldo: string;
@@ -123,7 +132,7 @@ export function FormularioCobro({
     onRechazada,
 }: FormularioCobroProps) {
     const sucursal = usePage().props.acceso_sucursales?.activa ?? 0;
-    const [documento, setDocumento] = useState(NOTA);
+    const [documento, setDocumento] = useState(preferencias.documento);
     const [modoEnvio, setModoEnvio] = useState(preferencias.modo_envio);
     const [credito, setCredito] = useState(false);
     const [venceEl, setVenceEl] = useState(preferencias.vence_el);
@@ -257,8 +266,10 @@ export function FormularioCobro({
                     onCambiar={setDocumento}
                     ayuda={
                         documento === NOTA
-                            ? 'Control interno. No reemplaza a la boleta.'
-                            : 'Quedará pendiente: la emisión a SUNAT aún no está activa.'
+                            ? documentos.length === 1
+                                ? 'Control interno. Para emitir boletas y facturas, completa la conexión, el régimen y las series en Configuración.'
+                                : 'Control interno. No reemplaza a la boleta.'
+                            : 'Se envía a SUNAT al terminar la venta.'
                     }
                 />
                 {documento === BOLETA && (

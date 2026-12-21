@@ -46,6 +46,10 @@ enum AccionAuditada: string
     case VentaDevuelta = 'venta.devuelta';
     case AbonoRegistrado = 'abono.registrado';
     case AbonoAnulado = 'abono.anulado';
+    case ComprobanteReintentado = 'comprobante.reintentado';
+    case ComprobanteEnviado = 'comprobante.enviado';
+    case ResumenGenerado = 'resumen.generado';
+    case SeriesSincronizadas = 'serie.sincronizada';
 
     public function etiqueta(): string
     {
@@ -92,6 +96,10 @@ enum AccionAuditada: string
             self::VentaDevuelta => 'Devolución de venta',
             self::AbonoRegistrado => 'Abono de cliente',
             self::AbonoAnulado => 'Abono anulado',
+            self::ComprobanteReintentado => 'Comprobante corregido o reintentado',
+            self::ComprobanteEnviado => 'Boleta enviada sin esperar el resumen',
+            self::ResumenGenerado => 'Resumen diario generado',
+            self::SeriesSincronizadas => 'Series enviadas a la API',
         };
     }
 }

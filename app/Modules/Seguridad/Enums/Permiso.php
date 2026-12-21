@@ -14,6 +14,7 @@ enum Permiso: string
     case VentasDevolver = 'ventas.devolver';
     case VentasVerTodas = 'ventas.ver-todas';
     case CajaSupervisar = 'caja.supervisar';
+    case ComprobantesGestionar = 'comprobantes.gestionar';
     case ProductosVer = 'productos.ver';
     case ProductosGestionar = 'productos.gestionar';
     case InventarioVer = 'inventario.ver';
@@ -34,7 +35,7 @@ enum Permiso: string
     public function grupo(): string
     {
         return match ($this) {
-            self::PosUsar, self::VentasCobrar, self::VentasDescontar, self::VentasDevolver, self::VentasVerTodas, self::CajaSupervisar => 'Ventas',
+            self::PosUsar, self::VentasCobrar, self::VentasDescontar, self::VentasDevolver, self::VentasVerTodas, self::CajaSupervisar, self::ComprobantesGestionar => 'Ventas',
             self::ProductosVer, self::ProductosGestionar => 'Productos',
             self::InventarioVer, self::InventarioMover, self::TransferenciasGestionar, self::CostosVer => 'Inventario',
             self::ComprasGestionar => 'Compras',
@@ -54,6 +55,7 @@ enum Permiso: string
             self::VentasDevolver => 'Registrar devoluciones y anular abonos',
             self::VentasVerTodas => 'Ver las ventas de los demás usuarios',
             self::CajaSupervisar => 'Ver y cerrar las cajas de los demás usuarios',
+            self::ComprobantesGestionar => 'Seguir, corregir y reenviar comprobantes a SUNAT',
             self::ProductosVer => 'Ver productos y precios',
             self::ProductosGestionar => 'Crear y editar productos, categorías y marcas',
             self::InventarioVer => 'Ver el stock y el kardex',
@@ -87,6 +89,7 @@ enum Permiso: string
             self::VentasDevolver,
             self::VentasVerTodas,
             self::CajaSupervisar,
+            self::ComprobantesGestionar,
             self::ProductosGestionar,
             self::InventarioMover,
             self::TransferenciasGestionar,
