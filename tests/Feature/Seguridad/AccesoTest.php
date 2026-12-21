@@ -66,6 +66,7 @@ class AccesoTest extends TestCase
             'categorias' => ['/categorias'],
             'transferencias' => ['/transferencias'],
             'proveedores' => ['/proveedores'],
+            'compras' => ['/compras'],
         ];
     }
 

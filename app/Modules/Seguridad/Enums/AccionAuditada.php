@@ -34,6 +34,10 @@ enum AccionAuditada: string
     case ClienteActualizado = 'cliente.actualizado';
     case ProveedorCreado = 'proveedor.creado';
     case ProveedorActualizado = 'proveedor.actualizado';
+    case CompraRegistrada = 'compra.registrada';
+    case CompraAnulada = 'compra.anulada';
+    case PagoProveedorRegistrado = 'pago_proveedor.registrado';
+    case PagoProveedorAnulado = 'pago_proveedor.anulado';
 
     public function etiqueta(): string
     {
@@ -68,6 +72,10 @@ enum AccionAuditada: string
             self::ClienteActualizado => 'Cliente actualizado',
             self::ProveedorCreado => 'Proveedor creado',
             self::ProveedorActualizado => 'Proveedor actualizado',
+            self::CompraRegistrada => 'Compra registrada',
+            self::CompraAnulada => 'Compra anulada',
+            self::PagoProveedorRegistrado => 'Pago a proveedor',
+            self::PagoProveedorAnulado => 'Pago a proveedor anulado',
         };
     }
 }

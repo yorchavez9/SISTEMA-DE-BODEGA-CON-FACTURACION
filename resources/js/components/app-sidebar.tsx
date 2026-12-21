@@ -8,6 +8,7 @@ import {
     Settings,
     Package,
     ShieldCheck,
+    ShoppingBasket,
     Tags,
     Truck,
     Users,
@@ -29,6 +30,7 @@ import { dashboard } from '@/routes';
 import { index as conexiones } from '@/routes/conexiones';
 import { edit as empresa } from '@/routes/configuracion/empresa';
 import { index as actividad } from '@/routes/actividad';
+import { index as compras } from '@/routes/compras';
 import { index as clientes } from '@/routes/clientes';
 import { index as proveedores } from '@/routes/proveedores';
 import { index as categorias } from '@/routes/categorias';
@@ -67,6 +69,12 @@ const almacen: Enlace[] = [
         href: inventario(),
         icon: Boxes,
         permiso: 'inventario.ver',
+    },
+    {
+        title: 'Compras',
+        href: compras(),
+        icon: ShoppingBasket,
+        permiso: 'compras.gestionar',
     },
     {
         title: 'Transferencias',

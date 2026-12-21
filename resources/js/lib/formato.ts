@@ -24,6 +24,11 @@ export function formatearCantidad(cantidad: string | number): string {
     return cantidades.format(Number(cantidad));
 }
 
+/** Fechas sin hora ("2026-12-21"): convertirlas a Date las movería un día. */
+export function formatearDia(fecha: string): string {
+    return fecha.split('-').reverse().join('/');
+}
+
 /**
  * Node y los navegadores separan "a. m." con espacios distintos; sin unificarlos,
  * el HTML del servidor no coincide con el del cliente.

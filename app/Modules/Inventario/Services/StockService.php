@@ -91,14 +91,16 @@ class StockService
             }
 
             $promedio = BigDecimal::of($existencia->costo_promedio);
-            $costo = $linea->cantidad->esNegativa() || $linea->costo === null
+            $costo = $linea->costo === null
                 ? $promedio
                 : BigDecimal::of($linea->costo)->toScale(self::DECIMALES_COSTO, RoundingMode::HalfUp);
+            $valor = $actual->decimal()->multipliedBy($promedio)->plus($linea->cantidad->decimal()->multipliedBy($costo));
 
-            if (! $linea->cantidad->esNegativa()) {
-                $promedio = $actual->decimal()->multipliedBy($promedio)
-                    ->plus($linea->cantidad->decimal()->multipliedBy($costo))
-                    ->dividedBy($saldo->decimal(), self::DECIMALES_COSTO, RoundingMode::HalfUp);
+            if ($valor->isNegative()) {
+                // Se retira a su costo original más de lo que vale el resto: sale al promedio.
+                $costo = $promedio;
+            } elseif (! $saldo->esCero()) {
+                $promedio = $valor->dividedBy($saldo->decimal(), self::DECIMALES_COSTO, RoundingMode::HalfUp);
             }
 
             $existencia->forceFill(['cantidad' => (string) $saldo, 'costo_promedio' => (string) $promedio])->save();

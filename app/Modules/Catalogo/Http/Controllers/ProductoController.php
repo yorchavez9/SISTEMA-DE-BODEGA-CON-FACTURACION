@@ -85,7 +85,12 @@ class ProductoController extends Controller
         $sucursal = $activa->exigir($request->user());
 
         return response()->json($texto === '' ? [] : Producto::query()
-            ->with(['unidad', 'existencias' => fn ($existencias) => $existencias->where('sucursal_id', $sucursal->id)])
+            ->with([
+                'unidad',
+                'presentaciones',
+                'codigos' => fn ($codigos) => $codigos->where('codigo', $texto),
+                'existencias' => fn ($existencias) => $existencias->where('sucursal_id', $sucursal->id),
+            ])
             ->buscar($texto)
             ->where('activo', true)
             ->where('es_servicio', false)
@@ -97,6 +102,10 @@ class ProductoController extends Controller
                 'unidad' => $producto->unidad->nombre,
                 'decimales' => $producto->unidad->permite_decimales,
                 'disponible' => $producto->existencias->first()->cantidad ?? '0.000',
+                'gravado' => $producto->tip_afe_igv === AfectacionIgv::Gravado,
+                'presentaciones' => $producto->presentaciones->map(fn (Presentacion $presentacion): array => $presentacion->only(['id', 'nombre', 'factor'])),
+                // Si se escaneó el código de la caja, el formulario elige la caja.
+                'presentacion_id' => $producto->codigos->first()?->presentacion_id,
             ]));
     }
 }

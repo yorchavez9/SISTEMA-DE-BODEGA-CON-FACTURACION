@@ -11,6 +11,11 @@ export type ProductoEncontrado = {
     unidad: string;
     decimales: boolean;
     disponible: string;
+    /** Paga IGV. */
+    gravado: boolean;
+    presentaciones: { id: number; nombre: string; factor: string }[];
+    /** Presentación del código escaneado, si no es la unidad. */
+    presentacion_id: number | null;
 };
 
 type Resultado = { texto: string; productos: ProductoEncontrado[] };

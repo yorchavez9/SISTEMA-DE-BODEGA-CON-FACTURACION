@@ -14,6 +14,7 @@ enum Permiso: string
     case InventarioMover = 'inventario.mover';
     case TransferenciasGestionar = 'transferencias.gestionar';
     case CostosVer = 'costos.ver';
+    case ComprasGestionar = 'compras.gestionar';
     case ClientesGestionar = 'clientes.gestionar';
     case CreditoAutorizar = 'credito.autorizar';
     case ProveedoresGestionar = 'proveedores.gestionar';
@@ -29,6 +30,7 @@ enum Permiso: string
         return match ($this) {
             self::ProductosVer, self::ProductosGestionar => 'Productos',
             self::InventarioVer, self::InventarioMover, self::TransferenciasGestionar, self::CostosVer => 'Inventario',
+            self::ComprasGestionar => 'Compras',
             self::ClientesGestionar, self::CreditoAutorizar, self::ProveedoresGestionar => 'Clientes y proveedores',
             self::UsuariosGestionar, self::RolesGestionar, self::ActividadVer => 'Seguridad',
             self::ConfiguracionGestionar, self::ConexionesGestionar => 'Configuración',
@@ -45,6 +47,7 @@ enum Permiso: string
             self::InventarioMover => 'Registrar entradas, salidas y ajustes',
             self::TransferenciasGestionar => 'Enviar y recibir transferencias',
             self::CostosVer => 'Ver costos y valor del inventario',
+            self::ComprasGestionar => 'Registrar compras y pagar a proveedores',
             self::ClientesGestionar => 'Ver, crear y editar clientes',
             self::CreditoAutorizar => 'Decidir cuánto se le fía a cada cliente',
             self::ProveedoresGestionar => 'Ver, crear y editar proveedores',
@@ -71,6 +74,7 @@ enum Permiso: string
             self::InventarioMover,
             self::TransferenciasGestionar,
             self::CostosVer,
+            self::ComprasGestionar,
             self::CreditoAutorizar,
             self::ProveedoresGestionar,
             self::UsuariosGestionar,

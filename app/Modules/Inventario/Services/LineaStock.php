@@ -11,7 +11,7 @@ use App\Support\Cantidad;
  */
 final readonly class LineaStock
 {
-    /** @param  string|null  $costo  Costo unitario de lo que entra. Las salidas usan el promedio. */
+    /** @param  string|null  $costo  Costo unitario. Sin él, el movimiento usa el promedio. */
     public function __construct(
         public Producto $producto,
         public Cantidad $cantidad,

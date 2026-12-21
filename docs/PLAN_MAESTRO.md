@@ -402,10 +402,9 @@ En las tablas siguientes, UQ es índice único, IX es índice y FK es clave for�
 |---|---|---|
 | `clientes` | tipo_doc, num_doc, nombre, direccion, telefono, email, limite_credito, activo | UQ (tipo_doc, num_doc) |
 | `proveedores` | tipo_doc, num_doc, razon_social, contacto, telefono | UQ (tipo_doc, num_doc) |
-| `compras` | proveedor_id, sucursal_id, tipo_comprobante, serie, numero, fecha, condicion, subtotal, impuestos, total, estado | UQ (proveedor_id, tipo_comprobante, serie, numero) |
-| `compra_detalles` | compra_id, producto_id, presentacion_id, cantidad, factor, costo_unitario, total, lote_id | |
-| `cuentas_por_pagar` | compra_id, vence_el, monto, saldo | saldo ≥ 0 |
-| `pagos_proveedor` | cuenta_por_pagar_id, metodo_pago_id, sesion_caja_id nullable, monto, fecha | |
+| `compras` | proveedor_id, sucursal_id, user_id, tipo_comprobante, serie, numero, fecha, condicion, vence_el, igv_tasa, importes_con_igv, credito_fiscal, subtotal, impuestos, total, saldo, vigente, anulada_at, motivo_anulacion | UQ (proveedor_id, tipo_comprobante, serie, numero, vigente), 0 ≤ saldo ≤ total |
+| `compra_detalles` | compra_id, producto_id, presentacion (nombre copiado), cantidad, factor, importe, costo_unitario | |
+| `pagos_proveedor` | compra_id, metodo_pago_id, user_id, monto, referencia, anulado_at | monto > 0. La Fase 8 agrega sesion_caja_id |
 
 **Ventas y caja**
 
@@ -445,7 +444,7 @@ resumen_diario 1─N comprobantes (boletas)
 sucursal 1─N existencias, cajas, series, ventas, compras
 sucursal N─N users
 venta 1─0..1 cuenta_por_cobrar 1─N abonos
-compra 1─0..1 cuenta_por_pagar 1─N pagos_proveedor
+compra 1─N pagos_proveedor
 sesion_caja 1─N ventas y movimientos_caja
 ```
 
@@ -875,10 +874,17 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Funcionalidades:** compras, historial, cuentas por pagar.
 - **Backend:** registro y anulación de compras, costo promedio, pagos.
 - **Frontend:** formulario de compra, historial, pagos.
-- **Tablas:** `compras`, `compra_detalles`, `cuentas_por_pagar`, `pagos_proveedor`.
+- **Tablas:** `compras`, `compra_detalles`, `pagos_proveedor`.
 - **Validaciones:** documento no repetido por proveedor; pago no mayor al saldo.
 - **Aceptación:** comprar 2 cajas de 12 suma 24 unidades y recalcula el costo.
 - **Resultado:** abastecimiento trazable.
+- **Estado: terminada el 21/12/2026.** Decisiones tomadas al construirla:
+  - No hay tabla `cuentas_por_pagar`: la deuda es una por compra, así que `vence_el` y `saldo` están en `compras`. Las cuentas por pagar son un filtro de la misma pantalla.
+  - El importe se escribe por línea, como figura en el documento. El IGV se calcula sobre la suma para que el total coincida.
+  - Con factura y crédito fiscal marcado, el IGV no forma parte del costo. Con otros documentos o en Nuevo RUS, sí.
+  - Anular una compra retira la mercadería al costo con que entró. Exige stock suficiente y, si es al crédito, anular antes sus pagos.
+  - Las búsquedas JSON usan el middleware `ConservarAvisos`. Sin él se llevaban los errores de un formulario enviado a la vez, y el modal se cerraba como si hubiera guardado. Toda consulta nueva desde un formulario debe usarlo.
+  - Pendiente para la Fase 8: contar como egresos los pagos hechos con dinero de la caja.
 
 ### Fase 7. Punto de venta
 - **Objetivo:** vender rápido y sin inconsistencias.

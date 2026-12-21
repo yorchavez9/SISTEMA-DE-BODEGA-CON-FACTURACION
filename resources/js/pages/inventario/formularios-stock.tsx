@@ -118,7 +118,7 @@ export function FormularioMovimiento({
                     id="costo"
                     etiqueta="Costo por unidad (S/)"
                     error={errors.costo}
-                    ayuda="Lo que te costó cada una. Con esto se calcula el costo promedio."
+                    ayuda="Lo que te costó cada una, sin IGV si lo usas como crédito fiscal."
                 >
                     <Input
                         id="costo"

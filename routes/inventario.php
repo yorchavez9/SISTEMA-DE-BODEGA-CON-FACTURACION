@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ConservarAvisos;
 use App\Modules\Catalogo\Http\Controllers\CategoriaController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Inventario\Http\Controllers\InventarioController;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth')->group(function () {
     Route::middleware('can:'.Permiso::ProductosVer->value)->group(function () {
         Route::get('productos', [ProductoController::class, 'index'])->name('productos.index');
-        Route::get('productos/buscar', [ProductoController::class, 'buscar'])->name('productos.buscar');
+        Route::get('productos/buscar', [ProductoController::class, 'buscar'])->middleware(ConservarAvisos::class)->name('productos.buscar');
     });
 
     Route::middleware('can:'.Permiso::ProductosGestionar->value)->group(function () {

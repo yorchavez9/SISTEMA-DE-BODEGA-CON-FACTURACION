@@ -9,6 +9,7 @@ Route::middleware('auth')->group(function () {
     Route::get('dashboard', InicioController::class)->name('dashboard');
 });
 
+require __DIR__.'/compras.php';
 require __DIR__.'/configuracion.php';
 require __DIR__.'/inventario.php';
 require __DIR__.'/seguridad.php';
