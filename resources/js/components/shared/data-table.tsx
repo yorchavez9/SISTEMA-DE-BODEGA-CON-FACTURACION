@@ -7,6 +7,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { Vacio } from '@/components/shared/vacio';
 import { cn } from '@/lib/utils';
 
 export type Columna<Fila> = {
@@ -55,12 +56,12 @@ export function DataTable<Fila>({
                 </TableHeader>
                 <TableBody>
                     {filas.length === 0 && (
-                        <TableRow>
+                        <TableRow className="hover:bg-transparent">
                             <TableCell
                                 colSpan={columnas.length}
-                                className="py-12 text-center text-muted-foreground"
+                                className="p-0 whitespace-normal"
                             >
-                                {vacio}
+                                <Vacio>{vacio}</Vacio>
                             </TableCell>
                         </TableRow>
                     )}

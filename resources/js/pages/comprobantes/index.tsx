@@ -1,6 +1,13 @@
 import { Link, router, usePoll } from '@inertiajs/react';
-import { FileCheck2, FilePen, Send, TriangleAlert } from 'lucide-react';
+import {
+    FileCheck2,
+    FilePen,
+    Send,
+    TriangleAlert,
+    CheckCheck,
+} from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
+import { Vacio } from '@/components/shared/vacio';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
@@ -378,11 +385,11 @@ export default function Comprobantes({
                 titulo="Resumen diario"
                 descripcion="Envía juntas las boletas de un día, de todas las sucursales"
             >
-                <div className="space-y-5 overflow-y-auto p-6">
+                <div className="space-y-5 overflow-y-auto px-6 py-5">
                     {por_resumir.length === 0 ? (
-                        <p className="panel p-5 text-muted-foreground">
+                        <Vacio icono={CheckCheck}>
                             No hay boletas esperando un resumen.
-                        </p>
+                        </Vacio>
                     ) : (
                         <ul className="divide-y divide-background panel">
                             {por_resumir.map(({ fecha, boletas, dias }) => (

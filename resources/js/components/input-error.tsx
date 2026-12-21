@@ -8,6 +8,8 @@ export default function InputError({
 }: HTMLAttributes<HTMLParagraphElement> & { message?: string }) {
     return message ? (
         <p
+            data-slot="input-error"
+            role="alert"
             {...props}
             className={cn('text-sm text-destructive-foreground', className)}
         >

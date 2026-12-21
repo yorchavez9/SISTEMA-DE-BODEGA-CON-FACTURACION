@@ -112,6 +112,7 @@
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary-texto: var(--primary-texto);
+    --color-primary-hover: var(--primary-hover);
 
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
@@ -167,6 +168,8 @@
     --primary-foreground: oklch(0.985 0.002 155);
     /* El verde como texto sobre fondos teñidos: legible en letra chica. */
     --primary-texto: oklch(0.42 0.1 155);
+    /* Al pasar el cursor el acento gana contraste, no lo pierde. */
+    --primary-hover: oklch(0.45 0.115 155);
     --secondary: oklch(0.945 0.004 155);
     --secondary-foreground: oklch(0.25 0.006 155);
     --muted: oklch(0.955 0.003 155);
@@ -217,6 +220,7 @@
     --primary: oklch(0.72 0.15 155);
     --primary-foreground: oklch(0.17 0.004 155);
     --primary-texto: oklch(0.8 0.14 155);
+    --primary-hover: oklch(0.77 0.15 155);
     --secondary: oklch(0.245 0.005 155);
     --secondary-foreground: oklch(0.955 0.003 155);
     --muted: oklch(0.225 0.005 155);
@@ -241,6 +245,14 @@
 
     --sombra-flotante:
         0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -8px oklch(0 0 0 / 0.55);
+}
+
+/*
+ * Un campo con su mensaje de error al lado se marca solo, sin que cada
+ * formulario tenga que avisarle (también si está envuelto, como la contraseña).
+ */
+:has(> [data-slot='input-error']) > :is(.campo, * > .campo) {
+    outline-color: color-mix(in oklab, var(--destructive) 55%, transparent);
 }
 
 @layer base {
