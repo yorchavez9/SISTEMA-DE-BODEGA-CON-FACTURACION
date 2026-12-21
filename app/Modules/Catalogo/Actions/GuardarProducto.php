@@ -9,6 +9,7 @@ use App\Modules\Catalogo\Models\Marca;
 use App\Modules\Catalogo\Models\PrecioCantidad;
 use App\Modules\Catalogo\Models\Presentacion;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Inventario\Models\Lote;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
 use App\Support\Cantidad;
@@ -42,7 +43,17 @@ class GuardarProducto
                 $producto->codigo_interno = $datos['codigo_interno'];
             }
 
+            if ($producto->es_servicio) {
+                $producto->controla_vencimiento = false;
+            }
+
+            // Al dejar de controlar, sus lotes se cierran: si vuelve a controlar, empieza de cero.
+            $cierraLotes = ! $esNuevo && $producto->isDirty('controla_vencimiento') && ! $producto->controla_vencimiento;
             $producto->save();
+
+            if ($cierraLotes) {
+                Lote::query()->where('producto_id', $producto->id)->where('cantidad', '>', 0)->update(['cantidad' => 0]);
+            }
 
             if ($producto->codigo_interno === null) {
                 $producto->update(['codigo_interno' => $this->codigoLibre($producto->id)]);
@@ -114,7 +125,7 @@ class GuardarProducto
         $producto = Producto::query()->with(['categoria.padre', 'marca', 'unidad', 'codigos', 'presentaciones', 'escalas'])->findOrFail($producto->id);
 
         return [
-            ...$producto->only(['codigo_interno', 'nombre', 'precio_venta', 'afecto_icbper', 'es_servicio', 'activo']),
+            ...$producto->only(['codigo_interno', 'nombre', 'precio_venta', 'afecto_icbper', 'es_servicio', 'controla_vencimiento', 'activo']),
             'categoria' => $producto->categoria?->nombreCompleto(),
             'marca' => $producto->marca?->nombre,
             'unidad' => $producto->unidad->nombre,

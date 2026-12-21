@@ -26,6 +26,8 @@ class StockService
 {
     private const int DECIMALES_COSTO = 6;
 
+    public function __construct(private readonly ControlLotes $lotes) {}
+
     /**
      * Bloquea las existencias hasta el fin de la transacción, siempre en el
      * mismo orden para que dos operaciones no se esperen mutuamente.
@@ -105,7 +107,8 @@ class StockService
 
             $existencia->forceFill(['cantidad' => (string) $saldo, 'costo_promedio' => (string) $promedio])->save();
 
-            return MovimientoStock::create([
+            $lotes = $linea->producto->controla_vencimiento ? $this->lotes->preparar($linea, $sucursal->id, $saldo, $origen) : [];
+            $movimiento = MovimientoStock::create([
                 'producto_id' => $linea->producto->id,
                 'sucursal_id' => $sucursal->id,
                 'user_id' => $usuario->id,
@@ -117,7 +120,11 @@ class StockService
                 'origen_tipo' => $origen ? Str::snake(class_basename($origen)) : null,
                 'origen_id' => $origen?->getKey(),
                 'motivo' => $motivo,
+                'lotes' => $lotes === [] ? null : $lotes,
             ]);
+            $this->lotes->crear($movimiento, $lotes);
+
+            return $movimiento;
         }, $lineas);
     }
 

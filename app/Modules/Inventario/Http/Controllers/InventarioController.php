@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -74,6 +75,7 @@ class InventarioController extends Controller
                         ...$producto->only(['id', 'codigo_interno', 'nombre', 'activo']),
                         'unidad' => $producto->unidad->nombre,
                         'decimales' => $producto->unidad->permite_decimales,
+                        'controla_vencimiento' => $producto->controla_vencimiento,
                         'cantidad' => (string) $cantidad,
                         'stock_minimo' => (string) $minimo,
                         'stock_maximo' => $existencia?->stock_maximo,
@@ -125,14 +127,20 @@ class InventarioController extends Controller
             'costo' => [Rule::requiredIf($tipo === 'entrada'), 'nullable', 'decimal:0,6', 'min:0', 'max:999999'],
             'esperada' => [Rule::requiredIf($tipo === 'ajuste'), 'nullable', 'decimal:0,3'],
             'motivo' => ['required', 'string', 'max:255'],
-        ]);
+            'vence_el' => $tipo === 'entrada' ? ['nullable', 'date_format:Y-m-d', 'after:today', 'before:+30 years'] : ['exclude'],
+            'lote' => $tipo === 'entrada' ? ['nullable', 'string', 'max:30'] : ['exclude'],
+        ], ['vence_el.after' => 'Esa fecha ya pasó: lo vencido no entra al stock.', 'vence_el.before' => 'Revisa la fecha de vencimiento.']);
+
+        if ($tipo === 'entrada' && $producto->controla_vencimiento && blank($datos['vence_el'] ?? null)) {
+            throw ValidationException::withMessages(['vence_el' => "Indica cuándo vence {$producto->nombre}."]);
+        }
 
         $usuario = $request->user();
         $sucursal = $this->activa->exigir($usuario, (int) $datos['sucursal_id']);
         $cantidad = Cantidad::de((string) $datos['cantidad']);
 
         match ($tipo) {
-            'entrada' => $accion->entrada($usuario, $sucursal, $producto, $cantidad, (string) $datos['costo'], $datos['motivo']),
+            'entrada' => $accion->entrada($usuario, $sucursal, $producto, $cantidad, (string) $datos['costo'], $datos['motivo'], $datos['vence_el'] ?? null, filled($datos['lote'] ?? null) ? mb_strtoupper(trim($datos['lote'])) : null),
             'salida' => $accion->salida($usuario, $sucursal, $producto, $cantidad, $datos['motivo']),
             default => $accion->ajuste($usuario, $sucursal, $producto, $cantidad, Cantidad::de((string) $datos['esperada']), $datos['motivo']),
         };

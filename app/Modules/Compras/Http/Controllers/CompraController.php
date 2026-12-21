@@ -169,7 +169,8 @@ class CompraController extends Controller
                 default => 'pendiente',
             },
             'detalles' => $compra->detalles->map(fn (CompraDetalle $detalle): array => [
-                ...$detalle->only(['id', 'presentacion', 'cantidad', 'importe', 'costo_unitario']),
+                ...$detalle->only(['id', 'presentacion', 'cantidad', 'importe', 'costo_unitario', 'lote']),
+                'vence_el' => $detalle->vence_el?->toDateString(),
                 'producto' => $detalle->producto->nombre,
                 'unidad' => $detalle->producto->unidad->nombre,
                 'unidades' => (string) $detalle->unidades(),

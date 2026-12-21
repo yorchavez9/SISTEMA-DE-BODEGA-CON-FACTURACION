@@ -5,6 +5,7 @@ namespace App\Modules\Compras\Models;
 use App\Modules\Catalogo\Models\Producto;
 use App\Support\Cantidad;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,9 +18,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $factor Unidades base por presentación.
  * @property string $importe Como figura en el documento.
  * @property string $costo_unitario Por unidad base.
+ * @property CarbonImmutable|null $vence_el
+ * @property string|null $lote
  * @property-read Producto $producto
  */
-#[Fillable(['producto_id', 'presentacion', 'cantidad', 'factor', 'importe', 'costo_unitario'])]
+#[Fillable(['producto_id', 'presentacion', 'cantidad', 'factor', 'importe', 'costo_unitario', 'vence_el', 'lote'])]
 class CompraDetalle extends Model
 {
     protected $table = 'compra_detalles';
@@ -38,6 +41,6 @@ class CompraDetalle extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['cantidad' => 'decimal:3', 'factor' => 'decimal:3', 'importe' => 'decimal:2', 'costo_unitario' => 'decimal:6'];
+        return ['cantidad' => 'decimal:3', 'factor' => 'decimal:3', 'importe' => 'decimal:2', 'costo_unitario' => 'decimal:6', 'vence_el' => 'immutable_date'];
     }
 }

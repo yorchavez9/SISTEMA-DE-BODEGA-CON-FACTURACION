@@ -42,6 +42,7 @@ class PanelDeInicio
                 ? $this->cajas($sucursal, $puede(Permiso::CajaSupervisar) ? null : $usuario->id)
                 : null,
             'stock' => $puede(Permiso::InventarioVer) ? $this->stock($sucursal) : null,
+            'vencimientos' => $puede(Permiso::InventarioVer) ? $this->vencimientos($sucursal) : null,
             'comprobantes' => $puede(Permiso::ComprobantesGestionar)
                 ? Comprobante::query()->where('sucursal_id', $sucursal->id)->whereIn('estado', EstadoComprobante::conProblema())->count()
                 : null,
@@ -116,6 +117,36 @@ class PanelDeInicio
                 ->get(['p.id', 'p.nombre', 'e.cantidad', 'e.stock_minimo'])
                 ->map(fn (stdClass $fila): array => ['id' => (int) $fila->id, 'nombre' => $fila->nombre, 'cantidad' => $fila->cantidad, 'minimo' => $fila->stock_minimo])
                 ->all()),
+        ];
+    }
+
+    /**
+     * Lotes vencidos o por vencer. Sin ninguno, no hay tarjeta: muchas bodegas
+     * no controlan vencimientos.
+     *
+     * @return array{cantidad: int, lotes: list<array{id: int, producto: string, vence_el: string, dias: int, cantidad: string}>}|null
+     */
+    private function vencimientos(Sucursal $sucursal): ?array
+    {
+        $consulta = DB::table('lotes AS l')
+            ->join('productos AS p', 'p.id', 'l.producto_id')
+            ->where('l.sucursal_id', $sucursal->id)
+            ->where('l.cantidad', '>', 0)
+            ->where('p.controla_vencimiento', true)
+            ->where('l.vence_el', '<=', today()->addDays(config()->integer('bodega.dias_por_vencer'))->toDateString());
+        $cantidad = (clone $consulta)->count();
+
+        return $cantidad === 0 ? null : [
+            'cantidad' => $cantidad,
+            'lotes' => array_values($consulta->orderBy('l.vence_el')->orderBy('l.id')->limit(self::FILAS)
+                ->get(['l.id', 'p.nombre', 'l.vence_el', 'l.cantidad'])
+                ->map(fn (stdClass $fila): array => [
+                    'id' => (int) $fila->id,
+                    'producto' => $fila->nombre,
+                    'vence_el' => (string) $fila->vence_el,
+                    'dias' => (int) today()->diffInDays(CarbonImmutable::parse($fila->vence_el), false),
+                    'cantidad' => $fila->cantidad,
+                ])->all()),
         ];
     }
 

@@ -70,6 +70,8 @@ class RegistrarCompraRequest extends FormRequest
             'lineas.*.presentacion_id' => ['nullable', 'integer'],
             'lineas.*.cantidad' => ['required', 'decimal:0,3', 'gt:0', 'max:999999'],
             'lineas.*.importe' => ['required', 'decimal:0,2', 'min:0', 'max:9999999'],
+            'lineas.*.vence_el' => ['nullable', 'date_format:Y-m-d', 'after:fecha', 'before:+30 years'],
+            'lineas.*.lote' => ['nullable', 'string', 'max:30'],
             ...$credito ? [] : [...ReglasDePago::reglas($this), 'desde_caja' => ['boolean']],
         ];
     }
@@ -84,6 +86,8 @@ class RegistrarCompraRequest extends FormRequest
             'fecha.before_or_equal' => 'La fecha no puede ser futura.',
             'vence_el.after_or_equal' => 'El vencimiento no puede ser anterior a la compra.',
             'lineas.required' => 'Agrega al menos un producto.',
+            'lineas.*.vence_el.after' => 'Ya estaba vencido al comprarlo: revisa la fecha.',
+            'lineas.*.vence_el.before' => 'Revisa la fecha de vencimiento.',
         ];
     }
 
@@ -165,7 +169,13 @@ class RegistrarCompraRequest extends FormRequest
                 Cantidad::de((string) $datos['cantidad']),
                 $presentacion->factor ?? '1.000',
                 Dinero::de((string) $datos['importe']),
+                $producto->controla_vencimiento ? ($datos['vence_el'] ?? null) : null,
+                $producto->controla_vencimiento && filled($datos['lote'] ?? null) ? mb_strtoupper(trim((string) $datos['lote'])) : null,
             );
+
+            if ($producto->controla_vencimiento && $linea->venceEl === null) {
+                $validador->errors()->add("lineas.{$indice}.vence_el", "Indica cuándo vence {$producto->nombre}.");
+            }
 
             try {
                 $entera = $linea->unidades()->esEntera();

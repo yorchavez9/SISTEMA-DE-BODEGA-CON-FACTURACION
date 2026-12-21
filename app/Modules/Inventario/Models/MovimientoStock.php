@@ -26,12 +26,13 @@ use LogicException;
  * @property string|null $origen_tipo
  * @property int|null $origen_id
  * @property string|null $motivo
+ * @property list<array{vence_el: string, codigo: string|null, cantidad: string}>|null $lotes Creados (si entra) o consumidos (si sale).
  * @property CarbonImmutable $created_at
  * @property-read User $usuario
  */
 #[Fillable([
     'producto_id', 'sucursal_id', 'user_id', 'tipo', 'cantidad', 'costo_unitario', 'saldo_cantidad', 'saldo_costo',
-    'origen_tipo', 'origen_id', 'motivo',
+    'origen_tipo', 'origen_id', 'motivo', 'lotes',
 ])]
 class MovimientoStock extends Model
 {
@@ -60,6 +61,7 @@ class MovimientoStock extends Model
             'costo_unitario' => 'decimal:6',
             'saldo_cantidad' => 'decimal:3',
             'saldo_costo' => 'decimal:6',
+            'lotes' => 'array',
             'created_at' => 'immutable_datetime',
         ];
     }

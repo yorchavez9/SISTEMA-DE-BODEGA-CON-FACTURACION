@@ -10,6 +10,8 @@ use App\Modules\Inventario\Enums\TipoMovimiento;
 use App\Modules\Inventario\Exceptions\OperacionDeInventarioInvalida;
 use App\Modules\Inventario\Models\Transferencia;
 use App\Modules\Inventario\Models\TransferenciaDetalle;
+use App\Modules\Inventario\Services\ControlLotes;
+use App\Modules\Inventario\Services\EntradaLote;
 use App\Modules\Inventario\Services\LineaStock;
 use App\Modules\Inventario\Services\StockService;
 use App\Support\Cantidad;
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 class GestionarTransferencia
 {
-    public function __construct(private readonly StockService $stock) {}
+    public function __construct(private readonly StockService $stock, private readonly ControlLotes $lotes) {}
 
     /** @param  array<int, string>  $cantidades  Por ID de producto. */
     public function enviar(User $usuario, Sucursal $origen, Sucursal $destino, array $cantidades, ?string $nota): Transferencia
@@ -83,7 +85,8 @@ class GestionarTransferencia
                 $detalle->update(['cantidad_recibida' => (string) $cantidad, 'motivo_diferencia' => $completa ? null : $dato['motivo']]);
 
                 if (! $cantidad->esCero()) {
-                    $lineas[] = new LineaStock($detalle->producto, $cantidad, $detalle->costo_unitario);
+                    // Llega con las mismas fechas con que salió.
+                    $lineas[] = new LineaStock($detalle->producto, $cantidad, $detalle->costo_unitario, $this->devueltos($transferencia, $detalle, $cantidad));
                 }
             }
 
@@ -97,11 +100,18 @@ class GestionarTransferencia
             $lineas = [];
 
             foreach ($detalles as $detalle) {
-                $lineas[] = new LineaStock($detalle->producto, Cantidad::de($detalle->cantidad_enviada), $detalle->costo_unitario);
+                $cantidad = Cantidad::de($detalle->cantidad_enviada);
+                $lineas[] = new LineaStock($detalle->producto, $cantidad, $detalle->costo_unitario, $this->devueltos($transferencia, $detalle, $cantidad));
             }
 
             $this->stock->mover($transferencia->origen, TipoMovimiento::TransferenciaAnulada, $usuario, $lineas, $transferencia);
         });
+    }
+
+    /** @return list<EntradaLote> */
+    private function devueltos(Transferencia $transferencia, TransferenciaDetalle $detalle, Cantidad $cantidad): array
+    {
+        return $this->lotes->porDevolver($transferencia, $detalle->producto, TipoMovimiento::TransferenciaEnviada, [TipoMovimiento::TransferenciaRecibida, TipoMovimiento::TransferenciaAnulada], $cantidad);
     }
 
     /** @param  Closure(Transferencia, Collection<int, TransferenciaDetalle>): void  $operacion */

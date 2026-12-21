@@ -14,6 +14,7 @@ import type { Opcion } from '@/components/shared/seleccion';
 import { FormularioProveedor } from '@/components/terceros/formulario-proveedor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useModal } from '@/hooks/use-modal';
 import { usePermisos } from '@/hooks/use-permisos';
 import { formatearCantidad, formatearSoles } from '@/lib/formato';
@@ -41,6 +42,8 @@ type Linea = {
     presentacion_id: string;
     cantidad: string;
     importe: string;
+    vence_el: string;
+    lote: string;
 };
 
 const factorDe = ({ producto, presentacion_id }: Linea) =>
@@ -112,6 +115,8 @@ export function FormularioCompra({
                 presentacion_id: String(producto.presentacion_id ?? UNIDAD),
                 cantidad: '1',
                 importe: '',
+                vence_el: '',
+                lote: '',
             },
         ]);
 
@@ -137,6 +142,10 @@ export function FormularioCompra({
                         : linea.presentacion_id,
                 cantidad: linea.cantidad,
                 importe: linea.importe,
+                ...(linea.producto.controla_vencimiento && {
+                    vence_el: linea.vence_el,
+                    lote: linea.lote || null,
+                }),
             })),
         }));
         form.submit(store(), {
@@ -348,8 +357,46 @@ export function FormularioCompra({
                                                 </p>
                                             )}
                                     </div>
+                                    {producto.controla_vencimiento && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <Label
+                                                htmlFor={`vence-${clave}`}
+                                                className="text-sm text-muted-foreground"
+                                            >
+                                                Vence el
+                                            </Label>
+                                            <Input
+                                                id={`vence-${clave}`}
+                                                type="date"
+                                                className="w-40"
+                                                value={linea.vence_el}
+                                                onChange={(e) =>
+                                                    cambiarLinea(clave, {
+                                                        vence_el:
+                                                            e.target.value,
+                                                    })
+                                                }
+                                                required
+                                            />
+                                            <Input
+                                                className="w-32"
+                                                aria-label={`Lote de ${producto.nombre}`}
+                                                placeholder="Lote (opcional)"
+                                                maxLength={30}
+                                                value={linea.lote}
+                                                onChange={(e) =>
+                                                    cambiarLinea(clave, {
+                                                        lote: e.target.value,
+                                                    })
+                                                }
+                                            />
+                                        </div>
+                                    )}
                                     <InputError
                                         message={
+                                            errores[
+                                                `lineas.${indice}.vence_el`
+                                            ] ??
                                             errores[
                                                 `lineas.${indice}.cantidad`
                                             ] ??

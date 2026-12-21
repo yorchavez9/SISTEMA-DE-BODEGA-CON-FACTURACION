@@ -11,13 +11,18 @@ use Brick\Math\Exception\RoundingNecessaryException;
 
 final readonly class LineaCompra
 {
-    /** @param  Dinero  $importe  De toda la línea, como figura en el documento. */
+    /**
+     * @param  Dinero  $importe  De toda la línea, como figura en el documento.
+     * @param  string|null  $venceEl  Solo si el producto controla vencimiento.
+     */
     public function __construct(
         public Producto $producto,
         public string $presentacion,
         public Cantidad $cantidad,
         public string $factor,
         public Dinero $importe,
+        public ?string $venceEl = null,
+        public ?string $lote = null,
     ) {}
 
     /**

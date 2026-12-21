@@ -13,6 +13,7 @@ use App\Modules\Compras\Services\LineaCompra;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Inventario\Enums\TipoMovimiento;
+use App\Modules\Inventario\Services\EntradaLote;
 use App\Modules\Inventario\Services\LineaStock;
 use App\Modules\Inventario\Services\StockService;
 use App\Modules\Seguridad\Enums\AccionAuditada;
@@ -82,8 +83,12 @@ class RegistrarCompra
                 'factor' => $linea->factor,
                 'importe' => (string) $linea->importe,
                 'costo_unitario' => $costo,
+                'vence_el' => $linea->venceEl,
+                'lote' => $linea->lote,
             ]);
-            $entradas[] = new LineaStock($linea->producto, $linea->unidades(), $costo);
+            $entradas[] = new LineaStock($linea->producto, $linea->unidades(), $costo, $linea->venceEl === null ? [] : [
+                new EntradaLote($linea->venceEl, $linea->lote, $linea->unidades()),
+            ]);
         }
 
         $motivo = "{$compra->documento()} de {$compra->proveedor->nombre}";

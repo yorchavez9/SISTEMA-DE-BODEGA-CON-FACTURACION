@@ -10,6 +10,7 @@ use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Facturacion\Enums\TramiteDevolucion;
 use App\Modules\Facturacion\Jobs\TramitarDevolucion;
 use App\Modules\Inventario\Enums\TipoMovimiento;
+use App\Modules\Inventario\Services\ControlLotes;
 use App\Modules\Inventario\Services\LineaStock;
 use App\Modules\Inventario\Services\StockService;
 use App\Modules\Seguridad\Enums\AccionAuditada;
@@ -34,6 +35,7 @@ class DevolverVenta
         private readonly CajaService $cajas,
         private readonly StockService $stock,
         private readonly Auditor $auditor,
+        private readonly ControlLotes $lotes,
     ) {}
 
     /** @param  list<array{detalle_id: int, cantidad: Cantidad, reingresa: bool}>  $lineas */
@@ -78,7 +80,8 @@ class DevolverVenta
 
                 if ($linea['reingresa'] && ! $detalle->producto->es_servicio) {
                     $unidades = Cantidad::de(BigDecimal::of($detalle->factor)->multipliedBy($linea['cantidad']->decimal()));
-                    $entradas[] = new LineaStock($detalle->producto, $unidades, $detalle->costo_unitario);
+                    // Vuelve con las fechas de lo que se vendió.
+                    $entradas[] = new LineaStock($detalle->producto, $unidades, $detalle->costo_unitario, $this->lotes->porDevolver($venta, $detalle->producto, TipoMovimiento::Venta, [TipoMovimiento::Devolucion], $unidades));
                 }
             }
 

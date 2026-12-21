@@ -39,7 +39,7 @@ class ProductoController extends Controller
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (Producto $producto): array => [
-                    ...$producto->only(['id', 'codigo_interno', 'nombre', 'categoria_id', 'unidad_id', 'afecto_icbper', 'precio_venta', 'es_servicio', 'activo']),
+                    ...$producto->only(['id', 'codigo_interno', 'nombre', 'categoria_id', 'unidad_id', 'afecto_icbper', 'precio_venta', 'es_servicio', 'controla_vencimiento', 'activo']),
                     'tip_afe_igv' => $producto->tip_afe_igv->value,
                     'categoria' => $producto->categoria?->nombreCompleto(),
                     'marca' => $producto->marca?->nombre,
@@ -104,6 +104,7 @@ class ProductoController extends Controller
                 'decimales' => $producto->unidad->permite_decimales,
                 'disponible' => $producto->existencias->first()->cantidad ?? '0.000',
                 'gravado' => $producto->tip_afe_igv === AfectacionIgv::Gravado,
+                'controla_vencimiento' => $producto->controla_vencimiento,
                 'presentaciones' => $producto->presentaciones->map(fn (Presentacion $presentacion): array => $presentacion->only(['id', 'nombre', 'factor'])),
                 // Si se escaneó el código de la caja, el formulario elige la caja.
                 'presentacion_id' => $producto->codigos->first()?->presentacion_id,

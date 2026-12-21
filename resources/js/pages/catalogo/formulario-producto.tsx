@@ -32,6 +32,7 @@ export type Producto = {
     afecto_icbper: boolean;
     precio_venta: string;
     es_servicio: boolean;
+    controla_vencimiento: boolean;
     activo: boolean;
     codigos: string[];
     escalas: { desde: string; precio: string }[];
@@ -77,6 +78,7 @@ export function FormularioProducto({
         afecto_icbper: producto?.afecto_icbper ?? false,
         precio_venta: producto?.precio_venta ?? '',
         es_servicio: producto?.es_servicio ?? false,
+        controla_vencimiento: producto?.controla_vencimiento ?? false,
         activo: producto?.activo ?? true,
         codigos: producto?.codigos ?? [],
         escalas: (producto?.escalas ?? []).map(({ desde, precio }) => ({
@@ -545,6 +547,22 @@ export function FormularioProducto({
                     marcada={data.es_servicio}
                     onCambiar={(valor) => setData('es_servicio', valor)}
                 />
+                {!data.es_servicio && (
+                    <Casilla
+                        id="controla_vencimiento"
+                        etiqueta="Controlar vencimiento"
+                        ayuda={
+                            producto?.controla_vencimiento &&
+                            !data.controla_vencimiento
+                                ? 'Al guardar se olvidan las fechas de su stock actual.'
+                                : 'Al comprarlo se pide la fecha. En Vencimientos verás lo que está por vencer.'
+                        }
+                        marcada={data.controla_vencimiento}
+                        onCambiar={(valor) =>
+                            setData('controla_vencimiento', valor)
+                        }
+                    />
+                )}
                 <Casilla
                     id="afecto_icbper"
                     etiqueta="Es una bolsa de plástico"

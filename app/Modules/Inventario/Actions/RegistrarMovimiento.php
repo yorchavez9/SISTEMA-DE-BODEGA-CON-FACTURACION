@@ -7,7 +7,9 @@ use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Inventario\Enums\TipoMovimiento;
 use App\Modules\Inventario\Exceptions\OperacionDeInventarioInvalida;
+use App\Modules\Inventario\Models\Lote;
 use App\Modules\Inventario\Models\MovimientoStock;
+use App\Modules\Inventario\Services\EntradaLote;
 use App\Modules\Inventario\Services\LineaStock;
 use App\Modules\Inventario\Services\StockService;
 use App\Support\Cantidad;
@@ -18,9 +20,18 @@ class RegistrarMovimiento
 {
     public function __construct(private readonly StockService $stock) {}
 
-    public function entrada(User $usuario, Sucursal $sucursal, Producto $producto, Cantidad $cantidad, string $costo, string $motivo): MovimientoStock
+    /** @param  string|null  $venceEl  Si se indica, todo lo que entra queda en ese lote. */
+    public function entrada(User $usuario, Sucursal $sucursal, Producto $producto, Cantidad $cantidad, string $costo, string $motivo, ?string $venceEl = null, ?string $lote = null): MovimientoStock
     {
-        return $this->mover($usuario, $sucursal, TipoMovimiento::Entrada, new LineaStock($producto, $cantidad, $costo), $motivo);
+        $lotes = $venceEl !== null && $producto->controla_vencimiento ? [new EntradaLote($venceEl, $lote, $cantidad)] : [];
+
+        return $this->mover($usuario, $sucursal, TipoMovimiento::Entrada, new LineaStock($producto, $cantidad, $costo, $lotes), $motivo);
+    }
+
+    /** Retira lo que queda de un lote, por ejemplo porque venció. */
+    public function bajaDeLote(User $usuario, Lote $lote, Cantidad $cantidad, string $motivo): MovimientoStock
+    {
+        return $this->mover($usuario, $lote->sucursal, TipoMovimiento::Salida, new LineaStock($lote->producto, $cantidad->negada(), deLote: $lote->id), $motivo);
     }
 
     public function salida(User $usuario, Sucursal $sucursal, Producto $producto, Cantidad $cantidad, string $motivo): MovimientoStock

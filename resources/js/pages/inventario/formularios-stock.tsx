@@ -12,6 +12,7 @@ export type Existencia = {
     activo: boolean;
     unidad: string;
     decimales: boolean;
+    controla_vencimiento: boolean;
     cantidad: string;
     stock_minimo: string;
     stock_maximo: string | null;
@@ -62,7 +63,10 @@ export function FormularioMovimiento({
                 : '',
         esperada: existencia.cantidad,
         motivo: '',
+        vence_el: '',
+        lote: '',
     });
+    const conFecha = tipo === 'entrada' && existencia.controla_vencimiento;
 
     const actual = Number(existencia.cantidad);
     const escrita = Number(data.cantidad);
@@ -130,6 +134,38 @@ export function FormularioMovimiento({
                         required
                     />
                 </Campo>
+            )}
+            {conFecha && (
+                <div className="grid items-start gap-5 sm:grid-cols-2">
+                    <Campo
+                        id="vence_el"
+                        etiqueta="Vence el"
+                        error={errors.vence_el}
+                    >
+                        <Input
+                            id="vence_el"
+                            type="date"
+                            value={data.vence_el}
+                            onChange={(e) =>
+                                setData('vence_el', e.target.value)
+                            }
+                            required
+                        />
+                    </Campo>
+                    <Campo
+                        id="lote"
+                        etiqueta="Lote (opcional)"
+                        error={errors.lote}
+                    >
+                        <Input
+                            id="lote"
+                            value={data.lote}
+                            onChange={(e) => setData('lote', e.target.value)}
+                            maxLength={30}
+                            autoComplete="off"
+                        />
+                    </Campo>
+                </div>
             )}
             <Campo id="motivo" etiqueta="Motivo" error={errors.motivo}>
                 <Input

@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $afecto_icbper
  * @property string $precio_venta Por unidad base, con impuestos incluidos.
  * @property bool $es_servicio
+ * @property bool $controla_vencimiento Sus entradas registran fecha de vencimiento.
  * @property bool $activo
  * @property-read Categoria|null $categoria
  * @property-read Marca|null $marca
@@ -33,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'codigo_interno', 'nombre', 'categoria_id', 'marca_id', 'unidad_id', 'tip_afe_igv', 'afecto_icbper',
-    'precio_venta', 'es_servicio', 'activo',
+    'precio_venta', 'es_servicio', 'controla_vencimiento', 'activo',
 ])]
 class Producto extends Model
 {
@@ -129,6 +130,7 @@ class Producto extends Model
             'afecto_icbper' => 'boolean',
             'precio_venta' => 'decimal:2',
             'es_servicio' => 'boolean',
+            'controla_vencimiento' => 'boolean',
             'activo' => 'boolean',
         ];
     }

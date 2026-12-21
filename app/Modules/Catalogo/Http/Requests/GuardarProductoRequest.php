@@ -41,6 +41,7 @@ class GuardarProductoRequest extends FormRequest
             'afecto_icbper' => ['required', 'boolean'],
             'precio_venta' => self::PRECIO,
             'es_servicio' => ['required', 'boolean'],
+            'controla_vencimiento' => ['sometimes', 'boolean'],
             'activo' => ['required', 'boolean'],
             'codigos' => ['present', 'array', 'max:20'],
             'codigos.*' => ['required', 'string', 'max:50', self::FORMATO_CODIGO],

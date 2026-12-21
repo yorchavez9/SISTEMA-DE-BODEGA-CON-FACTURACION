@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import {
     ArrowDownToLine,
     ArrowUpFromLine,
+    CalendarClock,
     ChevronDown,
     ClipboardCheck,
     ClipboardList,
@@ -28,6 +29,7 @@ import { usePermisos } from '@/hooks/use-permisos';
 import { formatearCantidad, formatearSoles } from '@/lib/formato';
 import { index as conteos } from '@/routes/conteos';
 import { index, kardex } from '@/routes/inventario';
+import { index as vencimientos } from '@/routes/vencimientos';
 import type { Paginado } from '@/types/paginacion';
 import { FormularioLimites, FormularioMovimiento } from './formularios-stock';
 import type { Existencia } from './formularios-stock';
@@ -195,13 +197,20 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
             titulo="Inventario"
             descripcion="Stock de la sucursal en la que trabajas"
             acciones={
-                mueve && (
+                <>
                     <Button variant="outline" asChild>
-                        <Link href={conteos()}>
-                            <ClipboardList /> Conteo físico
+                        <Link href={vencimientos()}>
+                            <CalendarClock /> Vencimientos
                         </Link>
                     </Button>
-                )
+                    {mueve && (
+                        <Button variant="outline" asChild>
+                            <Link href={conteos()}>
+                                <ClipboardList /> Conteo físico
+                            </Link>
+                        </Button>
+                    )}
+                </>
             }
         >
             <dl className="mb-6 grid gap-3 sm:grid-cols-3">

@@ -13,6 +13,7 @@ export type ProductoEncontrado = {
     disponible: string;
     /** Paga IGV. */
     gravado: boolean;
+    controla_vencimiento: boolean;
     presentaciones: { id: number; nombre: string; factor: string }[];
     /** Presentación del código escaneado, si no es la unidad. */
     presentacion_id: number | null;

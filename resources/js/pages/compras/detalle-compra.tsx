@@ -27,6 +27,8 @@ type Detalle = {
     unidades: string;
     importe: string;
     costo_unitario: string;
+    vence_el: string | null;
+    lote: string | null;
 };
 
 type Pago = {
@@ -69,6 +71,12 @@ const columnasDetalle: Columna<Detalle>[] = [
                 <span className="block text-sm text-muted-foreground">
                     {formatearCantidad(fila.cantidad)} × {fila.presentacion}
                 </span>
+                {fila.vence_el && (
+                    <span className="block text-sm text-muted-foreground">
+                        Vence el {formatearDia(fila.vence_el)}
+                        {fila.lote && ` · lote ${fila.lote}`}
+                    </span>
+                )}
             </>
         ),
     },

@@ -17,6 +17,7 @@ import { dashboard } from '@/routes';
 import { index as caja } from '@/routes/caja';
 import { index as comprobantes } from '@/routes/comprobantes';
 import { index as inventario } from '@/routes/inventario';
+import { index as vencimientos } from '@/routes/vencimientos';
 import { index as vender } from '@/routes/pos';
 import { index as reportes } from '@/routes/reportes';
 
@@ -43,6 +44,16 @@ type Panel = {
             nombre: string;
             cantidad: string;
             minimo: string;
+        }[];
+    } | null;
+    vencimientos: {
+        cantidad: number;
+        lotes: {
+            id: number;
+            producto: string;
+            vence_el: string;
+            dias: number;
+            cantidad: string;
         }[];
     } | null;
     comprobantes: number | null;
@@ -288,6 +299,49 @@ export default function Dashboard({
                                         stock mínimo.
                                     </p>
                                 )}
+                            </Seccion>
+                        </div>
+                    )}
+                    {panel?.vencimientos && (
+                        <div className="rounded-xl border p-4">
+                            <Seccion
+                                titulo={`Por vencer (${panel.vencimientos.cantidad})`}
+                                acciones={
+                                    <Button variant="ghost" size="sm" asChild>
+                                        <Link href={vencimientos()}>
+                                            Ver vencimientos
+                                        </Link>
+                                    </Button>
+                                }
+                            >
+                                <ul className="space-y-2 text-sm">
+                                    {panel.vencimientos.lotes.map((lote) => (
+                                        <li
+                                            key={lote.id}
+                                            className="flex justify-between gap-3"
+                                        >
+                                            <span className="min-w-0 truncate">
+                                                {lote.producto} ·{' '}
+                                                {formatearCantidad(
+                                                    lote.cantidad,
+                                                )}
+                                            </span>
+                                            <span
+                                                className={
+                                                    lote.dias <= 0
+                                                        ? 'shrink-0 font-medium text-destructive'
+                                                        : 'shrink-0 text-muted-foreground'
+                                                }
+                                            >
+                                                {lote.dias < 0
+                                                    ? 'Vencido'
+                                                    : lote.dias === 0
+                                                      ? 'Vence hoy'
+                                                      : `En ${lote.dias} ${lote.dias === 1 ? 'día' : 'días'}`}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
                             </Seccion>
                         </div>
                     )}

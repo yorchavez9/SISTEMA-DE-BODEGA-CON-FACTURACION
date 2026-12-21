@@ -7,6 +7,7 @@ use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Inventario\Http\Controllers\ConteoController;
 use App\Modules\Inventario\Http\Controllers\InventarioController;
 use App\Modules\Inventario\Http\Controllers\TransferenciaController;
+use App\Modules\Inventario\Http\Controllers\VencimientoController;
 use App\Modules\Seguridad\Enums\Permiso;
 use Illuminate\Support\Facades\Route;
 
@@ -30,11 +31,13 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:'.Permiso::InventarioVer->value)->group(function () {
         Route::get('inventario', [InventarioController::class, 'index'])->name('inventario.index');
+        Route::get('vencimientos', [VencimientoController::class, 'index'])->name('vencimientos.index');
         Route::get('inventario/{producto}/kardex', [InventarioController::class, 'kardex'])->name('inventario.kardex');
     });
 
     Route::middleware('can:'.Permiso::InventarioMover->value)->group(function () {
         Route::post('inventario/{producto}/movimientos', [InventarioController::class, 'mover'])->name('inventario.mover');
+        Route::post('lotes/{lote}/baja', [VencimientoController::class, 'baja'])->name('lotes.baja');
         Route::get('conteos', [ConteoController::class, 'index'])->name('conteos.index');
         Route::post('conteos', [ConteoController::class, 'store'])->name('conteos.store');
         Route::get('conteos/{conteo}', [ConteoController::class, 'show'])->whereNumber('conteo')->name('conteos.show');
