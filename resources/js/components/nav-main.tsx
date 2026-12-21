@@ -66,9 +66,9 @@ function leerAbiertos(): string[] {
     }
 }
 
-/** Activo: verde primario y peso medio; lo demás, neutro. */
+/** Activo: solo el texto y el ícono en el color principal, sin fondo. */
 const activo =
-    'data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary-texto data-[active=true]:hover:bg-primary/15 data-[active=true]:hover:text-primary-texto';
+    'data-[active=true]:bg-transparent data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:hover:bg-transparent data-[active=true]:hover:text-primary data-[active=true]:[&_svg]:text-primary';
 
 /** Navegación por secciones; los módulos se despliegan en submenús. */
 export function NavMain({ secciones }: { secciones: Seccion[] }) {
@@ -170,7 +170,7 @@ export function NavMain({ secciones }: { secciones: Seccion[] }) {
                             key={enlace.titulo}
                             asChild
                             data-active={esActual(enlace)}
-                            className="cursor-pointer data-[active=true]:font-medium data-[active=true]:text-primary-texto data-[active=true]:[&_svg]:text-primary"
+                            className="cursor-pointer data-[active=true]:bg-transparent data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&_svg]:text-primary"
                         >
                             <Link href={enlace.href} prefetch>
                                 <enlace.icono />
@@ -208,11 +208,7 @@ export function NavMain({ secciones }: { secciones: Seccion[] }) {
                     <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
                         <SidebarMenuSub className="mt-0.5 mb-1">
                             {modulo.enlaces.map((enlace) => (
-                                <SidebarMenuSubItem
-                                    key={enlace.titulo}
-                                    // Un trazo sobre la guía marca dónde estás.
-                                    className="before:absolute before:inset-y-1.5 before:-left-[11.5px] before:w-0.5 before:rounded-full before:bg-primary before:opacity-0 before:transition-opacity has-data-[active=true]:before:opacity-100"
-                                >
+                                <SidebarMenuSubItem key={enlace.titulo}>
                                     <SidebarMenuSubButton
                                         asChild
                                         isActive={esActual(enlace)}
