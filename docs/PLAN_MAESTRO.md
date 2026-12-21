@@ -808,6 +808,8 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Aceptación:** la aplicación abre en Laragon, las pruebas pasan y un Job de ejemplo se procesa.
 - **Resultado:** esqueleto con repositorio Git.
 
+> **Norma de interfaz:** todos los formularios de alta y edición se abren en un modal (`components/shared/modal.tsx`), sin páginas aparte. Solo las pantallas de acceso quedan a página completa.
+
 ### Fase 2. Autenticación, usuarios, roles y permisos
 - **Objetivo:** controlar quién hace qué.
 - **Funcionalidades:** acceso, usuarios, roles, historial de actividad.

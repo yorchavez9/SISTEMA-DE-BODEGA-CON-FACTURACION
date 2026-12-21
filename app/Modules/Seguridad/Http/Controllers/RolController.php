@@ -25,17 +25,14 @@ class RolController extends Controller
                     'id' => $rol->id,
                     'nombre' => $rol->name,
                     'usuarios' => $rol->getAttribute('users_count'),
-                    'permisos' => $this->esAdministrador($rol) ? count(Permiso::cases()) : $rol->permissions->count(),
+                    'permisos' => $this->esAdministrador($rol) ? array_column(Permiso::cases(), 'value') : $rol->permissions->pluck('name'),
+                    'esBase' => RolBase::tryFrom($rol->name) !== null,
                     'editable' => ! $this->esAdministrador($rol) && Gate::allows('update', $rol),
                     'eliminable' => RolBase::tryFrom($rol->name) === null && Gate::allows('delete', $rol),
                 ]),
             'totalPermisos' => count(Permiso::cases()),
+            'grupos' => $this->permisosOtorgables(),
         ]);
-    }
-
-    public function create(): Response
-    {
-        return $this->formulario();
     }
 
     public function store(GuardarRolRequest $request, GuardarRol $accion): RedirectResponse
@@ -45,14 +42,6 @@ class RolController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Rol creado.']);
 
         return to_route('roles.index');
-    }
-
-    public function edit(Role $rol): Response
-    {
-        abort_if($this->esAdministrador($rol), 403);
-        Gate::authorize('update', $rol);
-
-        return $this->formulario($rol);
     }
 
     public function update(GuardarRolRequest $request, Role $rol, GuardarRol $accion): RedirectResponse
@@ -75,7 +64,8 @@ class RolController extends Controller
         return to_route('roles.index');
     }
 
-    private function formulario(?Role $rol = null): Response
+    /** @return array<string, list<array{clave: string, etiqueta: string}>> */
+    private function permisosOtorgables(): array
     {
         $grupos = [];
 
@@ -85,15 +75,7 @@ class RolController extends Controller
             }
         }
 
-        return Inertia::render('seguridad/roles/formulario', [
-            'rol' => $rol ? [
-                'id' => $rol->id,
-                'nombre' => $rol->name,
-                'permisos' => $rol->permissions->pluck('name'),
-                'esBase' => RolBase::tryFrom($rol->name) !== null,
-            ] : null,
-            'grupos' => $grupos,
-        ]);
+        return $grupos;
     }
 
     private function esAdministrador(Role $rol): bool

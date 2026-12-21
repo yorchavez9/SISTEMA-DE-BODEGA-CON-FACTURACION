@@ -1,34 +1,32 @@
-import { Link, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
+import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Button } from '@/components/ui/button';
-import { create, destroy, edit, index } from '@/routes/roles';
-
-type Rol = {
-    id: number;
-    nombre: string;
-    usuarios: number;
-    permisos: number;
-    editable: boolean;
-    eliminable: boolean;
-};
+import { useModal } from '@/hooks/use-modal';
+import { destroy, index } from '@/routes/roles';
+import { FormularioRol } from './formulario-rol';
+import type { Grupos, Rol } from './formulario-rol';
 
 type Props = {
     roles: Rol[];
     totalPermisos: number;
+    grupos: Grupos;
 };
 
-export default function Roles({ roles, totalPermisos }: Props) {
+export default function Roles({ roles, totalPermisos, grupos }: Props) {
+    const modal = useModal<Rol>();
+
     const columnas: Columna<Rol>[] = [
         { clave: 'nombre', titulo: 'Rol', celda: (rol) => rol.nombre },
         {
             clave: 'permisos',
             titulo: 'Permisos',
             numerica: true,
-            celda: (rol) => `${rol.permisos} de ${totalPermisos}`,
+            celda: (rol) => `${rol.permisos.length} de ${totalPermisos}`,
         },
         {
             clave: 'usuarios',
@@ -43,13 +41,13 @@ export default function Roles({ roles, totalPermisos }: Props) {
             celda: (rol) => (
                 <>
                     {rol.editable && (
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link
-                                href={edit(rol.id)}
-                                aria-label={`Editar el rol ${rol.nombre}`}
-                            >
-                                Editar
-                            </Link>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => modal.abrir(rol)}
+                            aria-label={`Editar el rol ${rol.nombre}`}
+                        >
+                            Editar
                         </Button>
                     )}
                     {rol.eliminable && (
@@ -78,10 +76,8 @@ export default function Roles({ roles, totalPermisos }: Props) {
             titulo="Roles y permisos"
             descripcion="Qué puede hacer cada tipo de usuario. El Administrador siempre tiene acceso completo."
             acciones={
-                <Button asChild>
-                    <Link href={create()}>
-                        <Plus /> Nuevo rol
-                    </Link>
+                <Button onClick={() => modal.abrir()}>
+                    <Plus /> Nuevo rol
                 </Button>
             }
         >
@@ -90,6 +86,23 @@ export default function Roles({ roles, totalPermisos }: Props) {
                 filas={roles}
                 claveFila={(rol) => rol.id}
             />
+            <Modal
+                abierto={modal.abierto}
+                onCerrar={modal.cerrar}
+                icono={modal.registro ? ShieldCheck : ShieldPlus}
+                titulo={
+                    modal.registro
+                        ? `Editar rol ${modal.registro.nombre}`
+                        : 'Nuevo rol'
+                }
+                descripcion="Elige qué podrán hacer los usuarios con este rol"
+            >
+                <FormularioRol
+                    rol={modal.registro}
+                    grupos={grupos}
+                    onCerrar={modal.cerrar}
+                />
+            </Modal>
         </Pagina>
     );
 }

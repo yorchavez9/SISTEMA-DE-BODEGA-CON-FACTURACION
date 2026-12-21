@@ -31,46 +31,13 @@ class UsuarioController extends Controller
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (User $usuario): array => [
-                    ...$this->datos($usuario),
+                    'id' => $usuario->id,
+                    'nombre' => $usuario->name,
+                    'correo' => $usuario->email,
+                    'rol' => $usuario->rol(),
+                    'activo' => $usuario->activo,
                     'editable' => Gate::allows('update', $usuario),
                 ]),
-        ]);
-    }
-
-    public function create(): Response
-    {
-        return $this->formulario();
-    }
-
-    public function store(GuardarUsuarioRequest $request, GuardarUsuario $accion): RedirectResponse
-    {
-        $accion->ejecutar($request->user(), $request->datos());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Usuario creado.']);
-
-        return to_route('usuarios.index');
-    }
-
-    public function edit(User $usuario): Response
-    {
-        Gate::authorize('update', $usuario);
-
-        return $this->formulario($usuario);
-    }
-
-    public function update(GuardarUsuarioRequest $request, User $usuario, GuardarUsuario $accion): RedirectResponse
-    {
-        $accion->ejecutar($request->user(), $request->datos(), $usuario);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Usuario actualizado.']);
-
-        return to_route('usuarios.index');
-    }
-
-    private function formulario(?User $usuario = null): Response
-    {
-        return Inertia::render('seguridad/usuarios/formulario', [
-            'usuario' => $usuario ? $this->datos($usuario) : null,
             'roles' => Role::query()->with('permissions')->orderBy('id')->get()
                 ->filter(fn (Role $rol): bool => Gate::allows('asignar', $rol))
                 ->pluck('name')
@@ -79,15 +46,21 @@ class UsuarioController extends Controller
         ]);
     }
 
-    /** @return array{id: int, nombre: string, correo: string, rol: string|null, activo: bool} */
-    private function datos(User $usuario): array
+    public function store(GuardarUsuarioRequest $request, GuardarUsuario $accion): RedirectResponse
     {
-        return [
-            'id' => $usuario->id,
-            'nombre' => $usuario->name,
-            'correo' => $usuario->email,
-            'rol' => $usuario->rol(),
-            'activo' => $usuario->activo,
-        ];
+        $accion->ejecutar($request->user(), $request->datos());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Usuario creado.']);
+
+        return back(fallback: route('usuarios.index'));
+    }
+
+    public function update(GuardarUsuarioRequest $request, User $usuario, GuardarUsuario $accion): RedirectResponse
+    {
+        $accion->ejecutar($request->user(), $request->datos(), $usuario);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Usuario actualizado.']);
+
+        return back(fallback: route('usuarios.index'));
     }
 }

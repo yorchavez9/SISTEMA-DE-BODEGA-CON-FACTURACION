@@ -1,141 +1,132 @@
-import { Form, Head } from '@inertiajs/react';
-import { useRef } from 'react';
-import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
+import { Head, useForm } from '@inertiajs/react';
+import { KeyRound } from 'lucide-react';
 import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/security';
-import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
 import ManageTwoFactor from '@/components/manage-two-factor';
+import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
+import PasswordInput from '@/components/password-input';
+import { Campo } from '@/components/shared/campo';
+import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
+import { Button } from '@/components/ui/button';
+import { useModal } from '@/hooks/use-modal';
+import { edit } from '@/routes/security';
+import { update } from '@/routes/user-password';
 
-type Props = {
+type Props = { passwordRules: string } & ManageTwoFactorProps;
+
+type FormularioContrasenaProps = {
     passwordRules: string;
-} & ManageTwoFactorProps;
+    onCerrar: () => void;
+};
 
-export default function Security(props: Props) {
-    const passwordInput = useRef<HTMLInputElement>(null);
-    const currentPasswordInput = useRef<HTMLInputElement>(null);
+function FormularioContrasena({
+    passwordRules,
+    onCerrar,
+}: FormularioContrasenaProps) {
+    const { data, setData, submit, processing, errors, reset } = useForm({
+        current_password: '',
+        password: '',
+        password_confirmation: '',
+    });
+
+    return (
+        <Formulario
+            procesando={processing}
+            accion="Cambiar contraseña"
+            onGuardar={() =>
+                submit(update(), {
+                    preserveScroll: true,
+                    onSuccess: alGuardar(onCerrar),
+                    onError: () => reset(),
+                })
+            }
+        >
+            <Campo
+                id="current_password"
+                etiqueta="Contraseña actual"
+                error={errors.current_password}
+            >
+                <PasswordInput
+                    id="current_password"
+                    value={data.current_password}
+                    onChange={(e) =>
+                        setData('current_password', e.target.value)
+                    }
+                    autoComplete="current-password"
+                    required
+                />
+            </Campo>
+            <Campo
+                id="password"
+                etiqueta="Nueva contraseña"
+                error={errors.password}
+                ayuda="Usa una contraseña larga que no emplees en otros sitios."
+            >
+                <PasswordInput
+                    id="password"
+                    value={data.password}
+                    onChange={(e) => setData('password', e.target.value)}
+                    autoComplete="new-password"
+                    passwordrules={passwordRules}
+                    required
+                />
+            </Campo>
+            <Campo
+                id="password_confirmation"
+                etiqueta="Repite la contraseña"
+                error={errors.password_confirmation}
+            >
+                <PasswordInput
+                    id="password_confirmation"
+                    value={data.password_confirmation}
+                    onChange={(e) =>
+                        setData('password_confirmation', e.target.value)
+                    }
+                    autoComplete="new-password"
+                    required
+                />
+            </Campo>
+        </Formulario>
+    );
+}
+
+export default function Security({ passwordRules, ...dosPasos }: Props) {
+    const modal = useModal();
 
     return (
         <>
             <Head title="Seguridad" />
-
             <h1 className="sr-only">Seguridad</h1>
-
             <div className="space-y-6">
                 <Heading
                     variant="small"
-                    title="Cambiar contraseña"
-                    description="Usa una contraseña larga que no emplees en otros sitios"
+                    title="Contraseña"
+                    description="Cámbiala si crees que alguien más la conoce"
                 />
-
-                <Form
-                    {...SecurityController.update.form()}
-                    options={{
-                        preserveScroll: true,
-                    }}
-                    resetOnError={[
-                        'password',
-                        'password_confirmation',
-                        'current_password',
-                    ]}
-                    resetOnSuccess
-                    onError={(errors) => {
-                        if (errors.password) {
-                            passwordInput.current?.focus();
-                        }
-
-                        if (errors.current_password) {
-                            currentPasswordInput.current?.focus();
-                        }
-                    }}
-                    className="space-y-6"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="current_password">
-                                    Contraseña actual
-                                </Label>
-
-                                <PasswordInput
-                                    id="current_password"
-                                    ref={currentPasswordInput}
-                                    name="current_password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="current-password"
-                                    placeholder="Contraseña actual"
-                                />
-
-                                <InputError message={errors.current_password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">
-                                    Nueva contraseña
-                                </Label>
-
-                                <PasswordInput
-                                    id="password"
-                                    ref={passwordInput}
-                                    name="password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="Nueva contraseña"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password_confirmation">
-                                    Confirmar contraseña
-                                </Label>
-
-                                <PasswordInput
-                                    id="password_confirmation"
-                                    name="password_confirmation"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="Confirmar contraseña"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError
-                                    message={errors.password_confirmation}
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-4">
-                                <Button
-                                    disabled={processing}
-                                    data-test="update-password-button"
-                                >
-                                    Guardar
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
+                <Button variant="outline" onClick={() => modal.abrir()}>
+                    Cambiar contraseña
+                </Button>
             </div>
-
             <ManageTwoFactor
-                canManageTwoFactor={props.canManageTwoFactor}
-                requiresConfirmation={props.requiresConfirmation}
-                twoFactorEnabled={props.twoFactorEnabled}
+                canManageTwoFactor={dosPasos.canManageTwoFactor}
+                requiresConfirmation={dosPasos.requiresConfirmation}
+                twoFactorEnabled={dosPasos.twoFactorEnabled}
             />
+            <Modal
+                abierto={modal.abierto}
+                onCerrar={modal.cerrar}
+                icono={KeyRound}
+                titulo="Cambiar contraseña"
+                descripcion="Necesitas tu contraseña actual"
+            >
+                <FormularioContrasena
+                    passwordRules={passwordRules}
+                    onCerrar={modal.cerrar}
+                />
+            </Modal>
         </>
     );
 }
 
 Security.layout = {
-    breadcrumbs: [
-        {
-            title: 'Seguridad',
-            href: edit(),
-        },
-    ],
+    breadcrumbs: [{ title: 'Seguridad', href: edit() }],
 };

@@ -1,9 +1,7 @@
-import { Link, useForm } from '@inertiajs/react';
-import type { SubmitEvent } from 'react';
+import { useForm } from '@inertiajs/react';
 import PasswordInput from '@/components/password-input';
 import { Campo } from '@/components/shared/campo';
-import { Pagina } from '@/components/shared/pagina';
-import { Button } from '@/components/ui/button';
+import { alGuardar, Formulario } from '@/components/shared/modal';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,24 +12,29 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { index, store, update } from '@/routes/usuarios';
+import { store, update } from '@/routes/usuarios';
 
-type Props = {
-    usuario: {
-        id: number;
-        nombre: string;
-        correo: string;
-        rol: string | null;
-        activo: boolean;
-    } | null;
-    roles: string[];
-    reglasContrasena: string;
+export type Usuario = {
+    id: number;
+    nombre: string;
+    correo: string;
+    rol: string | null;
+    activo: boolean;
+    editable: boolean;
 };
 
-export default function FormularioUsuario({
+type Props = {
+    usuario: Usuario | null;
+    roles: string[];
+    reglasContrasena: string;
+    onCerrar: () => void;
+};
+
+export function FormularioUsuario({
     usuario,
     roles,
     reglasContrasena,
+    onCerrar,
 }: Props) {
     const { data, setData, submit, processing, errors, reset } = useForm({
         name: usuario?.nombre ?? '',
@@ -42,37 +45,26 @@ export default function FormularioUsuario({
         password_confirmation: '',
     });
 
-    const guardar = (evento: SubmitEvent) => {
-        evento.preventDefault();
+    const guardar = () =>
         submit(usuario ? update(usuario.id) : store(), {
+            preserveScroll: true,
+            onSuccess: alGuardar(onCerrar),
             onError: () => reset('password', 'password_confirmation'),
         });
-    };
 
     return (
-        <Pagina titulo={usuario ? 'Editar usuario' : 'Nuevo usuario'}>
-            <form onSubmit={guardar} className="max-w-xl space-y-6">
+        <Formulario
+            onGuardar={guardar}
+            procesando={processing}
+            accion={usuario ? 'Guardar cambios' : 'Crear usuario'}
+        >
+            <div className="grid items-start gap-5 sm:grid-cols-2">
                 <Campo id="name" etiqueta="Nombre" error={errors.name}>
                     <Input
                         id="name"
                         value={data.name}
                         onChange={(e) => setData('name', e.target.value)}
-                        autoComplete="off"
-                        required
-                        autoFocus
-                    />
-                </Campo>
-                <Campo
-                    id="email"
-                    etiqueta="Correo"
-                    error={errors.email}
-                    ayuda="Lo usará para iniciar sesión."
-                >
-                    <Input
-                        id="email"
-                        type="email"
-                        value={data.email}
-                        onChange={(e) => setData('email', e.target.value)}
+                        placeholder="Nombre y apellido"
                         autoComplete="off"
                         required
                     />
@@ -94,15 +86,28 @@ export default function FormularioUsuario({
                         </SelectContent>
                     </Select>
                 </Campo>
+            </div>
+            <Campo
+                id="email"
+                etiqueta="Correo"
+                error={errors.email}
+                ayuda="Lo usará para iniciar sesión."
+            >
+                <Input
+                    id="email"
+                    type="email"
+                    value={data.email}
+                    onChange={(e) => setData('email', e.target.value)}
+                    placeholder="correo@ejemplo.com"
+                    autoComplete="off"
+                    required
+                />
+            </Campo>
+            <div className="grid items-start gap-5 sm:grid-cols-2">
                 <Campo
                     id="password"
                     etiqueta={usuario ? 'Nueva contraseña' : 'Contraseña'}
                     error={errors.password}
-                    ayuda={
-                        usuario
-                            ? 'Déjala vacía para conservar la actual. Si la cambias, se cerrarán sus sesiones.'
-                            : undefined
-                    }
                 >
                     <PasswordInput
                         id="password"
@@ -128,31 +133,31 @@ export default function FormularioUsuario({
                         required={!usuario || data.password !== ''}
                     />
                 </Campo>
-                <div className="flex items-center gap-3">
-                    <Checkbox
-                        id="activo"
-                        checked={data.activo}
-                        onCheckedChange={(valor) =>
-                            setData('activo', valor === true)
-                        }
-                    />
-                    <Label htmlFor="activo">
-                        Usuario activo (puede iniciar sesión)
-                    </Label>
-                </div>
-                <div className="flex gap-2">
-                    <Button type="submit" disabled={processing}>
-                        Guardar
-                    </Button>
-                    <Button variant="outline" asChild>
-                        <Link href={index()}>Cancelar</Link>
-                    </Button>
-                </div>
-            </form>
-        </Pagina>
+            </div>
+            {usuario && (
+                <p className="text-sm text-muted-foreground">
+                    Deja la contraseña vacía para conservar la actual. Si la
+                    cambias, se cerrarán sus sesiones.
+                </p>
+            )}
+            <Label
+                htmlFor="activo"
+                className="flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-accent/50 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5"
+            >
+                <Checkbox
+                    id="activo"
+                    checked={data.activo}
+                    onCheckedChange={(valor) =>
+                        setData('activo', valor === true)
+                    }
+                />
+                <span className="space-y-1">
+                    <span className="block">Usuario activo</span>
+                    <span className="block font-normal text-muted-foreground">
+                        Puede iniciar sesión y usar el sistema.
+                    </span>
+                </span>
+            </Label>
+        </Formulario>
     );
 }
-
-FormularioUsuario.layout = {
-    breadcrumbs: [{ title: 'Usuarios', href: index() }],
-};

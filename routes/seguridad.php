@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function () {
     Route::resource('usuarios', UsuarioController::class)
-        ->only(['index', 'create', 'store', 'edit', 'update'])
+        ->only(['index', 'store', 'update'])
         ->middleware('can:'.Permiso::UsuariosGestionar->value);
 
     Route::resource('roles', RolController::class)
-        ->except('show')
+        ->only(['index', 'store', 'update', 'destroy'])
         ->parameters(['roles' => 'rol'])
         ->middleware('can:'.Permiso::RolesGestionar->value);
 

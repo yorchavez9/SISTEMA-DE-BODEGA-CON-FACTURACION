@@ -98,8 +98,7 @@ class UsuariosTest extends TestCase
         $encargado = $this->usuarioConPermisos(Permiso::UsuariosGestionar);
         $admin = $this->usuarioConRol(RolBase::Administrador);
 
-        $this->actingAs($encargado)->get("/usuarios/{$admin->id}/edit")->assertForbidden();
-        $this->put("/usuarios/{$admin->id}", $this->datos())->assertForbidden();
+        $this->actingAs($encargado)->put("/usuarios/{$admin->id}", $this->datos())->assertForbidden();
         $this->post('/usuarios', $this->datos(['rol' => 'Administrador']))->assertSessionHasErrors('rol');
         $this->post('/usuarios', $this->datos())->assertSessionHasNoErrors();
     }

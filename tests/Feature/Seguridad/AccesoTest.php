@@ -56,9 +56,7 @@ class AccesoTest extends TestCase
     {
         return [
             'usuarios' => ['/usuarios'],
-            'nuevo usuario' => ['/usuarios/create'],
             'roles' => ['/roles'],
-            'nuevo rol' => ['/roles/create'],
             'actividad' => ['/actividad'],
         ];
     }

@@ -1,30 +1,27 @@
-import { Form, Link } from '@inertiajs/react';
-import { Plus, Search } from 'lucide-react';
+import { Form } from '@inertiajs/react';
+import { Plus, Search, UserPlus, UserRoundPen } from 'lucide-react';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
+import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { create, edit, index } from '@/routes/usuarios';
+import { useModal } from '@/hooks/use-modal';
+import { index } from '@/routes/usuarios';
 import type { Paginado } from '@/types/paginacion';
-
-type Usuario = {
-    id: number;
-    nombre: string;
-    correo: string;
-    rol: string | null;
-    activo: boolean;
-    editable: boolean;
-};
+import { FormularioUsuario } from './formulario-usuario';
+import type { Usuario } from './formulario-usuario';
 
 type Props = {
     usuarios: Paginado<Usuario>;
     filtros: { buscar: string };
+    roles: string[];
+    reglasContrasena: string;
 };
 
-const columnas: Columna<Usuario>[] = [
+const columnas = (editar: (usuario: Usuario) => void): Columna<Usuario>[] => [
     {
         clave: 'nombre',
         titulo: 'Nombre',
@@ -57,28 +54,33 @@ const columnas: Columna<Usuario>[] = [
         numerica: true,
         celda: (usuario) =>
             usuario.editable && (
-                <Button variant="ghost" size="sm" asChild>
-                    <Link
-                        href={edit(usuario.id)}
-                        aria-label={`Editar a ${usuario.nombre}`}
-                    >
-                        Editar
-                    </Link>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => editar(usuario)}
+                    aria-label={`Editar a ${usuario.nombre}`}
+                >
+                    Editar
                 </Button>
             ),
     },
 ];
 
-export default function Usuarios({ usuarios, filtros }: Props) {
+export default function Usuarios({
+    usuarios,
+    filtros,
+    roles,
+    reglasContrasena,
+}: Props) {
+    const modal = useModal<Usuario>();
+
     return (
         <Pagina
             titulo="Usuarios"
             descripcion="Quién puede entrar al sistema y con qué rol"
             acciones={
-                <Button asChild>
-                    <Link href={create()}>
-                        <Plus /> Nuevo usuario
-                    </Link>
+                <Button onClick={() => modal.abrir()}>
+                    <Plus /> Nuevo usuario
                 </Button>
             }
         >
@@ -95,12 +97,30 @@ export default function Usuarios({ usuarios, filtros }: Props) {
                 </Button>
             </Form>
             <DataTable
-                columnas={columnas}
+                columnas={columnas(modal.abrir)}
                 filas={usuarios.data}
                 claveFila={(usuario) => usuario.id}
                 vacio="No se encontraron usuarios."
             />
             <Paginacion pagina={usuarios} />
+            <Modal
+                abierto={modal.abierto}
+                onCerrar={modal.cerrar}
+                icono={modal.registro ? UserRoundPen : UserPlus}
+                titulo={modal.registro ? 'Editar usuario' : 'Nuevo usuario'}
+                descripcion={
+                    modal.registro
+                        ? modal.registro.nombre
+                        : 'Crea una cuenta para alguien de tu equipo'
+                }
+            >
+                <FormularioUsuario
+                    usuario={modal.registro}
+                    roles={roles}
+                    reglasContrasena={reglasContrasena}
+                    onCerrar={modal.cerrar}
+                />
+            </Modal>
         </Pagina>
     );
 }
