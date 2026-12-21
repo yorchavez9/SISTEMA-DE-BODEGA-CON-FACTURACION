@@ -4,6 +4,7 @@ namespace App\Modules\Inventario\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
 use App\Modules\Inventario\Models\Lote;
@@ -30,7 +31,8 @@ class VencimientoController extends Controller
         $buscar = $request->string('buscar')->trim()->toString();
         $vista = in_array($request->query('ver'), self::VISTAS, true) ? (string) $request->query('ver') : 'proximos';
         $hoy = today()->toDateString();
-        $limite = today()->addDays(config()->integer('bodega.dias_por_vencer'))->toDateString();
+        $dias = Configuracion::avisos()['dias_por_vencer'];
+        $limite = today()->addDays($dias)->toDateString();
 
         // Solo lotes con stock de productos que controlan vencimiento.
         $base = fn (): Builder => Lote::query()
@@ -49,7 +51,7 @@ class VencimientoController extends Controller
 
         return Inertia::render('inventario/vencimientos', [
             'filtros' => ['buscar' => $buscar, 'ver' => $vista],
-            'dias' => config()->integer('bodega.dias_por_vencer'),
+            'dias' => $dias,
             'resumen' => [
                 'vencidos' => (int) ($resumen->vencidos ?? 0),
                 'proximos' => (int) ($resumen->proximos ?? 0),

@@ -153,6 +153,7 @@ type Props = {
     clientes: Paginado<Deudor>;
     filtros: Filtros;
     negocio: string;
+    plantilla: string;
     resumen: { deuda: string; vencido: string };
     metodos: Metodo[];
 };
@@ -163,6 +164,7 @@ export default function Fiados({
     resumen,
     metodos,
     negocio,
+    plantilla,
 }: Props) {
     const detalle = useModal<Deudor>();
     const abono = useModal<Deudor>();
@@ -343,6 +345,7 @@ export default function Fiados({
                         key={recordatorio.registro.id}
                         cliente={recordatorio.registro}
                         negocio={negocio}
+                        plantilla={plantilla}
                     />
                 </Modal>
             )}

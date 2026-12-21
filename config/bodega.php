@@ -16,12 +16,6 @@ return [
     // Sin monedas menores, el efectivo se redondea hacia abajo a este múltiplo.
     'moneda_minima' => '0.10',
 
-    // Vencimiento que se propone al fiar.
-    'dias_fiado' => 30,
-
-    // Un lote se avisa "por vencer" desde estos días antes de su fecha.
-    'dias_por_vencer' => 30,
-
     'apisperu' => [
         'url' => env('APISPERU_URL', 'https://dniruc.apisperu.com/api/v1'),
     ],

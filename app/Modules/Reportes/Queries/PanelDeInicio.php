@@ -4,6 +4,7 @@ namespace App\Modules\Reportes\Queries;
 
 use App\Models\User;
 use App\Modules\Caja\Models\SesionCaja;
+use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Facturacion\Enums\EstadoComprobante;
 use App\Modules\Facturacion\Models\Comprobante;
@@ -134,7 +135,7 @@ class PanelDeInicio
             ->where('l.sucursal_id', $sucursal->id)
             ->where('l.cantidad', '>', 0)
             ->where('p.controla_vencimiento', true)
-            ->where('l.vence_el', '<=', today()->addDays(config()->integer('bodega.dias_por_vencer'))->toDateString());
+            ->where('l.vence_el', '<=', today()->addDays(Configuracion::avisos()['dias_por_vencer'])->toDateString());
         $cantidad = (clone $consulta)->count();
 
         return $cantidad === 0 ? null : [

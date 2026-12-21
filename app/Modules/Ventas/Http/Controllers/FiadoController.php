@@ -59,6 +59,7 @@ class FiadoController extends Controller
 
         return Inertia::render('ventas/fiados', [
             'filtros' => ['buscar' => $buscar, 'ver' => $vista],
+            'plantilla' => Configuracion::avisos()['mensaje_cobro'],
             'negocio' => $empresa->nombre_comercial ?? $empresa->razon_social ?? config()->string('app.name'),
             'resumen' => [
                 'deuda' => (string) Dinero::de((string) (clone $deuda)->sum('saldo')),

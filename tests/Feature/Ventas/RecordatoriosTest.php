@@ -7,6 +7,7 @@ use App\Modules\Caja\Models\Caja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Configuracion\Enums\Regimen;
+use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
 use App\Modules\Seguridad\Enums\RolBase;
@@ -93,6 +94,24 @@ class RecordatoriosTest extends TestCase
         $this->travel(3)->days();
 
         $this->get('/dashboard')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('panel.fiados.clientes', 1)->where('panel.fiados.monto', '15.00')->etc());
+    }
+
+    public function test_los_plazos_y_el_mensaje_se_configuran(): void
+    {
+        $this->actingAs($this->usuarioConRol(RolBase::Administrador));
+        $datos = ['dias_fiado' => 15, 'dias_por_vencer' => 10, 'mensaje_cobro' => "Hola {cliente}, debe {deuda}.\r\n{detalle}"];
+
+        $this->put('/configuracion/avisos', [...$datos, 'mensaje_cobro' => 'Hola {cliente}'])->assertSessionHasErrors(['mensaje_cobro' => 'Incluye {deuda} para que el cliente sepa cuánto debe.']);
+        $this->put('/configuracion/avisos', [...$datos, 'dias_fiado' => 0])->assertSessionHasErrors('dias_fiado');
+        $this->put('/configuracion/avisos', $datos)->assertSessionHasNoErrors();
+
+        $mensaje = "Hola {cliente}, debe {deuda}.\n{detalle}";
+        $this->assertSame(['dias_fiado' => 15, 'dias_por_vencer' => 10, 'mensaje_cobro' => $mensaje], Configuracion::avisos());
+        $this->get('/fiados')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('plantilla', $mensaje)->etc());
+        $this->get('/vencimientos')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('dias', 10)->etc());
+        $this->get('/vender')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('preferencias.vence_el', today()->addDays(15)->toDateString())->etc());
+
+        $this->actingAs($this->cajero)->put('/configuracion/avisos', $datos)->assertForbidden();
     }
 
     private function fiar(string $nombre, ?string $telefono, int $cantidad, int $dias, ?Cliente $cliente = null): Cliente

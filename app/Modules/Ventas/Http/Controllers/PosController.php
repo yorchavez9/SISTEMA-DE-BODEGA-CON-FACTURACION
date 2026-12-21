@@ -74,7 +74,7 @@ class PosController extends Controller
                 'descuento_maximo' => Configuracion::descuentoMaximo(),
                 'moneda_minima' => config()->string('bodega.moneda_minima'),
                 'imprimir' => Configuracion::impresion()['automatica'],
-                'vence_el' => today()->addDays(config()->integer('bodega.dias_fiado'))->toDateString(),
+                'vence_el' => today()->addDays(Configuracion::avisos()['dias_fiado'])->toDateString(),
                 'hoy' => today()->toDateString(),
             ],
             'esperas' => VentaEnEspera::query()->with(['cliente', 'usuario'])->where('sucursal_id', $sucursal->id)->oldest('id')->get()

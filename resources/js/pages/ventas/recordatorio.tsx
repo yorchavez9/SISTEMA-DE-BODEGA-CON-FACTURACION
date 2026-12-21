@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DialogClose } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { formatearDia, formatearSoles } from '@/lib/formato';
 import { ErrorHttp, pedir } from '@/lib/http';
 import { imprimir } from '@/lib/imprimir';
@@ -29,8 +30,12 @@ export type DeudorRecordable = {
 
 const MAXIMO_DETALLE = 10;
 
-/** Mensaje cordial con el detalle de lo que debe; la persona puede cambiarlo. */
+/**
+ * Llena la plantilla de Configuración con los datos del cliente;
+ * la persona aún puede cambiar el resultado antes de enviarlo.
+ */
 export function mensajeDeuda(
+    plantilla: string,
     cliente: DeudorRecordable,
     negocio: string,
 ): string {
@@ -47,17 +52,26 @@ export function mensajeDeuda(
     });
     const resto = cliente.ventas.length - MAXIMO_DETALLE;
 
-    return [
-        `Hola, ${cliente.nombre}. Le saludamos de ${negocio}.`,
-        `Le recordamos que tiene un saldo pendiente de ${formatearSoles(cliente.deuda)}${vencido > 0 ? `, de los cuales ${formatearSoles(vencido / 100)} ya vencieron` : ''}.`,
-        '',
-        ...detalle,
-        ...(resto > 0
-            ? [`• y ${resto} ${resto === 1 ? 'compra' : 'compras'} más`]
-            : []),
-        '',
-        'Puede acercarse a pagar cuando le sea posible. ¡Gracias por su preferencia!',
-    ].join('\n');
+    const valores: Record<string, string> = {
+        '{cliente}': cliente.nombre,
+        '{negocio}': negocio,
+        '{deuda}': formatearSoles(cliente.deuda),
+        '{vencido}':
+            vencido > 0
+                ? `, de los cuales ${formatearSoles(vencido / 100)} ya vencieron`
+                : '',
+        '{detalle}': [
+            ...detalle,
+            ...(resto > 0
+                ? [`• y ${resto} ${resto === 1 ? 'compra' : 'compras'} más`]
+                : []),
+        ].join('\n'),
+    };
+
+    return plantilla.replace(
+        /\{(cliente|negocio|deuda|vencido|detalle)\}/g,
+        (marca) => valores[marca],
+    );
 }
 
 /** Sin HTTPS el portapapeles moderno no existe: se usa el método clásico. */
@@ -79,11 +93,15 @@ async function copiar(
 export function Recordatorio({
     cliente,
     negocio,
+    plantilla,
 }: {
     cliente: DeudorRecordable;
     negocio: string;
+    plantilla: string;
 }) {
-    const [texto, setTexto] = useState(() => mensajeDeuda(cliente, negocio));
+    const [texto, setTexto] = useState(() =>
+        mensajeDeuda(plantilla, cliente, negocio),
+    );
     const campo = useRef<HTMLTextAreaElement>(null);
 
     const anotar = (canal: 'whatsapp' | 'copiado') =>
@@ -102,14 +120,13 @@ export function Recordatorio({
             <div className="min-h-0 space-y-4 overflow-y-auto p-6">
                 <div className="space-y-2">
                     <Label htmlFor="mensaje">Mensaje</Label>
-                    <textarea
+                    <Textarea
                         id="mensaje"
                         ref={campo}
                         value={texto}
                         onChange={(e) => setTexto(e.target.value)}
-                        rows={10}
                         maxLength={2000}
-                        className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        className="max-h-80 min-h-48"
                     />
                 </div>
                 <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">

@@ -33,6 +33,7 @@ class CobroController extends Controller
             'tipos' => Opciones::de(TipoMetodoPago::class),
             'impresion' => Configuracion::impresion(),
             'descuento_maximo' => Configuracion::descuentoMaximo(),
+            'avisos' => Configuracion::avisos(),
             'sucursales' => Sucursal::query()->where('activa', true)->orderBy('id')->get()
                 ->map(fn (Sucursal $sucursal): array => ['valor' => (string) $sucursal->id, 'etiqueta' => $sucursal->nombre]),
             'cajas' => Caja::query()->with('sucursal')->orderBy('sucursal_id')->orderBy('id')->get()
@@ -74,6 +75,32 @@ class CobroController extends Controller
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Impresión guardada.']);
+
+        return back();
+    }
+
+    public function avisos(Request $request, GuardarAuditado $guardar): RedirectResponse
+    {
+        $datos = $request->validate([
+            'dias_fiado' => ['required', 'integer', 'min:1', 'max:365'],
+            'dias_por_vencer' => ['required', 'integer', 'min:1', 'max:365'],
+            // Sin el monto, el mensaje no le dice al cliente cuánto debe.
+            'mensaje_cobro' => ['required', 'string', 'max:1000', 'regex:/\{deuda\}/'],
+        ], ['mensaje_cobro.regex' => 'Incluye {deuda} para que el cliente sepa cuánto debe.']);
+
+        $guardar->ejecutar(
+            $request->user(),
+            Configuracion::query()->firstOrNew(['clave' => Configuracion::AVISOS]),
+            ['valor' => [
+                'dias_fiado' => (int) $datos['dias_fiado'],
+                'dias_por_vencer' => (int) $datos['dias_por_vencer'],
+                'mensaje_cobro' => str_replace("\r\n", "\n", trim($datos['mensaje_cobro'])),
+            ]],
+            AccionAuditada::PreferenciasActualizadas,
+            'Fiados y vencimientos',
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Fiados y vencimientos guardados.']);
 
         return back();
     }

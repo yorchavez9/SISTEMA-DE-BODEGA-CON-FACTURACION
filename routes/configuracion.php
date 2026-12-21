@@ -33,6 +33,7 @@ Route::middleware('auth')->group(function () {
         Route::put('metodos-pago/{metodo}', [CobroController::class, 'actualizarMetodo'])->name('metodos.update');
         Route::put('descuentos', [CobroController::class, 'descuentos'])->name('descuentos.update');
         Route::put('impresion', [CobroController::class, 'impresion'])->name('impresion.update');
+        Route::put('avisos', [CobroController::class, 'avisos'])->name('avisos.update');
     });
 
     Route::prefix('configuracion/conexiones')->name('conexiones.')->middleware('can:'.Permiso::ConexionesGestionar->value)->group(function () {
