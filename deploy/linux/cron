@@ -1,0 +1,4 @@
+# crontab -u www-data -e   y pega esta línea.
+# Latido de la cola, reintentos de envío, resumen diario, copia de las 02:00,
+# verificación de stock y limpieza de registros.
+* * * * * cd /var/www/bodega && php artisan schedule:run >> /dev/null 2>&1
