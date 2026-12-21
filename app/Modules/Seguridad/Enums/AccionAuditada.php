@@ -24,6 +24,12 @@ enum AccionAuditada: string
     case PreferenciasActualizadas = 'preferencias.actualizadas';
     case ConexionActualizada = 'conexion.actualizada';
     case CredencialesReemplazadas = 'conexion.credenciales';
+    case ProductoCreado = 'producto.creado';
+    case ProductoActualizado = 'producto.actualizado';
+    case CategoriaCreada = 'categoria.creada';
+    case CategoriaActualizada = 'categoria.actualizada';
+    case MarcaCreada = 'marca.creada';
+    case MarcaActualizada = 'marca.actualizada';
 
     public function etiqueta(): string
     {
@@ -48,6 +54,12 @@ enum AccionAuditada: string
             self::PreferenciasActualizadas => 'Preferencias actualizadas',
             self::ConexionActualizada => 'Conexión guardada',
             self::CredencialesReemplazadas => 'Credenciales reemplazadas',
+            self::ProductoCreado => 'Producto creado',
+            self::ProductoActualizado => 'Producto actualizado',
+            self::CategoriaCreada => 'Categoría creada',
+            self::CategoriaActualizada => 'Categoría actualizada',
+            self::MarcaCreada => 'Marca creada',
+            self::MarcaActualizada => 'Marca actualizada',
         };
     }
 }

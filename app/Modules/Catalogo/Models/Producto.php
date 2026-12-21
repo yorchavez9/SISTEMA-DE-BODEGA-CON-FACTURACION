@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Modules\Catalogo\Models;
+
+use App\Modules\Catalogo\Enums\AfectacionIgv;
+use App\Modules\Inventario\Models\Existencia;
+use App\Modules\Inventario\Models\MovimientoStock;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * @property int $id
+ * @property string|null $codigo_interno Se genera si no se indica.
+ * @property string $nombre
+ * @property int|null $categoria_id
+ * @property int|null $marca_id
+ * @property int $unidad_id
+ * @property AfectacionIgv $tip_afe_igv
+ * @property bool $afecto_icbper
+ * @property string $precio_venta Por unidad base, con impuestos incluidos.
+ * @property bool $es_servicio
+ * @property bool $activo
+ * @property-read Categoria|null $categoria
+ * @property-read Marca|null $marca
+ * @property-read UnidadMedida $unidad
+ */
+#[Fillable([
+    'codigo_interno', 'nombre', 'categoria_id', 'marca_id', 'unidad_id', 'tip_afe_igv', 'afecto_icbper',
+    'precio_venta', 'es_servicio', 'activo',
+])]
+class Producto extends Model
+{
+    protected $table = 'productos';
+
+    /** @return BelongsTo<Categoria, $this> */
+    public function categoria(): BelongsTo
+    {
+        return $this->belongsTo(Categoria::class);
+    }
+
+    /** @return BelongsTo<Marca, $this> */
+    public function marca(): BelongsTo
+    {
+        return $this->belongsTo(Marca::class);
+    }
+
+    /** @return BelongsTo<UnidadMedida, $this> */
+    public function unidad(): BelongsTo
+    {
+        return $this->belongsTo(UnidadMedida::class);
+    }
+
+    /** @return HasMany<Presentacion, $this> */
+    public function presentaciones(): HasMany
+    {
+        return $this->hasMany(Presentacion::class);
+    }
+
+    /** @return HasMany<CodigoBarras, $this> */
+    public function codigos(): HasMany
+    {
+        return $this->hasMany(CodigoBarras::class);
+    }
+
+    /** @return HasMany<Existencia, $this> */
+    public function existencias(): HasMany
+    {
+        return $this->hasMany(Existencia::class);
+    }
+
+    public function tieneMovimientos(): bool
+    {
+        return MovimientoStock::query()->where('producto_id', $this->id)->exists();
+    }
+
+    /**
+     * Por parte del nombre, o por código interno o de barras exacto.
+     *
+     * @param  Builder<$this>  $consulta
+     */
+    #[Scope]
+    protected function buscar(Builder $consulta, string $texto): void
+    {
+        if ($texto === '') {
+            return;
+        }
+
+        $consulta->where(fn (Builder $grupo) => $grupo
+            ->where('productos.nombre', 'like', '%'.addcslashes($texto, '%_\\').'%')
+            ->orWhere('productos.codigo_interno', $texto)
+            ->orWhereHas('codigos', fn (Builder $codigos) => $codigos->where('codigo', $texto)));
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'tip_afe_igv' => AfectacionIgv::class,
+            'afecto_icbper' => 'boolean',
+            'precio_venta' => 'decimal:2',
+            'es_servicio' => 'boolean',
+            'activo' => 'boolean',
+        ];
+    }
+}

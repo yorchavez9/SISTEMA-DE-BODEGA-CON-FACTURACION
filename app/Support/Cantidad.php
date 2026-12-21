@@ -35,6 +35,37 @@ final readonly class Cantidad implements JsonSerializable, Stringable
         return $this->valor->isGreaterThan($otra->valor);
     }
 
+    public function esIgualA(self $otra): bool
+    {
+        return $this->valor->isEqualTo($otra->valor);
+    }
+
+    public function esCero(): bool
+    {
+        return $this->valor->isZero();
+    }
+
+    public function esEntera(): bool
+    {
+        return $this->valor->remainder(1)->isZero();
+    }
+
+    public function negada(): self
+    {
+        return new self($this->valor->negated());
+    }
+
+    public function decimal(): BigDecimal
+    {
+        return $this->valor;
+    }
+
+    /** Sin ceros de relleno, para los mensajes: 12.000 → 12. */
+    public function legible(): string
+    {
+        return rtrim(rtrim((string) $this->valor, '0'), '.');
+    }
+
     public function esNegativa(): bool
     {
         return $this->valor->isNegative();

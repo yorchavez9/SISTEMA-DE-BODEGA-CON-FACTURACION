@@ -1,0 +1,235 @@
+import { router } from '@inertiajs/react';
+import { ArrowLeftRight, PackageCheck, PackageOpen, Plus } from 'lucide-react';
+import { Confirmar } from '@/components/shared/confirmar';
+import { DataTable } from '@/components/shared/data-table';
+import type { Columna } from '@/components/shared/data-table';
+import { Modal } from '@/components/shared/modal';
+import { Pagina } from '@/components/shared/pagina';
+import { Paginacion } from '@/components/shared/paginacion';
+import { Datos } from '@/components/shared/seccion';
+import type { Opcion } from '@/components/shared/seleccion';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useModal } from '@/hooks/use-modal';
+import { formatearCantidad, formatearFecha } from '@/lib/formato';
+import { anular, index } from '@/routes/transferencias';
+import type { Paginado } from '@/types/paginacion';
+import {
+    FormularioEnvio,
+    FormularioRecepcion,
+} from './formularios-transferencia';
+import type { Detalle, Transferencia } from './formularios-transferencia';
+
+const VARIANTES = {
+    enviada: 'outline',
+    recibida: 'default',
+    anulada: 'secondary',
+} as const;
+
+const columnasDetalle: Columna<Detalle>[] = [
+    {
+        clave: 'producto',
+        titulo: 'Producto',
+        celda: (fila) => (
+            <>
+                {fila.producto}
+                {fila.motivo_diferencia && (
+                    <span className="block text-sm text-muted-foreground">
+                        {fila.motivo_diferencia}
+                    </span>
+                )}
+            </>
+        ),
+    },
+    {
+        clave: 'enviada',
+        titulo: 'Enviado',
+        celda: (fila) => formatearCantidad(fila.cantidad_enviada),
+        numerica: true,
+    },
+    {
+        clave: 'recibida',
+        titulo: 'Recibido',
+        celda: (fila) =>
+            fila.cantidad_recibida === null
+                ? '—'
+                : formatearCantidad(fila.cantidad_recibida),
+        numerica: true,
+    },
+];
+
+type Props = {
+    transferencias: Paginado<Transferencia>;
+    destinos: Opcion[];
+};
+
+export default function Transferencias({ transferencias, destinos }: Props) {
+    const envio = useModal();
+    const recepcion = useModal<Transferencia>();
+    const detalle = useModal<Transferencia>();
+
+    const columnas: Columna<Transferencia>[] = [
+        {
+            clave: 'fecha',
+            titulo: 'Enviada',
+            celda: (fila) => (
+                <>
+                    {formatearFecha(fila.fecha)}
+                    <span className="block text-sm text-muted-foreground">
+                        N.º {fila.id} · {fila.envia}
+                    </span>
+                </>
+            ),
+        },
+        {
+            clave: 'ruta',
+            titulo: 'De → a',
+            celda: (fila) => `${fila.origen} → ${fila.destino}`,
+        },
+        {
+            clave: 'productos',
+            titulo: 'Productos',
+            celda: (fila) => fila.detalles.length,
+            numerica: true,
+            secundaria: true,
+        },
+        {
+            clave: 'estado',
+            titulo: 'Estado',
+            celda: (fila) => (
+                <Badge variant={VARIANTES[fila.estado]}>
+                    {fila.estado_nombre}
+                </Badge>
+            ),
+        },
+        {
+            clave: 'acciones',
+            titulo: '',
+            numerica: true,
+            celda: (fila) => (
+                <div className="flex justify-end gap-1">
+                    {fila.estado === 'enviada' && !fila.saliente && (
+                        <Button size="sm" onClick={() => recepcion.abrir(fila)}>
+                            Recibir
+                        </Button>
+                    )}
+                    {fila.estado === 'enviada' && fila.saliente && (
+                        <Confirmar
+                            titulo="¿Anular la transferencia?"
+                            detalle={`Lo enviado a ${fila.destino} volverá al stock de ${fila.origen}. Hazlo solo si la mercadería no salió o ya regresó.`}
+                            accion="Anular transferencia"
+                            onConfirmar={() =>
+                                router.visit(anular(fila.id), {
+                                    preserveScroll: true,
+                                })
+                            }
+                        >
+                            <Button variant="ghost" size="sm">
+                                Anular
+                            </Button>
+                        </Confirmar>
+                    )}
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Ver transferencia ${fila.id}`}
+                        onClick={() => detalle.abrir(fila)}
+                    >
+                        Ver
+                    </Button>
+                </div>
+            ),
+        },
+    ];
+
+    return (
+        <Pagina
+            titulo="Transferencias"
+            descripcion="Mercadería enviada y recibida entre tus sucursales"
+            acciones={
+                <Button
+                    onClick={() => envio.abrir()}
+                    disabled={destinos.length === 0}
+                >
+                    <Plus /> Nueva transferencia
+                </Button>
+            }
+        >
+            {destinos.length === 0 && (
+                <p className="mb-4 rounded-xl border p-4 text-sm">
+                    Necesitas otra sucursal activa para transferir. Créala en
+                    Configuración → Sucursales.
+                </p>
+            )}
+            <DataTable
+                columnas={columnas}
+                filas={transferencias.data}
+                claveFila={(fila) => fila.id}
+                vacio="Todavía no hay transferencias."
+            />
+            <Paginacion pagina={transferencias} />
+            <Modal
+                abierto={envio.abierto}
+                onCerrar={envio.cerrar}
+                icono={ArrowLeftRight}
+                amplio
+                titulo="Nueva transferencia"
+                descripcion="El stock sale ahora y entra al destino cuando lo reciban"
+            >
+                <FormularioEnvio destinos={destinos} onCerrar={envio.cerrar} />
+            </Modal>
+            {recepcion.registro && (
+                <Modal
+                    abierto={recepcion.abierto}
+                    onCerrar={recepcion.cerrar}
+                    icono={PackageCheck}
+                    amplio
+                    titulo={`Recibir de ${recepcion.registro.origen}`}
+                    descripcion={`Transferencia N.º ${recepcion.registro.id}`}
+                >
+                    <FormularioRecepcion
+                        transferencia={recepcion.registro}
+                        onCerrar={recepcion.cerrar}
+                    />
+                </Modal>
+            )}
+            {detalle.registro && (
+                <Modal
+                    abierto={detalle.abierto}
+                    onCerrar={detalle.cerrar}
+                    icono={PackageOpen}
+                    amplio
+                    titulo={`Transferencia N.º ${detalle.registro.id}`}
+                    descripcion={`${detalle.registro.origen} → ${detalle.registro.destino}`}
+                >
+                    <div className="space-y-5 overflow-y-auto p-6">
+                        <Datos
+                            filas={[
+                                ['Estado', detalle.registro.estado_nombre],
+                                ['Enviada por', detalle.registro.envia],
+                                [
+                                    'Cerrada',
+                                    detalle.registro.cerrada
+                                        ? formatearFecha(
+                                              detalle.registro.cerrada,
+                                          )
+                                        : null,
+                                ],
+                                ['Nota', detalle.registro.nota],
+                            ]}
+                        />
+                        <DataTable
+                            columnas={columnasDetalle}
+                            filas={detalle.registro.detalles}
+                            claveFila={(fila) => fila.id}
+                        />
+                    </div>
+                </Modal>
+            )}
+        </Pagina>
+    );
+}
+
+Transferencias.layout = {
+    breadcrumbs: [{ title: 'Transferencias', href: index() }],
+};

@@ -1,0 +1,163 @@
+import { router } from '@inertiajs/react';
+import { Package, Plus } from 'lucide-react';
+import { Busqueda } from '@/components/shared/busqueda';
+import { DataTable } from '@/components/shared/data-table';
+import type { Columna } from '@/components/shared/data-table';
+import { Filtro } from '@/components/shared/filtros';
+import { Modal } from '@/components/shared/modal';
+import { Pagina } from '@/components/shared/pagina';
+import { Paginacion } from '@/components/shared/paginacion';
+import { Button } from '@/components/ui/button';
+import { useModal } from '@/hooks/use-modal';
+import { usePermisos } from '@/hooks/use-permisos';
+import { formatearSoles } from '@/lib/formato';
+import { index } from '@/routes/productos';
+import type { Paginado } from '@/types/paginacion';
+import { FormularioProducto } from './formulario-producto';
+import type { OpcionesProducto, Producto } from './formulario-producto';
+
+type Filtros = { buscar: string; categoria: string; estado: string };
+
+type Props = OpcionesProducto & {
+    productos: Paginado<Producto>;
+    filtros: Filtros;
+};
+
+export default function Productos({ productos, filtros, ...opciones }: Props) {
+    const modal = useModal<Producto>();
+    const gestiona = usePermisos()('productos.gestionar');
+
+    const filtrar = (cambio: Partial<Filtros>) =>
+        router.visit(index({ query: { ...filtros, ...cambio } }), {
+            preserveState: true,
+        });
+
+    const columnas: Columna<Producto>[] = [
+        {
+            clave: 'nombre',
+            titulo: 'Producto',
+            celda: (fila) => (
+                <>
+                    <span className="font-medium">{fila.nombre}</span>
+                    <span className="block text-sm text-muted-foreground">
+                        {[fila.codigo_interno, fila.marca]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    </span>
+                </>
+            ),
+        },
+        {
+            clave: 'categoria',
+            titulo: 'Categoría',
+            celda: (fila) => fila.categoria ?? '—',
+            secundaria: true,
+        },
+        {
+            clave: 'unidad',
+            titulo: 'Unidad',
+            celda: (fila) => fila.unidad,
+            secundaria: true,
+        },
+        {
+            clave: 'presentaciones',
+            titulo: 'Presentaciones',
+            celda: (fila) =>
+                fila.presentaciones.map(({ nombre }) => nombre).join(', ') ||
+                '—',
+            secundaria: true,
+        },
+        {
+            clave: 'precio',
+            titulo: 'Precio',
+            celda: (fila) => formatearSoles(fila.precio_venta),
+            numerica: true,
+        },
+    ];
+
+    if (gestiona) {
+        columnas.push({
+            clave: 'acciones',
+            titulo: '',
+            numerica: true,
+            celda: (fila) => (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => modal.abrir(fila)}
+                    aria-label={`Editar ${fila.nombre}`}
+                >
+                    Editar
+                </Button>
+            ),
+        });
+    }
+
+    return (
+        <Pagina
+            titulo="Productos"
+            descripcion="Catálogo y precios, comunes a todas las sucursales"
+            acciones={
+                gestiona && (
+                    <Button onClick={() => modal.abrir()}>
+                        <Plus /> Nuevo producto
+                    </Button>
+                )
+            }
+        >
+            <div className="mb-4 flex flex-wrap gap-2">
+                <Busqueda
+                    valor={filtros.buscar}
+                    etiqueta="Buscar por nombre o código"
+                    onBuscar={(buscar) => filtrar({ buscar })}
+                />
+                <Filtro
+                    etiqueta="Categoría"
+                    valor={filtros.categoria}
+                    opciones={[
+                        { valor: '0', etiqueta: 'Todas las categorías' },
+                        ...opciones.categorias,
+                    ]}
+                    onCambiar={(categoria) => filtrar({ categoria })}
+                />
+                <Filtro
+                    etiqueta="Estado"
+                    valor={filtros.estado}
+                    opciones={[
+                        { valor: 'activos', etiqueta: 'Activos' },
+                        { valor: 'inactivos', etiqueta: 'Inactivos' },
+                    ]}
+                    onCambiar={(estado) => filtrar({ estado })}
+                />
+            </div>
+            <DataTable
+                columnas={columnas}
+                filas={productos.data}
+                claveFila={(fila) => fila.id}
+                vacio="No se encontraron productos."
+            />
+            <Paginacion pagina={productos} />
+            <Modal
+                abierto={modal.abierto}
+                onCerrar={modal.cerrar}
+                icono={Package}
+                amplio
+                titulo={modal.registro ? 'Editar producto' : 'Nuevo producto'}
+                descripcion={
+                    modal.registro?.nombre ??
+                    'Después registra su stock en Inventario'
+                }
+            >
+                <FormularioProducto
+                    producto={modal.registro}
+                    opciones={opciones}
+                    onCerrar={modal.cerrar}
+                />
+            </Modal>
+        </Pagina>
+    );
+}
+
+Productos.layout = {
+    breadcrumbs: [{ title: 'Productos', href: index() }],
+};

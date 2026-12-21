@@ -1,9 +1,13 @@
 import { Link } from '@inertiajs/react';
 import {
+    ArrowLeftRight,
+    Boxes,
     History,
     LayoutGrid,
     Settings,
+    Package,
     ShieldCheck,
+    Tags,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -23,6 +27,10 @@ import { dashboard } from '@/routes';
 import { index as conexiones } from '@/routes/conexiones';
 import { edit as empresa } from '@/routes/configuracion/empresa';
 import { index as actividad } from '@/routes/actividad';
+import { index as categorias } from '@/routes/categorias';
+import { index as inventario } from '@/routes/inventario';
+import { index as productos } from '@/routes/productos';
+import { index as transferencias } from '@/routes/transferencias';
 import { index as roles } from '@/routes/roles';
 import { index as usuarios } from '@/routes/usuarios';
 import type { NavItem } from '@/types';
@@ -34,6 +42,33 @@ const mainNavItems: NavItem[] = [
         title: 'Inicio',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+];
+
+const almacen: Enlace[] = [
+    {
+        title: 'Productos',
+        href: productos(),
+        icon: Package,
+        permiso: 'productos.ver',
+    },
+    {
+        title: 'Categorías y marcas',
+        href: categorias(),
+        icon: Tags,
+        permiso: 'productos.gestionar',
+    },
+    {
+        title: 'Inventario',
+        href: inventario(),
+        icon: Boxes,
+        permiso: 'inventario.ver',
+    },
+    {
+        title: 'Transferencias',
+        href: transferencias(),
+        icon: ArrowLeftRight,
+        permiso: 'transferencias.gestionar',
     },
 ];
 
@@ -92,6 +127,10 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain titulo="Menú" items={mainNavItems} />
+                <NavMain
+                    titulo="Almacén"
+                    items={almacen.filter(({ permiso }) => puede(permiso))}
+                />
                 <NavMain
                     titulo="Administración"
                     items={[

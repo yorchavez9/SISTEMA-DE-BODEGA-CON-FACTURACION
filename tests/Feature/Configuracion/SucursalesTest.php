@@ -74,7 +74,7 @@ class SucursalesTest extends TestCase
         $datos = ['name' => 'Ana', 'email' => $cajero->email, 'rol' => 'Cajero', 'activo' => true];
         $propia = Sucursal::query()->where('cod_local', '0000')->value('id');
 
-        $this->actingAs($this->usuarioConPermisos(Permiso::UsuariosGestionar));
+        $this->actingAs($this->usuarioConPermisos(Permiso::UsuariosGestionar, Permiso::ProductosVer, Permiso::InventarioVer));
         $this->put("/usuarios/{$cajero->id}", [...$datos, 'sucursales' => [$norte->id]])->assertSessionHasErrors('sucursales.0');
         $this->put("/usuarios/{$cajero->id}", $datos)->assertSessionHasErrors('sucursales');
         $this->put("/usuarios/{$cajero->id}", [...$datos, 'sucursales' => [$propia]])->assertSessionHasNoErrors();

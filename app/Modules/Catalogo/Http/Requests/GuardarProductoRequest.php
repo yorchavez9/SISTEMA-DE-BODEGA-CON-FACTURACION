@@ -1,0 +1,138 @@
+<?php
+
+namespace App\Modules\Catalogo\Http\Requests;
+
+use App\Modules\Catalogo\Enums\AfectacionIgv;
+use App\Modules\Catalogo\Models\CodigoBarras;
+use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Models\UnidadMedida;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+class GuardarProductoRequest extends FormRequest
+{
+    private const string FORMATO_CODIGO = 'regex:/^[A-Za-z0-9.\-]+$/D';
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('codigo_interno'))) {
+            $this->merge(['codigo_interno' => Str::upper($this->input('codigo_interno'))]);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        $precio = ['required', 'decimal:0,2', 'min:0.01', 'max:999999.99'];
+
+        return [
+            'codigo_interno' => ['nullable', 'string', 'max:30', self::FORMATO_CODIGO, Rule::unique('productos')->ignore($this->producto())],
+            'nombre' => ['required', 'string', 'max:200'],
+            'categoria_id' => ['nullable', 'integer', Rule::exists('categorias', 'id')],
+            'marca' => ['nullable', 'string', 'max:100'],
+            'unidad_id' => ['required', 'integer', Rule::exists('unidades_medida', 'id')],
+            'tip_afe_igv' => ['required', Rule::enum(AfectacionIgv::class)],
+            'afecto_icbper' => ['required', 'boolean'],
+            'precio_venta' => $precio,
+            'es_servicio' => ['required', 'boolean'],
+            'activo' => ['required', 'boolean'],
+            'codigos' => ['present', 'array', 'max:20'],
+            'codigos.*' => ['required', 'string', 'max:50', self::FORMATO_CODIGO],
+            'presentaciones' => ['present', 'array', 'max:10'],
+            'presentaciones.*.id' => ['nullable', 'integer', Rule::exists('producto_presentaciones', 'id')->where('producto_id', $this->idPropio())],
+            'presentaciones.*.nombre' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
+            'presentaciones.*.unidad_id' => ['required', 'integer', Rule::exists('unidades_medida', 'id')],
+            'presentaciones.*.factor' => ['required', 'decimal:0,3', 'gt:0', 'max:99999'],
+            'presentaciones.*.precio_venta' => $precio,
+            'presentaciones.*.codigo' => ['nullable', 'string', 'max:50', self::FORMATO_CODIGO],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        $formato = 'Usa solo letras, números, puntos y guiones.';
+
+        return [
+            'tip_afe_igv.required' => 'Elige el tratamiento del IGV.',
+            'codigo_interno.regex' => $formato,
+            'codigos.*.regex' => $formato,
+            'presentaciones.*.codigo.regex' => $formato,
+            'presentaciones.*.nombre.distinct' => 'Hay dos presentaciones con este nombre.',
+        ];
+    }
+
+    /** @return list<callable(Validator): void> */
+    public function after(): array
+    {
+        return [function (Validator $validador): void {
+            if ($validador->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $this->comprobarCodigos($validador);
+            $this->comprobarFactores($validador);
+        }];
+    }
+
+    private function producto(): ?Producto
+    {
+        $producto = $this->route('producto');
+
+        return $producto instanceof Producto ? $producto : null;
+    }
+
+    private function idPropio(): int
+    {
+        return $this->producto()->id ?? 0;
+    }
+
+    /** Un código leído en caja debe llevar a un solo producto. */
+    private function comprobarCodigos(Validator $validador): void
+    {
+        $codigos = [];
+
+        if (filled($this->input('codigo_interno'))) {
+            $codigos['codigo_interno'] = $this->string('codigo_interno')->toString();
+        }
+
+        foreach ($this->array('codigos') as $indice => $codigo) {
+            $codigos["codigos.{$indice}"] = Str::upper((string) $codigo);
+        }
+
+        foreach ($this->array('presentaciones') as $indice => $presentacion) {
+            if (filled($presentacion['codigo'] ?? null)) {
+                $codigos["presentaciones.{$indice}.codigo"] = Str::upper((string) $presentacion['codigo']);
+            }
+        }
+
+        foreach ($codigos as $campo => $codigo) {
+            if (count(array_keys($codigos, $codigo, true)) > 1) {
+                $validador->errors()->add($campo, 'Este código está repetido.');
+            } elseif ($this->esDeOtroProducto($codigo)) {
+                $validador->errors()->add($campo, 'Este código ya pertenece a otro producto.');
+            }
+        }
+    }
+
+    private function esDeOtroProducto(string $codigo): bool
+    {
+        return CodigoBarras::query()->where('codigo', $codigo)->where('producto_id', '!=', $this->idPropio())->exists()
+            || Producto::query()->where('codigo_interno', $codigo)->whereKeyNot($this->idPropio())->exists();
+    }
+
+    private function comprobarFactores(Validator $validador): void
+    {
+        if (UnidadMedida::query()->findOrFail($this->integer('unidad_id'))->permite_decimales) {
+            return;
+        }
+
+        foreach ($this->array('presentaciones') as $indice => $presentacion) {
+            if (preg_match('/\.\d*[1-9]/', (string) $presentacion['factor']) === 1) {
+                $validador->errors()->add("presentaciones.{$indice}.factor", 'La unidad del producto no admite decimales.');
+            }
+        }
+    }
+}

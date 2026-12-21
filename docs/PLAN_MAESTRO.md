@@ -845,6 +845,14 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Validaciones:** código único, existencia nunca negativa, factor positivo, tratamiento tributario obligatorio, ajuste con motivo.
 - **Aceptación:** el saldo del kardex coincide con la existencia tras operaciones simultáneas.
 - **Resultado:** inventario operativo.
+- **Ajustes al implementar (2026-12-21):**
+  - `lotes`, el ISC y el código de producto SUNAT quedan para cuando se necesiten; no tienen columnas todavía.
+  - `transferencias` guarda quién la cerró y cuándo (`user_cierra_id`, `cerrada_at`), sea al recibirla o al anularla.
+  - Los movimientos llevan la sucursal del formulario; si cambió en otra pestaña, se rechazan.
+  - Una diferencia al recibir exige motivo y queda en el detalle: ese stock no entra a ninguna sucursal.
+  - `inventario:verificar` compara existencias y kardex cada noche.
+  - Pendiente para la Fase 6: registrar compras por presentación (caja) y convertir a la unidad base.
+  - Pendiente para la Fase 7: el buscador del POS debe aceptar escaneos seguidos sin esperar la respuesta.
 
 ### Fase 5. Clientes y proveedores
 - **Objetivo:** directorio para vender y comprar.
