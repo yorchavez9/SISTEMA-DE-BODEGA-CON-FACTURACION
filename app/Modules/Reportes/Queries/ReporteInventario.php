@@ -21,23 +21,25 @@ class ReporteInventario implements ConsultaReporte
 
     private function porProducto(Filtros $filtros): Reporte
     {
-        $desde = $filtros->periodo->desde;
-
-        // El último saldo de cada producto y sucursal dentro del período.
-        $ultimos = $this->movimientos($filtros)->selectRaw('MAX(m.id) AS id')->groupBy('m.producto_id', 'm.sucursal_id');
-        $valores = DB::table('movimientos_stock AS s')->joinSub($ultimos, 'u', 'u.id', 's.id')
+        // Se parte del último saldo de cada producto; recorrer toda la historia sería lento.
+        $ultimo = $this->movimientos($filtros)->max('m.id');
+        $ultimos = DB::table('movimientos_stock AS m')->whereIn('m.sucursal_id', $filtros->sucursales)->where('m.id', '<=', $ultimo)
+            ->selectRaw('MAX(m.id) AS id')->groupBy('m.producto_id', 'm.sucursal_id');
+        $saldos = DB::table('movimientos_stock AS s')->joinSub($ultimos, 'u', 'u.id', 's.id')
             ->selectRaw('s.producto_id, SUM(s.saldo_cantidad) AS final, SUM(s.saldo_cantidad * s.saldo_costo) AS valor')
             ->groupBy('s.producto_id');
+        $cambios = $this->movimientos($filtros)
+            ->where('m.created_at', '>=', $filtros->periodo->desde)
+            ->selectRaw('m.producto_id, SUM(IF(m.cantidad > 0, m.cantidad, 0)) AS entradas, -SUM(IF(m.cantidad < 0, m.cantidad, 0)) AS salidas')
+            ->groupBy('m.producto_id');
 
-        $grupos = $this->movimientos($filtros)
-            ->join('productos AS p', 'p.id', 'm.producto_id')
-            ->joinSub($valores, 'v', 'v.producto_id', 'm.producto_id')
-            ->selectRaw('p.id, p.nombre AS grupo, v.final, v.valor')
-            ->selectRaw('COALESCE(SUM(IF(m.created_at < ?, m.cantidad, 0)), 0) AS inicial', [$desde])
-            ->selectRaw('COALESCE(SUM(IF(m.created_at >= ? AND m.cantidad > 0, m.cantidad, 0)), 0) AS entradas', [$desde])
-            ->selectRaw('COALESCE(-SUM(IF(m.created_at >= ? AND m.cantidad < 0, m.cantidad, 0)), 0) AS salidas', [$desde])
-            ->groupBy('p.id', 'p.nombre', 'v.final', 'v.valor')
+        $grupos = DB::table('productos AS p')
+            ->joinSub($saldos, 'v', 'v.producto_id', 'p.id')
+            ->leftJoinSub($cambios, 'c', 'c.producto_id', 'p.id')
+            ->selectRaw('p.nombre AS grupo, v.final, v.valor, COALESCE(c.entradas, 0) AS entradas, COALESCE(c.salidas, 0) AS salidas')
+            ->selectRaw('v.final - COALESCE(c.entradas, 0) + COALESCE(c.salidas, 0) AS inicial')
             ->orderBy('p.nombre')
+            ->orderBy('p.id')
             ->get();
         $valor = Cifras::dinero(Cifras::sumar($grupos, 'valor'));
 

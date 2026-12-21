@@ -62,8 +62,8 @@ class ConexionController extends Controller
 
         $datos = $request->validate([
             'base_url' => ['required', 'string', 'max:255', new UrlDeApi],
-            'api_key' => [Rule::requiredIf($exigir), 'nullable', 'string', 'max:500'],
-            'api_secret' => [Rule::requiredIf($exigir), 'nullable', 'string', 'max:500'],
+            'api_key' => [Rule::requiredIf($exigir || $conexion->api_key === ''), 'nullable', 'string', 'max:500'],
+            'api_secret' => [Rule::requiredIf($exigir || $conexion->api_secret === ''), 'nullable', 'string', 'max:500'],
             'entorno' => ['required', Rule::enum(Entorno::class)],
             'confirmado' => [$pasaAProduccion ? 'accepted' : 'exclude'],
         ], [

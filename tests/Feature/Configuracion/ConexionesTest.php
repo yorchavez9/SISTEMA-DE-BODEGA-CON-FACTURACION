@@ -62,6 +62,17 @@ class ConexionesTest extends TestCase
         $this->assertStringNotContainsString(self::SECRET, (string) json_encode(session()->all()));
     }
 
+    public function test_con_otra_app_key_se_pueden_escribir_de_nuevo_las_credenciales(): void
+    {
+        $this->guardar();
+        DB::table('conexiones_facturacion')->update(['api_key' => 'cifrada-con-otra-clave', 'api_secret' => 'cifrada-con-otra-clave']);
+
+        $this->get('/configuracion/conexiones')->assertOk();
+        $this->guardar(['api_key' => '', 'api_secret' => ''])->assertSessionHasErrors(['api_key', 'api_secret']);
+        $this->guardar()->assertSessionHasNoErrors();
+        $this->assertSame(self::SECRET, ConexionFacturacion::actual()?->api_secret);
+    }
+
     public function test_cambiar_la_direccion_exige_escribir_de_nuevo_las_credenciales(): void
     {
         $this->guardar();

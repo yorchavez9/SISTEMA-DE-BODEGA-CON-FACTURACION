@@ -117,12 +117,14 @@ class PosController extends Controller
                     'categoria_id',
                     Categoria::query()->select('id')->where('id', $categoria)->orWhere('parent_id', $categoria),
                 ))
-                ->when($texto === '', fn ($grupo) => $grupo->orderByDesc(VentaDetalle::query()
-                    ->selectRaw('count(*)')
+                // Se cuenta una vez para todos: por producto tardaba segundos con mucho historial.
+                ->when($texto === '', fn ($grupo) => $grupo->leftJoinSub(VentaDetalle::query()
+                    ->selectRaw('venta_detalles.producto_id, count(*) as veces')
                     ->join('ventas', 'ventas.id', '=', 'venta_detalles.venta_id')
-                    ->whereColumn('venta_detalles.producto_id', 'productos.id')
                     ->where('ventas.sucursal_id', $sucursal->id)
-                    ->where('ventas.created_at', '>=', now()->subDays(self::DIAS_MAS_VENDIDOS))))
+                    ->where('ventas.created_at', '>=', now()->subDays(self::DIAS_MAS_VENDIDOS))
+                    ->groupBy('venta_detalles.producto_id'), 'vendidos', 'vendidos.producto_id', '=', 'productos.id')
+                    ->orderByDesc('vendidos.veces'))
                 ->limit(self::PRODUCTOS))
             ->orderBy('nombre')
             ->get();

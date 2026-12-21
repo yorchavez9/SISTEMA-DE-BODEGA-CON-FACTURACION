@@ -2,6 +2,7 @@
 
 use App\Exceptions\ErrorDeNegocio;
 use App\Http\Middleware\AsignarReferencia;
+use App\Http\Middleware\CabecerasDeSeguridad;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Modules\Seguridad\Http\Middleware\ExigirUsuarioActivo;
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-        $middleware->append(AsignarReferencia::class);
+        $middleware->append([AsignarReferencia::class, CabecerasDeSeguridad::class]);
 
         $middleware->web(append: [
             ExigirUsuarioActivo::class,

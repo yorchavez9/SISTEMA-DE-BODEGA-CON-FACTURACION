@@ -14,6 +14,7 @@ use Illuminate\Process\Pool;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
+use Tests\Soporte\ApiSunatFalsa;
 use Tests\Soporte\CreaProductos;
 use Tests\TestCase;
 
@@ -60,6 +61,37 @@ class VentasSimultaneasTest extends TestCase
         }
     }
 
+    public function test_las_boletas_simultaneas_no_repiten_ni_saltan_numeros(): void
+    {
+        [$ana, $luis] = User::factory()->count(2)->create()->all();
+        $producto = $this->producto();
+        $segunda = Caja::query()->create(['sucursal_id' => $this->principal()->id, 'nombre' => 'Caja 2'])->refresh();
+
+        try {
+            ApiSunatFalsa::activar();
+            ApiSunatFalsa::series($this->principal());
+            app(CajaService::class)->abrir($ana, Caja::query()->orderBy('id')->firstOrFail(), Dinero::cero());
+            app(CajaService::class)->abrir($luis, $segunda, Dinero::cero());
+            // Una se queda sin stock: tampoco debe gastar un número.
+            $this->abastecer($ana, $producto->id, 4);
+
+            $salidas = $this->aLaVez($producto->id, [[$ana, (string) Str::uuid()], [$luis, (string) Str::uuid()], [$ana, (string) Str::uuid()], [$luis, (string) Str::uuid()], [$ana, (string) Str::uuid()]], 'boleta');
+
+            $this->assertCount(1, array_keys($salidas, 'agotado', true), implode(' | ', $salidas));
+            $this->assertSame([1, 2, 3, 4], DB::table('comprobantes')->orderBy('correlativo')->pluck('correlativo')->all());
+            $this->assertSame(4, DB::table('comprobantes')->distinct()->count('venta_id'));
+            $this->assertSame(4, (int) DB::table('series')->where('serie', 'B001')->value('ultimo_correlativo'));
+        } finally {
+            foreach (['comprobante_eventos', 'comprobantes', 'series', 'conexiones_facturacion', 'movimientos_caja', 'venta_pagos', 'venta_detalles', 'ventas', 'sesiones_caja', 'movimientos_stock', 'existencias', 'productos', 'auditorias'] as $tabla) {
+                DB::table($tabla)->delete();
+            }
+
+            DB::table('empresa')->update(['sincronizada_at' => null]);
+            $segunda->delete();
+            DB::table('users')->whereIn('id', [$ana->id, $luis->id])->delete();
+        }
+    }
+
     private function abastecer(User $usuario, int $producto, int $cantidad = 1): void
     {
         app(RegistrarMovimiento::class)->entrada($usuario, $this->principal(), Producto::query()->whereKey($producto)->firstOrFail(), Cantidad::de($cantidad), '1', 'Prueba');
@@ -69,13 +101,13 @@ class VentasSimultaneasTest extends TestCase
      * @param  list<array{User, string}>  $envios
      * @return list<string>
      */
-    private function aLaVez(int $producto, array $envios): array
+    private function aLaVez(int $producto, array $envios, string $documento = 'nota'): array
     {
-        $resultados = Process::pool(function (Pool $pool) use ($producto, $envios): void {
+        $resultados = Process::pool(function (Pool $pool) use ($producto, $envios, $documento): void {
             foreach ($envios as [$usuario, $uuid]) {
                 $pool->path(base_path())
-                    ->env(['APP_ENV' => 'testing', 'DB_DATABASE' => DB::connection()->getDatabaseName()])
-                    ->command([PHP_BINARY, 'tests/Soporte/venta_simultanea.php', (string) $usuario->id, (string) $producto, $uuid]);
+                    ->env(['APP_ENV' => 'testing', 'QUEUE_CONNECTION' => 'null', 'DB_DATABASE' => DB::connection()->getDatabaseName()])
+                    ->command([PHP_BINARY, 'tests/Soporte/venta_simultanea.php', (string) $usuario->id, (string) $producto, $uuid, $documento]);
             }
         })->start()->wait();
 

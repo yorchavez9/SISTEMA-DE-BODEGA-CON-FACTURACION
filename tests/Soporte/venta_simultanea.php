@@ -2,11 +2,12 @@
 
 /*
  * Lo ejecuta VentasSimultaneasTest en varios procesos a la vez.
- * Uso: php venta_simultanea.php usuario producto uuid
+ * Uso: php venta_simultanea.php usuario producto uuid [boleta]
  */
 
 use App\Models\User;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Inventario\Exceptions\StockInsuficiente;
@@ -22,9 +23,10 @@ require __DIR__.'/../../vendor/autoload.php';
 (require __DIR__.'/../../bootstrap/app.php')->make(Kernel::class)->bootstrap();
 
 [, $usuario, $producto, $uuid] = $argv;
+$boleta = ($argv[4] ?? '') === 'boleta';
 
 $linea = new LineaVenta(Producto::query()->findOrFail($producto), null, Cantidad::de(1), Dinero::cero(), '18.00', '0.50');
-$datos = new DatosVenta($uuid, DocumentoVenta::Nota, null, null, '18.00', [$linea], [
+$datos = new DatosVenta($uuid, $boleta ? DocumentoVenta::Boleta : DocumentoVenta::Nota, $boleta ? ModoEnvioBoletas::Individual : null, null, '18.00', [$linea], [
     ['metodo' => MetodoPago::query()->where('nombre', 'Efectivo')->firstOrFail(), 'recibido' => $linea->total, 'referencia' => null],
 ], null);
 

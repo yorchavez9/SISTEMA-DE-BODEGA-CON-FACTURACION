@@ -51,6 +51,7 @@ type Panel = {
 type DashboardProps = {
     cola: { activa: boolean; ultimo_latido: string | null } | null;
     panel: Panel | null;
+    sin_respaldo: boolean;
 };
 
 function Aviso({
@@ -106,7 +107,11 @@ function MasVendidos({
     );
 }
 
-export default function Dashboard({ cola, panel }: DashboardProps) {
+export default function Dashboard({
+    cola,
+    panel,
+    sin_respaldo,
+}: DashboardProps) {
     const { user } = usePage().props.auth;
     const puede = usePermisos();
     const vacio = 'text-sm text-muted-foreground';
@@ -137,6 +142,9 @@ export default function Dashboard({ cola, panel }: DashboardProps) {
                         <Aviso
                             texto={`Los procesos en segundo plano están detenidos: no se envían comprobantes. ${cola.ultimo_latido ? `Última actividad: ${formatearFecha(cola.ultimo_latido)}.` : ''}`}
                         />
+                    )}
+                    {sin_respaldo && (
+                        <Aviso texto="No hay una copia de seguridad reciente. Avisa a quien administra el servidor." />
                     )}
                     {!!panel?.comprobantes && (
                         <Aviso

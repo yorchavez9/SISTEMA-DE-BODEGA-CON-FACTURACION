@@ -3,6 +3,7 @@
 namespace App\Modules\Facturacion\Models;
 
 use App\Modules\Facturacion\Enums\Entorno;
+use App\Support\Credencial;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -47,8 +48,8 @@ class ConexionFacturacion extends Model
     protected function casts(): array
     {
         return [
-            'api_key' => 'encrypted',
-            'api_secret' => 'encrypted',
+            'api_key' => Credencial::class,
+            'api_secret' => Credencial::class,
             'entorno' => Entorno::class,
             'verificada_at' => 'immutable_datetime',
             'pausada_at' => 'immutable_datetime',

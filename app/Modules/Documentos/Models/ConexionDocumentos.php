@@ -2,6 +2,7 @@
 
 namespace App\Modules\Documentos\Models;
 
+use App\Support\Credencial;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -29,7 +30,7 @@ class ConexionDocumentos extends Model
     protected function casts(): array
     {
         return [
-            'token' => 'encrypted',
+            'token' => Credencial::class,
             'verificada_at' => 'immutable_datetime',
         ];
     }

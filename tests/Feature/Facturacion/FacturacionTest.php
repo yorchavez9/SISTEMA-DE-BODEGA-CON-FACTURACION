@@ -139,6 +139,42 @@ class FacturacionTest extends TestCase
         $this->assertSame([1, 2], array_column($this->api->documentos, 'correlativo'));
     }
 
+    public function test_diez_ventas_con_la_api_caida_salen_despues_sin_duplicados(): void
+    {
+        // La mitad llegó a la API aunque aquí no se supo; la otra mitad, no.
+        $this->api->fallas = [...array_fill(0, 5, 'timeout_despues'), ...array_fill(0, 5, 'timeout_antes')];
+
+        foreach (range(1, 10) as $venta) {
+            $this->boleta();
+        }
+
+        $this->assertDatabaseCount('ventas', 10);
+        $this->assertSame(0, Comprobante::query()->where('estado', 'aceptado')->count());
+
+        foreach ([1, 2, 5, 10] as $minutos) {
+            $this->avanzar($minutos);
+        }
+
+        $this->assertSame(10, Comprobante::query()->where('estado', 'aceptado')->count());
+        $numeros = array_column($this->api->documentos, 'correlativo');
+        sort($numeros);
+        $this->assertSame(range(1, 10), $numeros);
+    }
+
+    public function test_la_bandeja_busca_por_numero_venta_y_cliente(): void
+    {
+        $cliente = Cliente::query()->create(['tipo_doc' => '1', 'num_doc' => '45678912', 'nombre' => 'ROSA DIAZ']);
+        $this->boleta();
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'cliente_id' => $cliente->id]);
+        $this->actingAs($this->usuarioConRol(RolBase::Administrador));
+        $encuentra = fn (string $texto, int $cantidad) => $this->get('/comprobantes?buscar='.$texto)
+            ->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('comprobantes.data', $cantidad));
+
+        foreach (['B001-2' => 1, 'b001-00000002' => 1, 'B001' => 2, 'B001-9' => 0, '2' => 1, 'rosa' => 1, '45678912' => 1, '45678913' => 0] as $texto => $cantidad) {
+            $encuentra((string) $texto, $cantidad);
+        }
+    }
+
     public function test_un_proceso_interrumpido_se_retoma_consultando(): void
     {
         $this->boleta();

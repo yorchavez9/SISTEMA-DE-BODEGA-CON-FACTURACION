@@ -227,7 +227,7 @@ class Tramites
         $estados = array_column($documentos, 'estado_sunat', 'id');
         $sinRespuesta = [];
 
-        foreach ($resumen->comprobantes()->where('estado', EstadoComprobante::Enviado)->get() as $boleta) {
+        foreach ($resumen->comprobantes()->with('venta')->where('estado', EstadoComprobante::Enviado)->get() as $boleta) {
             $deBoleta = EstadoComprobante::deApi($estados[$boleta->api_id] ?? null);
 
             if (in_array($deBoleta, [EstadoComprobante::Aceptado, EstadoComprobante::Rechazado], true)) {

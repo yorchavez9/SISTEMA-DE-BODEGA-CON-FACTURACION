@@ -26,6 +26,13 @@ class FiadoController extends Controller
         $buscar = $request->string('buscar')->trim()->toString();
         $hoy = today()->toDateString();
         $deuda = Venta::query()->where('saldo', '>', 0);
+        $clientes = Cliente::query()
+            ->buscar($buscar)
+            ->whereIn('id', (clone $deuda)->select('cliente_id'))
+            ->orderBy('nombre')->orderBy('id')
+            ->paginate(20)
+            ->withQueryString();
+        $porCliente = (clone $deuda)->with('sucursal')->whereIn('cliente_id', $clientes->pluck('id'))->orderBy('id')->get()->groupBy('cliente_id');
 
         return Inertia::render('ventas/fiados', [
             'filtros' => ['buscar' => $buscar],
@@ -34,14 +41,9 @@ class FiadoController extends Controller
                 'vencido' => (string) Dinero::de((string) (clone $deuda)->where('vence_el', '<', $hoy)->sum('saldo')),
             ],
             'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get(['id', 'nombre', 'requiere_referencia']),
-            'clientes' => Cliente::query()
-                ->buscar($buscar)
-                ->whereIn('id', (clone $deuda)->select('cliente_id'))
-                ->orderBy('nombre')->orderBy('id')
-                ->paginate(20)
-                ->withQueryString()
-                ->through(function (Cliente $cliente) use ($hoy): array {
-                    $ventas = Venta::query()->with('sucursal')->where('cliente_id', $cliente->id)->where('saldo', '>', 0)->orderBy('id')->get();
+            'clientes' => $clientes
+                ->through(function (Cliente $cliente) use ($hoy, $porCliente): array {
+                    $ventas = $porCliente->get($cliente->id, collect());
 
                     return [
                         ...$cliente->only(['id', 'nombre', 'telefono', 'limite_credito']),

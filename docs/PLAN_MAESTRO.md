@@ -970,6 +970,14 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Validaciones:** los escenarios de la sección 15.
 - **Aceptación:** sin fallos críticos abiertos y restauración comprobada.
 - **Resultado:** versión candidata.
+- **Ajustes al implementar (2026-12-21):**
+  - **Volumen:** medido con 5 000 productos, 110 000 ventas y 330 000 movimientos (un año de unas 300 ventas diarias). Se rehicieron la lista inicial del POS, la búsqueda de comprobantes, Fiados y los reportes de ventas e inventario, y se agregaron índices. Los reportes de un año completo son lo más lento: 2 a 3 segundos.
+  - **Búsqueda de comprobantes:** usa un solo criterio según lo escrito: serie y número, número suelto (menos de 8 cifras) o cliente.
+  - **Copias:** `respaldo:crear` (diaria, 02:00) y `respaldo:restaurar`, hechos con mysqldump porque `spatie/laravel-backup` exige PHP 8.4. Guía en `docs/RESPALDOS.md`. Falta elegir una carpeta fuera del servidor (Fase 12).
+  - **Seguridad:** cabeceras contra incrustación en otras webs, y una prueba que falla si una ruta nueva queda sin permiso. Si cambia `APP_KEY`, las credenciales se vuelven a escribir en vez de bloquear la pantalla.
+  - **Concurrencia:** boletas simultáneas no repiten ni saltan números.
+  - **Accesibilidad:** revisión automática WCAG 2.1 AA de 23 pantallas, cinco formularios y el cobro. No sustituye una prueba con lector de pantalla.
+  - Los recorridos de navegador se hicieron con guiones temporales que no forman parte del repositorio.
 
 ### Fase 12. Producción y despliegue
 - **Objetivo:** salida controlada.

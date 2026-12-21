@@ -3,6 +3,7 @@
 namespace App\Modules\Facturacion\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Configuracion\Models\Serie;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Facturacion\Actions\AtenderComprobante;
 use App\Modules\Facturacion\Enums\EstadoComprobante;
@@ -18,8 +19,10 @@ use App\Modules\Facturacion\Services\Tramites;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
 use App\Modules\Terceros\Enums\TipoDocumento;
+use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Terceros\Services\ReglasDeDocumento;
 use App\Modules\Ventas\Models\Devolucion;
+use App\Modules\Ventas\Models\Venta;
 use App\Support\Opciones;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -214,14 +217,22 @@ class BandejaController extends Controller
      */
     private function buscar(Builder $grupo, string $texto): void
     {
-        [$serie, $numero] = [...explode('-', $texto, 2), ''];
+        // Un solo criterio por búsqueda: combinarlos obliga a recorrer todos los comprobantes.
+        match (true) {
+            preg_match('/^([a-z][a-z0-9]{3})(?:-(\d+))?$/i', $texto, $partes) === 1 && ($this->esSerie($partes[1]) || isset($partes[2])) => $grupo
+                ->where('serie', $partes[1])
+                ->when($partes[2] ?? null, fn (Builder $consulta, string $numero) => $consulta->where('correlativo', (int) $numero)),
+            // Más corto que un DNI: es un número de comprobante o de venta.
+            ctype_digit($texto) && strlen($texto) < 8 => $grupo
+                ->where(fn (Builder $numero) => $numero->whereIn('serie', Serie::query()->distinct()->pluck('serie'))->where('correlativo', (int) $texto))
+                ->orWhere('venta_id', (int) $texto),
+            default => $grupo->whereIn('venta_id', Venta::query()->select('id')->whereIn('cliente_id', Cliente::query()->select('id')->buscar($texto))),
+        };
+    }
 
-        $grupo
-            ->where(fn ($exacto) => $exacto
-                ->where('serie', $serie)
-                ->when(ctype_digit($numero), fn ($consulta) => $consulta->where('correlativo', (int) $numero)))
-            ->when(ctype_digit($texto), fn ($consulta) => $consulta->orWhere('correlativo', (int) $texto)->orWhere('venta_id', (int) $texto))
-            ->orWhereHas('venta.cliente', fn ($cliente) => $cliente->buscar($texto));
+    private function esSerie(string $texto): bool
+    {
+        return Serie::query()->where('serie', $texto)->exists();
     }
 
     /** @return array<string, mixed> */
