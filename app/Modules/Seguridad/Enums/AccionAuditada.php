@@ -49,6 +49,9 @@ enum AccionAuditada: string
     case DeudaAnteriorCargada = 'deuda_anterior.cargada';
     case DeudaAnteriorAnulada = 'deuda_anterior.anulada';
     case DatosImportados = 'datos.importados';
+    case ConteoAbierto = 'conteo.abierto';
+    case ConteoAplicado = 'conteo.aplicado';
+    case ConteoCancelado = 'conteo.cancelado';
     case ComprobanteReintentado = 'comprobante.reintentado';
     case ComprobanteEnviado = 'comprobante.enviado';
     case ResumenGenerado = 'resumen.generado';
@@ -102,6 +105,9 @@ enum AccionAuditada: string
             self::DeudaAnteriorCargada => 'Deuda anterior cargada',
             self::DeudaAnteriorAnulada => 'Deuda anterior anulada',
             self::DatosImportados => 'Datos importados desde Excel',
+            self::ConteoAbierto => 'Conteo físico iniciado',
+            self::ConteoAplicado => 'Conteo físico aplicado',
+            self::ConteoCancelado => 'Conteo físico cancelado',
             self::ComprobanteReintentado => 'Comprobante corregido o reintentado',
             self::ComprobanteEnviado => 'Boleta enviada sin esperar el resumen',
             self::ResumenGenerado => 'Resumen diario generado',

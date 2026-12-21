@@ -3,6 +3,7 @@
 use App\Http\Middleware\ConservarAvisos;
 use App\Modules\Catalogo\Http\Controllers\CategoriaController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
+use App\Modules\Inventario\Http\Controllers\ConteoController;
 use App\Modules\Inventario\Http\Controllers\InventarioController;
 use App\Modules\Inventario\Http\Controllers\TransferenciaController;
 use App\Modules\Seguridad\Enums\Permiso;
@@ -32,6 +33,12 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:'.Permiso::InventarioMover->value)->group(function () {
         Route::post('inventario/{producto}/movimientos', [InventarioController::class, 'mover'])->name('inventario.mover');
+        Route::get('conteos', [ConteoController::class, 'index'])->name('conteos.index');
+        Route::post('conteos', [ConteoController::class, 'store'])->name('conteos.store');
+        Route::get('conteos/{conteo}', [ConteoController::class, 'show'])->whereNumber('conteo')->name('conteos.show');
+        Route::put('conteos/{conteo}/lineas', [ConteoController::class, 'anotar'])->whereNumber('conteo')->middleware(ConservarAvisos::class)->name('conteos.anotar');
+        Route::post('conteos/{conteo}/aplicar', [ConteoController::class, 'aplicar'])->whereNumber('conteo')->name('conteos.aplicar');
+        Route::post('conteos/{conteo}/cancelar', [ConteoController::class, 'cancelar'])->whereNumber('conteo')->name('conteos.cancelar');
         Route::put('inventario/{producto}/limites', [InventarioController::class, 'limites'])->name('inventario.limites');
     });
 
