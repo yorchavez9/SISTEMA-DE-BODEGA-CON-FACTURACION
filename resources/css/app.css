@@ -165,7 +165,7 @@
     --popover-foreground: oklch(0.21 0.006 55);
 
     --primary: oklch(0.742 0.179 53.8);
-    --primary-foreground: oklch(0.2 0.03 50);
+    --primary-foreground: oklch(1 0 0);
     /* El verde como texto sobre fondos teñidos: legible en letra chica. */
     --primary-texto: oklch(0.52 0.15 48);
     /* Al pasar el cursor el acento gana contraste, no lo pierde. */
@@ -218,7 +218,7 @@
     --popover-foreground: oklch(0.955 0.003 55);
 
     --primary: oklch(0.742 0.179 53.8);
-    --primary-foreground: oklch(0.17 0.004 55);
+    --primary-foreground: oklch(1 0 0);
     --primary-texto: oklch(0.8 0.14 60);
     --primary-hover: oklch(0.78 0.16 56);
     --secondary: oklch(0.245 0.005 55);
