@@ -6,6 +6,8 @@ use App\Modules\Catalogo\Enums\AfectacionIgv;
 use App\Modules\Catalogo\Models\CodigoBarras;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\UnidadMedida;
+use App\Support\Cantidad;
+use App\Support\Dinero;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -14,6 +16,8 @@ use Illuminate\Validation\Validator;
 class GuardarProductoRequest extends FormRequest
 {
     public const string FORMATO_CODIGO = 'regex:/^[A-Za-z0-9.\-]+$/D';
+
+    public const int ESCALAS = 4;
 
     public const array PRECIO = ['required', 'decimal:0,2', 'min:0.01', 'max:999999.99'];
 
@@ -47,6 +51,9 @@ class GuardarProductoRequest extends FormRequest
             'presentaciones.*.factor' => ['required', 'decimal:0,3', 'gt:0', 'max:99999'],
             'presentaciones.*.precio_venta' => self::PRECIO,
             'presentaciones.*.codigo' => ['nullable', 'string', 'max:50', self::FORMATO_CODIGO],
+            'escalas' => ['sometimes', 'array', 'list', 'max:'.self::ESCALAS],
+            'escalas.*.desde' => ['required', 'decimal:0,3', 'gt:1', 'max:99999', 'distinct'],
+            'escalas.*.precio' => self::PRECIO,
         ];
     }
 
@@ -61,6 +68,9 @@ class GuardarProductoRequest extends FormRequest
             'codigos.*.regex' => $formato,
             'presentaciones.*.codigo.regex' => $formato,
             'presentaciones.*.nombre.distinct' => 'Hay dos presentaciones con este nombre.',
+            'escalas.max' => 'Usa como máximo '.self::ESCALAS.' precios por cantidad.',
+            'escalas.*.desde.gt' => 'Desde 2 en adelante: con 1 rige el precio normal.',
+            'escalas.*.desde.distinct' => 'Hay dos precios para la misma cantidad.',
         ];
     }
 
@@ -74,6 +84,7 @@ class GuardarProductoRequest extends FormRequest
 
             $this->comprobarCodigos($validador);
             $this->comprobarFactores($validador);
+            $this->comprobarEscalas($validador);
         }];
     }
 
@@ -121,6 +132,32 @@ class GuardarProductoRequest extends FormRequest
     {
         return CodigoBarras::query()->where('codigo', $codigo)->where('producto_id', '!=', $this->idPropio())->exists()
             || Producto::query()->where('codigo_interno', $codigo)->whereKeyNot($this->idPropio())->exists();
+    }
+
+    /**
+     * Más cantidad, menos precio: cada tramo más barato que el anterior y que
+     * el precio normal. Si no, el cliente pagaría más por llevar más.
+     */
+    private function comprobarEscalas(Validator $validador): void
+    {
+        $escalas = collect($this->array('escalas'))->map(fn (array $escala, int $indice): array => [...$escala, 'indice' => $indice])
+            ->sortBy(fn (array $escala): float => (float) $escala['desde'])->values();
+        $decimales = UnidadMedida::query()->findOrFail($this->integer('unidad_id'))->permite_decimales;
+        $anterior = Dinero::de($this->string('precio_venta')->toString());
+
+        foreach ($escalas as $escala) {
+            if (! $decimales && ! Cantidad::de((string) $escala['desde'])->esEntera()) {
+                $validador->errors()->add("escalas.{$escala['indice']}.desde", 'La unidad del producto no admite decimales.');
+            }
+
+            $precio = Dinero::de((string) $escala['precio']);
+
+            if (! $anterior->esMayorQue($precio)) {
+                $validador->errors()->add("escalas.{$escala['indice']}.precio", "Debe ser menor que S/ {$anterior}, el precio con menos cantidad.");
+            }
+
+            $anterior = $precio;
+        }
     }
 
     private function comprobarFactores(Validator $validador): void

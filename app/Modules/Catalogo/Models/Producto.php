@@ -5,9 +5,11 @@ namespace App\Modules\Catalogo\Models;
 use App\Modules\Catalogo\Enums\AfectacionIgv;
 use App\Modules\Inventario\Models\Existencia;
 use App\Modules\Inventario\Models\MovimientoStock;
+use App\Support\Cantidad;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Categoria|null $categoria
  * @property-read Marca|null $marca
  * @property-read UnidadMedida $unidad
+ * @property-read Collection<int, PrecioCantidad> $escalas
  */
 #[Fillable([
     'codigo_interno', 'nombre', 'categoria_id', 'marca_id', 'unidad_id', 'tip_afe_igv', 'afecto_icbper',
@@ -64,6 +67,29 @@ class Producto extends Model
     public function codigos(): HasMany
     {
         return $this->hasMany(CodigoBarras::class);
+    }
+
+    /** @return HasMany<PrecioCantidad, $this> */
+    public function escalas(): HasMany
+    {
+        return $this->hasMany(PrecioCantidad::class)->orderBy('desde');
+    }
+
+    /**
+     * Precio por unidad base para esa cantidad en una línea: el del tramo más
+     * alto que alcanza, o el normal. El carrito aplica la misma regla.
+     */
+    public function precioPara(Cantidad $cantidad): string
+    {
+        // Sin guardar todavía no tiene tramos: no hay nada que consultar.
+        if (! $this->exists) {
+            return $this->precio_venta;
+        }
+
+        return $this->escalas
+            ->filter(fn (PrecioCantidad $escala): bool => ! Cantidad::de($escala->desde)->esMayorQue($cantidad))
+            ->sortByDesc(fn (PrecioCantidad $escala): string => $escala->desde)
+            ->first()->precio ?? $this->precio_venta;
     }
 
     /** @return HasMany<Existencia, $this> */

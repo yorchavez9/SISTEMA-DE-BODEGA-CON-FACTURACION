@@ -8,6 +8,8 @@ export type PresentacionPos = {
     precio: string;
 };
 
+export type Escala = { desde: string; precio: string };
+
 export type ProductoPos = {
     id: number;
     codigo_interno: string;
@@ -16,6 +18,8 @@ export type ProductoPos = {
     unidad: string;
     decimales: boolean;
     precio: string;
+    /** Precios por cantidad en la unidad base, de menor a mayor cantidad. */
+    escalas: Escala[];
     disponible: string;
     otras: { sucursal: string; cantidad: string }[];
     presentaciones: PresentacionPos[];
@@ -77,8 +81,43 @@ const aMilesimas = (cantidad: string) => Math.round(Number(cantidad) * 1000);
 export const presentacionDe = ({ producto, presentacion_id }: Linea) =>
     producto.presentaciones.find(({ id }) => id === presentacion_id) ?? null;
 
+/**
+ * Tramo que alcanza la línea: el de mayor cantidad que no la supera. Solo en
+ * la unidad base. Es la misma regla que aplica el servidor.
+ */
+export function escalaDe(linea: Linea): Escala | null {
+    if (linea.presentacion_id !== null) {
+        return null;
+    }
+
+    const cantidad = aMilesimas(linea.cantidad);
+
+    return (
+        linea.producto.escalas
+            .filter(({ desde }) => aMilesimas(desde) <= cantidad)
+            .at(-1) ?? null
+    );
+}
+
+/** El próximo tramo que se alcanzaría llevando más, para sugerirlo. */
+export function siguienteEscala(linea: Linea): Escala | null {
+    if (linea.presentacion_id !== null) {
+        return null;
+    }
+
+    const cantidad = aMilesimas(linea.cantidad);
+
+    return (
+        linea.producto.escalas.find(
+            ({ desde }) => aMilesimas(desde) > cantidad,
+        ) ?? null
+    );
+}
+
 export const precioDe = (linea: Linea) =>
-    presentacionDe(linea)?.precio ?? linea.producto.precio;
+    presentacionDe(linea)?.precio ??
+    escalaDe(linea)?.precio ??
+    linea.producto.precio;
 
 export const brutoDe = (linea: Linea) =>
     Math.round(

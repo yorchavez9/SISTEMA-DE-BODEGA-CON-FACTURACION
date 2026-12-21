@@ -11,7 +11,7 @@ import { Paginacion } from '@/components/shared/paginacion';
 import { Button } from '@/components/ui/button';
 import { useModal } from '@/hooks/use-modal';
 import { usePermisos } from '@/hooks/use-permisos';
-import { formatearSoles } from '@/lib/formato';
+import { formatearCantidad, formatearSoles } from '@/lib/formato';
 import { index } from '@/routes/productos';
 import type { Paginado } from '@/types/paginacion';
 import { FormularioEtiquetas } from './formulario-etiquetas';
@@ -75,7 +75,20 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
         {
             clave: 'precio',
             titulo: 'Precio',
-            celda: (fila) => formatearSoles(fila.precio_venta),
+            celda: (fila) => (
+                <>
+                    {formatearSoles(fila.precio_venta)}
+                    {fila.escalas.map(({ desde, precio }) => (
+                        <span
+                            key={desde}
+                            className="block text-xs text-muted-foreground"
+                        >
+                            {formatearCantidad(desde)}+ a{' '}
+                            {formatearSoles(precio)}
+                        </span>
+                    ))}
+                </>
+            ),
             numerica: true,
         },
     ];

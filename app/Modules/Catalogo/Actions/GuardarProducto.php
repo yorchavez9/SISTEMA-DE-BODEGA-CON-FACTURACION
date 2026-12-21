@@ -6,10 +6,12 @@ use App\Models\User;
 use App\Modules\Catalogo\Exceptions\CatalogoInvalido;
 use App\Modules\Catalogo\Models\CodigoBarras;
 use App\Modules\Catalogo\Models\Marca;
+use App\Modules\Catalogo\Models\PrecioCantidad;
 use App\Modules\Catalogo\Models\Presentacion;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
+use App\Support\Cantidad;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,7 +29,7 @@ class GuardarProducto
             $producto = $esNuevo ? new Producto : Producto::query()->lockForUpdate()->findOrFail($producto->id);
             $antes = $esNuevo ? [] : $this->ficha($producto);
 
-            $producto->fill(Arr::except($datos, ['codigos', 'presentaciones', 'marca', 'codigo_interno']));
+            $producto->fill(Arr::except($datos, ['codigos', 'presentaciones', 'escalas', 'marca', 'codigo_interno']));
             $producto->marca_id = filled($datos['marca'] ?? null)
                 ? Marca::query()->firstOrCreate(['nombre' => $datos['marca']])->id
                 : null;
@@ -47,6 +49,12 @@ class GuardarProducto
             }
 
             $this->sincronizar($producto, $datos['codigos'], $producto->es_servicio ? [] : $datos['presentaciones']);
+
+            // La carga desde Excel no los toca: solo se cambian si vienen.
+            if (array_key_exists('escalas', $datos)) {
+                $producto->escalas()->delete();
+                $producto->escalas()->createMany($datos['escalas']);
+            }
 
             $despues = $this->ficha($producto);
 
@@ -103,7 +111,7 @@ class GuardarProducto
     /** @return array<string, mixed> Con nombres en vez de IDs, para el historial. */
     private function ficha(Producto $producto): array
     {
-        $producto = Producto::query()->with(['categoria.padre', 'marca', 'unidad', 'codigos', 'presentaciones'])->findOrFail($producto->id);
+        $producto = Producto::query()->with(['categoria.padre', 'marca', 'unidad', 'codigos', 'presentaciones', 'escalas'])->findOrFail($producto->id);
 
         return [
             ...$producto->only(['codigo_interno', 'nombre', 'precio_venta', 'afecto_icbper', 'es_servicio', 'activo']),
@@ -114,6 +122,9 @@ class GuardarProducto
             'codigos' => $producto->codigos->pluck('codigo')->sort()->implode(', '),
             'presentaciones' => $producto->presentaciones->sortBy('id')
                 ->map(fn (Presentacion $presentacion): string => "{$presentacion->nombre} (x{$presentacion->factor}, S/ {$presentacion->precio_venta})")
+                ->implode(', '),
+            'precios_por_cantidad' => $producto->escalas
+                ->map(fn (PrecioCantidad $escala): string => 'desde '.Cantidad::de($escala->desde)->legible().": S/ {$escala->precio}")
                 ->implode(', '),
         ];
     }

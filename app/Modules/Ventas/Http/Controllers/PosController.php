@@ -106,6 +106,7 @@ class PosController extends Controller
             ->with([
                 'unidad',
                 'presentaciones',
+                'escalas',
                 'codigos' => fn ($codigos) => $codigos->where('codigo', $texto),
                 'existencias',
             ])
@@ -135,6 +136,7 @@ class PosController extends Controller
             'unidad' => $producto->unidad->nombre,
             'decimales' => $producto->unidad->permite_decimales,
             'precio' => $producto->precio_venta,
+            'escalas' => $producto->escalas->map->only(['desde', 'precio'])->values(),
             'disponible' => $producto->existencias->firstWhere('sucursal_id', $sucursal->id)->cantidad ?? '0.000',
             'otras' => $producto->existencias
                 ->filter(fn ($existencia): bool => $existencia->sucursal_id !== $sucursal->id && (float) $existencia->cantidad > 0 && $sucursales->has($existencia->sucursal_id))

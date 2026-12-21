@@ -34,6 +34,7 @@ export type Producto = {
     es_servicio: boolean;
     activo: boolean;
     codigos: string[];
+    escalas: { desde: string; precio: string }[];
     presentaciones: Presentacion[];
 };
 
@@ -78,6 +79,10 @@ export function FormularioProducto({
         es_servicio: producto?.es_servicio ?? false,
         activo: producto?.activo ?? true,
         codigos: producto?.codigos ?? [],
+        escalas: (producto?.escalas ?? []).map(({ desde, precio }) => ({
+            desde: String(Number(desde)),
+            precio,
+        })),
         presentaciones: (producto?.presentaciones ?? []).map((fila) => ({
             id: fila.id as number | null,
             nombre: fila.nombre,
@@ -98,6 +103,19 @@ export function FormularioProducto({
         setData(
             'presentaciones',
             data.presentaciones.map((fila, indice) =>
+                indice === posicion ? { ...fila, ...cambio } : fila,
+            ),
+        );
+        form.clearErrors();
+    };
+
+    const cambiarEscala = (
+        posicion: number,
+        cambio: Partial<(typeof data.escalas)[number]>,
+    ) => {
+        setData(
+            'escalas',
+            data.escalas.map((fila, indice) =>
                 indice === posicion ? { ...fila, ...cambio } : fila,
             ),
         );
@@ -278,6 +296,88 @@ export function FormularioProducto({
             >
                 <Plus /> Agregar código
             </Button>
+
+            <Titulo
+                texto="Precios por cantidad"
+                ayuda="Al vender por unidad: desde esa cantidad, cada una cuesta menos. Por ejemplo, desde 6, a S/ 2.30 cada una."
+            />
+            {data.escalas.map((fila, indice) => (
+                <div
+                    key={indice}
+                    className="grid grid-cols-[1fr_1fr_auto] items-start gap-3"
+                >
+                    <Campo
+                        id={`escala-${indice}-desde`}
+                        etiqueta="Desde (cantidad)"
+                        error={errores[`escalas.${indice}.desde`]}
+                    >
+                        <Input
+                            id={`escala-${indice}-desde`}
+                            type="number"
+                            min="2"
+                            step="any"
+                            value={fila.desde}
+                            onChange={(e) =>
+                                cambiarEscala(indice, { desde: e.target.value })
+                            }
+                            placeholder="6"
+                            required
+                        />
+                    </Campo>
+                    <Campo
+                        id={`escala-${indice}-precio`}
+                        etiqueta="Precio c/u (S/)"
+                        error={errores[`escalas.${indice}.precio`]}
+                    >
+                        <Input
+                            id={`escala-${indice}-precio`}
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={fila.precio}
+                            onChange={(e) =>
+                                cambiarEscala(indice, {
+                                    precio: e.target.value,
+                                })
+                            }
+                            required
+                        />
+                    </Campo>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="mt-6"
+                        aria-label={`Quitar el precio por cantidad ${indice + 1}`}
+                        onClick={() =>
+                            setData(
+                                'escalas',
+                                data.escalas.filter(
+                                    (_, posicion) => posicion !== indice,
+                                ),
+                            )
+                        }
+                    >
+                        <X />
+                    </Button>
+                </div>
+            ))}
+            <InputError message={errores.escalas} />
+            {data.escalas.length < 4 && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                        setData('escalas', [
+                            ...data.escalas,
+                            { desde: '', precio: '' },
+                        ])
+                    }
+                >
+                    <Plus /> Agregar precio por cantidad
+                </Button>
+            )}
 
             {!data.es_servicio && (
                 <>

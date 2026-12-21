@@ -140,7 +140,7 @@ class RegistrarVentaRequest extends FormRequest
     /** @return list<LineaVenta> */
     private function lineas(string $igvTasa): array
     {
-        $productos = Producto::query()->with(['unidad', 'presentaciones.unidad'])
+        $productos = Producto::query()->with(['unidad', 'presentaciones.unidad', 'escalas'])
             ->findMany(array_column($this->array('lineas'), 'producto_id'))->keyBy('id');
         $tope = Configuracion::descuentoMaximo();
 

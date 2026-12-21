@@ -28,7 +28,7 @@ import { FormularioCliente } from '@/components/terceros/formulario-cliente';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { usePermisos } from '@/hooks/use-permisos';
-import { formatearSoles } from '@/lib/formato';
+import { formatearCantidad, formatearSoles } from '@/lib/formato';
 import { ErrorHttp, pedir } from '@/lib/http';
 import { imprimir } from '@/lib/imprimir';
 import { cn } from '@/lib/utils';
@@ -46,6 +46,8 @@ import {
     faltaStock,
     paraEnviar,
     precioDe,
+    escalaDe,
+    siguienteEscala,
     presentacionDe,
     reconstruir,
     totalCarrito,
@@ -96,6 +98,20 @@ const avisar = (error: unknown) =>
 const sinCambios = () => () => {};
 
 /** El carrito se guarda en el navegador, así que no se dibuja en el servidor. */
+/** Cuánto llevar para el siguiente precio por cantidad: ayuda a vender más. */
+function Sugerencia({ linea }: { linea: Linea }) {
+    const escala = siguienteEscala(linea);
+
+    return (
+        escala && (
+            <span className="block text-xs font-medium text-primary">
+                Desde {formatearCantidad(escala.desde)}:{' '}
+                {formatearSoles(escala.precio)} c/u
+            </span>
+        )
+    );
+}
+
 export default function Pos(props: Props) {
     const enNavegador = useSyncExternalStore(
         sinCambios,
@@ -472,9 +488,11 @@ function PantallaDeVenta({
                                         {presentacionDe(linea)?.nombre ??
                                             linea.producto.unidad}{' '}
                                         · {formatearSoles(precioDe(linea))}
+                                        {escalaDe(linea) && ' por cantidad'}
                                         {Number(linea.descuento) > 0 &&
                                             ` · −${formatearSoles(linea.descuento)}`}
                                     </span>
+                                    <Sugerencia linea={linea} />
                                 </button>
                                 <div className="flex items-center">
                                     <Button

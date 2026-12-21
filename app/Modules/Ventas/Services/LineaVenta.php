@@ -46,7 +46,7 @@ final readonly class LineaVenta
         string $igvTasa,
         string $tarifaIcbper,
     ) {
-        $this->precio = $presentacion->precio_venta ?? $producto->precio_venta;
+        $this->precio = $presentacion->precio_venta ?? $producto->precioPara($cantidad);
         $this->factor = $presentacion->factor ?? '1.000';
         $this->unidades = Cantidad::de($cantidad->decimal()->multipliedBy($this->factor));
         $this->bruto = $cantidad->importe($this->precio);

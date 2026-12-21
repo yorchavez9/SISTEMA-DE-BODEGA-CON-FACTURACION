@@ -249,8 +249,16 @@ function Tarjeta({
                     {producto.nombre}
                 </span>
                 <span className="flex w-full flex-wrap items-end justify-between gap-x-2">
-                    <span className="text-lg font-semibold tabular-nums">
-                        {formatearSoles(producto.precio)}
+                    <span className="flex flex-col">
+                        <span className="text-lg font-semibold tabular-nums">
+                            {formatearSoles(producto.precio)}
+                        </span>
+                        {producto.escalas[0] && (
+                            <span className="text-xs font-medium text-primary">
+                                {formatearCantidad(producto.escalas[0].desde)}+
+                                a {formatearSoles(producto.escalas[0].precio)}
+                            </span>
+                        )}
                     </span>
                     <span
                         className={cn(

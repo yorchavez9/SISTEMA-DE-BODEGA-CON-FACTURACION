@@ -30,7 +30,7 @@ class ProductoController extends Controller
         return Inertia::render('catalogo/productos', [
             'filtros' => ['buscar' => $buscar, 'categoria' => (string) $categoria, 'estado' => $estado],
             'productos' => Producto::query()
-                ->with(['categoria.padre', 'marca', 'unidad', 'codigos', 'presentaciones'])
+                ->with(['categoria.padre', 'marca', 'unidad', 'codigos', 'presentaciones', 'escalas'])
                 ->buscar($buscar)
                 ->when($categoria > 0, fn ($consulta) => $consulta->whereIn('categoria_id', Categoria::query()
                     ->where('id', $categoria)->orWhere('parent_id', $categoria)->select('id')))
@@ -45,6 +45,7 @@ class ProductoController extends Controller
                     'marca' => $producto->marca?->nombre,
                     'unidad' => $producto->unidad->nombre,
                     'codigos' => $producto->codigos->whereNull('presentacion_id')->pluck('codigo')->values(),
+                    'escalas' => $producto->escalas->map->only(['desde', 'precio'])->values(),
                     'presentaciones' => $producto->presentaciones->map(fn (Presentacion $presentacion): array => [
                         ...$presentacion->only(['id', 'nombre', 'unidad_id', 'factor', 'precio_venta']),
                         'codigo' => $producto->codigos->firstWhere('presentacion_id', $presentacion->id)?->codigo,
