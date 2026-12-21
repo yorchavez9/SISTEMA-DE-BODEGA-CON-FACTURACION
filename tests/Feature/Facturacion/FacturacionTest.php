@@ -97,6 +97,27 @@ class FacturacionTest extends TestCase
         $this->assertSame(['10', '10', '20', '17'], array_column($items, 'tip_afe_igv'));
     }
 
+    public function test_el_registro_de_ventas_desglosa_cada_comprobante(): void
+    {
+        $papa = $this->producto('Papa', 'KGM', ['precio_venta' => '3.33', 'tip_afe_igv' => AfectacionIgv::Exonerado, 'es_servicio' => true]);
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'total' => '14.97', 'lineas' => [$this->linea($this->producto, '3', '0.03')]]);
+        $this->devolver('1');
+        $this->vender(['tipo_documento' => '01', 'cliente_id' => $this->empresa->id, 'total' => '13.33', 'lineas' => [$this->linea($this->producto, '2'), $this->linea($papa, '1')]]);
+
+        $filas = $this->get('/reportes/comprobantes?agrupar=registro&desde=2026-12-21&hasta=2026-12-21')->assertOk()
+            ->viewData('page')['props']['reporte'];
+        $porNumero = array_column($filas['filas'], null, 'numero');
+
+        $this->assertSame(['03', '14.97', '0.00'], [$porNumero['B001-1']['tipo'], $porNumero['B001-1']['total'], $porNumero['B001-1']['exonerada']]);
+        $this->assertSame(['-4.99', '03 B001-1'], [$porNumero['BC01-1']['total'], $porNumero['BC01-1']['referencia']]);
+        $factura = $porNumero['F001-1'];
+        $this->assertSame(['20100070970', '8.47', '1.53', '3.33', '13.33'], [$factura['doc_numero'], $factura['gravada'], $factura['igv'], $factura['exonerada'], $factura['total']]);
+        $this->assertSame('23.31', $filas['totales']->total);
+        foreach ($filas['filas'] as $fila) {
+            $this->assertSame($fila['total'], number_format((float) $fila['gravada'] + (float) $fila['igv'] + (float) $fila['exonerada'], 2, '.', ''), $fila['numero']);
+        }
+    }
+
     public function test_en_nuevo_rus_todo_va_inafecto(): void
     {
         Empresa::actual()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);

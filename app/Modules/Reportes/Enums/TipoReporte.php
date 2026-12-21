@@ -33,7 +33,7 @@ enum TipoReporte: string
             self::Compras => ['proveedor' => 'Por proveedor', 'producto' => 'Por producto', 'dia' => 'Por día', 'mes' => 'Por mes'],
             self::Inventario => ['producto' => 'Por producto', 'movimiento' => 'Por tipo de movimiento'],
             self::Caja => ['turno' => 'Por turno', 'metodo' => 'Por método de pago', 'tipo' => 'Por tipo de movimiento'],
-            self::Comprobantes => ['estado' => 'Por estado'],
+            self::Comprobantes => ['estado' => 'Por estado', 'registro' => 'Registro de ventas'],
         };
     }
 

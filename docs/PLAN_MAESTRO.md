@@ -989,6 +989,7 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Aceptación:** primeros comprobantes reales aceptados y primera caja cuadrada.
 - **Resultado:** bodega operando.
 - **Avance (2026-12-21):** `php artisan sistema:revisar` comprueba lo que se pueda comprobar desde el sistema. Guía en `docs/DESPLIEGUE.md` y archivos de servidor en `deploy/`. Falta lo que depende del lugar de instalación y de los datos reales.
+- **Registro de ventas (2026-12-21):** en Reportes, Comprobantes, *Registro de ventas*: una fila por comprobante con base gravada, IGV, exonerada, inafecta, IVAP e ICBPER tomados de lo enviado a la API. Anulados y rechazados en cero, notas de crédito en negativo. Es un Excel para el contador, no el archivo del PLE **[Contador]**.
 
 - **Ajustes al implementar la carga inicial (2026-12-21):**
   - Se carga desde Excel en Productos y en Clientes, con plantilla, hasta 1 000 filas por archivo (unos 20 segundos). El archivo se revisa entero antes de guardar: se guarda todo o nada, y no queda copia en el servidor.

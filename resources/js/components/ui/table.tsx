@@ -2,9 +2,42 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** Si no cabe a lo ancho, el contenedor se puede enfocar para desplazarlo con el teclado. */
+function useDesborde() {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const [desborda, setDesborda] = React.useState(false)
+
+  React.useEffect(() => {
+    const contenedor = ref.current
+
+    if (!contenedor) {
+      return
+    }
+
+    const medir = () => setDesborda(contenedor.scrollWidth > contenedor.clientWidth)
+    const observador = new ResizeObserver(medir)
+    observador.observe(contenedor)
+
+    if (contenedor.firstElementChild) {
+      observador.observe(contenedor.firstElementChild)
+    }
+
+    return () => observador.disconnect()
+  }, [])
+
+  return { ref, desborda }
+}
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  const { ref, desborda } = useDesborde()
+
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      ref={ref}
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto rounded-[inherit] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      {...(desborda ? { tabIndex: 0, role: "region", "aria-label": "Tabla desplazable" } : {})}
+    >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
