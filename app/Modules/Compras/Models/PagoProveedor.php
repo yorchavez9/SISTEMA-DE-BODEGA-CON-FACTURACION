@@ -3,6 +3,7 @@
 namespace App\Modules\Compras\Models;
 
 use App\Models\User;
+use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Configuracion\Models\MetodoPago;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $compra_id
  * @property int $metodo_pago_id
+ * @property int|null $sesion_caja_id Caja de la que salió el dinero.
  * @property string $monto
  * @property string|null $referencia
  * @property CarbonImmutable|null $anulado_at
@@ -20,8 +22,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Compra $compra
  * @property-read MetodoPago $metodo
  * @property-read User $usuario
+ * @property-read SesionCaja|null $sesion
  */
-#[Fillable(['metodo_pago_id', 'user_id', 'monto', 'referencia'])]
+#[Fillable(['metodo_pago_id', 'sesion_caja_id', 'user_id', 'monto', 'referencia'])]
 class PagoProveedor extends Model
 {
     protected $table = 'pagos_proveedor';
@@ -36,6 +39,12 @@ class PagoProveedor extends Model
     public function metodo(): BelongsTo
     {
         return $this->belongsTo(MetodoPago::class, 'metodo_pago_id');
+    }
+
+    /** @return BelongsTo<SesionCaja, $this> */
+    public function sesion(): BelongsTo
+    {
+        return $this->belongsTo(SesionCaja::class, 'sesion_caja_id');
     }
 
     /** @return BelongsTo<User, $this> */

@@ -13,14 +13,19 @@ use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
 use App\Support\Dinero;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
-/** Único lugar que abre cajas y registra el dinero que entra o sale. */
+/** Único lugar que abre y cierra cajas y registra el dinero que entra o sale. */
 class CajaService
 {
+    /** Billetes y monedas que se cuentan al cerrar. */
+    public const array DENOMINACIONES = ['200', '100', '50', '20', '10', '5', '2', '1', '0.50', '0.20', '0.10'];
+
     public function __construct(private readonly Auditor $auditor) {}
 
     /** La caja que el usuario tiene abierta en la sucursal. */
@@ -37,6 +42,15 @@ class CajaService
     {
         return $this->abierta($usuario, $sucursal)
             ?? throw new OperacionDeCajaInvalida('Abre tu caja antes de continuar.');
+    }
+
+    /** @return list<array{id: int, nombre: string, ocupada_por: string|null}> */
+    public function disponibles(Sucursal $sucursal): array
+    {
+        return array_values(Caja::query()
+            ->with('abierta.usuario')->where('sucursal_id', $sucursal->id)->where('activa', true)->orderBy('id')->get()
+            ->map(fn (Caja $caja): array => ['id' => $caja->id, 'nombre' => $caja->nombre, 'ocupada_por' => $caja->abierta?->usuario->name])
+            ->all());
     }
 
     public function abrir(User $usuario, Caja $caja, Dinero $monto): SesionCaja
@@ -85,7 +99,7 @@ class CajaService
     }
 
     /** @param  Dinero  $monto  Negativo si sale. La sesión ya debe estar bloqueada. */
-    public function registrar(SesionCaja $sesion, MetodoPago $metodo, TipoMovimientoCaja $tipo, Dinero $monto, User $usuario, Model $origen, string $concepto): void
+    public function registrar(SesionCaja $sesion, MetodoPago $metodo, TipoMovimientoCaja $tipo, Dinero $monto, User $usuario, ?Model $origen, string $concepto): void
     {
         if ($monto->esNegativo() && $metodo->tipo === TipoMetodoPago::Efectivo && $this->efectivo($sesion)->sumar($monto)->esNegativo()) {
             throw new OperacionDeCajaInvalida('No hay suficiente efectivo en la caja.');
@@ -96,10 +110,67 @@ class CajaService
             'user_id' => $usuario->id,
             'tipo' => $tipo,
             'monto' => (string) $monto,
-            'origen_tipo' => Str::snake(class_basename($origen)),
-            'origen_id' => $origen->getKey(),
+            'origen_tipo' => $origen === null ? null : Str::snake(class_basename($origen)),
+            'origen_id' => $origen?->getKey(),
             'concepto' => Str::limit($concepto, 250, ''),
         ]);
+    }
+
+    /** Ingreso o egreso de efectivo que no viene de una venta. */
+    public function mover(User $usuario, SesionCaja $sesion, TipoMovimientoCaja $tipo, Dinero $monto, string $concepto): void
+    {
+        $efectivo = MetodoPago::query()->where('tipo', TipoMetodoPago::Efectivo)->orderByDesc('activo')->orderBy('id')->first()
+            ?? throw new OperacionDeCajaInvalida('Crea un método de pago en efectivo en Configuración, Cobro.');
+
+        DB::transaction(function () use ($usuario, $sesion, $tipo, $monto, $concepto, $efectivo): void {
+            $sesion = $this->bloquear($sesion);
+            $this->registrar($sesion, $efectivo, $tipo, $tipo === TipoMovimientoCaja::Egreso ? Dinero::cero()->restar($monto) : $monto, $usuario, null, $concepto);
+            $this->auditor->registrar(AccionAuditada::CajaMovida, $usuario, $sesion, $concepto, despues: ['tipo' => $tipo->etiqueta(), 'monto' => (string) $monto]);
+        }, attempts: 3);
+    }
+
+    /**
+     * Compara lo contado con lo registrado. Si no coincide exige un motivo, sin
+     * decir cuánto falta o sobra: quien cuenta no debe ajustar el conteo.
+     *
+     * @param  array<string, int>  $conteo  Cantidad por denominación.
+     */
+    public function cerrar(User $usuario, SesionCaja $sesion, array $conteo, ?string $motivo): SesionCaja
+    {
+        return DB::transaction(function () use ($usuario, $sesion, $conteo, $motivo): SesionCaja {
+            $sesion = $this->bloquear($sesion);
+            $esperado = $this->efectivo($sesion);
+            $contado = Dinero::cero();
+
+            foreach ($conteo as $denominacion => $cantidad) {
+                $contado = $contado->sumar(Dinero::de(BigDecimal::of((string) $denominacion)->multipliedBy($cantidad)));
+            }
+
+            $diferencia = $contado->restar($esperado);
+
+            if (! $diferencia->esCero() && blank($motivo)) {
+                throw ValidationException::withMessages([
+                    'motivo' => 'El conteo no coincide con lo registrado. Vuelve a contar o explica la diferencia para cerrar.',
+                ]);
+            }
+
+            $sesion->forceFill([
+                'cerrada_at' => now(),
+                'user_cierra_id' => $usuario->id,
+                'efectivo_esperado' => (string) $esperado,
+                'efectivo_contado' => (string) $contado,
+                'diferencia' => (string) $diferencia,
+                'arqueo' => $conteo,
+                'motivo_diferencia' => $diferencia->esCero() ? null : $motivo,
+            ])->save();
+            $this->auditor->registrar(AccionAuditada::CajaCerrada, $usuario, $sesion, $sesion->caja->nombre, despues: [
+                'esperado' => (string) $esperado,
+                'contado' => (string) $contado,
+                'diferencia' => (string) $diferencia,
+            ]);
+
+            return $sesion;
+        }, attempts: 3);
     }
 
     /** Efectivo que debe haber ahora en la caja. */

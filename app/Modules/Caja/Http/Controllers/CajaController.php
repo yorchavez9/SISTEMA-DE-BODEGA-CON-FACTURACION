@@ -3,28 +3,130 @@
 namespace App\Modules\Caja\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Modules\Caja\Enums\TipoMovimientoCaja;
 use App\Modules\Caja\Models\Caja;
+use App\Modules\Caja\Models\MovimientoCaja;
+use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Configuracion\Actions\GuardarAuditado;
+use App\Modules\Configuracion\Enums\TipoMetodoPago;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Seguridad\Enums\AccionAuditada;
+use App\Modules\Seguridad\Enums\Permiso;
 use App\Support\Dinero;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
+/** Turnos de caja de la sucursal activa. Sin permiso para supervisar, solo los propios. */
 class CajaController extends Controller
 {
-    public function abrir(Request $request, SucursalActiva $activa, CajaService $cajas): RedirectResponse
+    public function __construct(private readonly SucursalActiva $activa, private readonly CajaService $cajas) {}
+
+    public function index(Request $request): Response
     {
-        $sucursal = $activa->exigir($request->user());
+        $usuario = $request->user();
+        $sucursal = $this->activa->exigir($usuario);
+        $propia = $this->cajas->abierta($usuario, $sucursal);
+
+        return Inertia::render('caja/index', [
+            'propia' => $propia === null ? null : $this->fila($propia, $usuario),
+            'cajas' => $propia === null ? $this->cajas->disponibles($sucursal) : [],
+            'denominaciones' => CajaService::DENOMINACIONES,
+            'sesiones' => SesionCaja::query()
+                ->with(['caja', 'usuario'])
+                ->whereRelation('caja', 'sucursal_id', $sucursal->id)
+                ->when($usuario->cannot(Permiso::CajaSupervisar->value), fn ($consulta) => $consulta->where('user_id', $usuario->id))
+                ->orderByRaw('cerrada_at is null desc')->latest('id')
+                ->paginate(15)
+                ->through(fn (SesionCaja $sesion): array => $this->fila($sesion, $usuario)),
+        ]);
+    }
+
+    public function show(Request $request, SesionCaja $sesion): Response
+    {
+        $usuario = $request->user();
+        $this->exigirVisible($request, $sesion);
+        $visible = $this->muestraEsperado($sesion, $usuario);
+
+        return Inertia::render('caja/sesion', [
+            'sesion' => [
+                ...$this->fila($sesion, $usuario),
+                'arqueo' => $sesion->arqueo,
+                'motivo_diferencia' => $sesion->motivo_diferencia,
+                'cerrada_por' => $sesion->cerradaPor?->name,
+            ],
+            'denominaciones' => CajaService::DENOMINACIONES,
+            // Con una caja abierta, estos totales revelarían cuánto debe contar el cajero.
+            'totales' => $visible ? $this->totales($sesion) : null,
+            'movimientos' => $sesion->movimientos()
+                ->with(['metodo', 'usuario'])->latest('id')->paginate(30)
+                ->through(fn (MovimientoCaja $movimiento): array => [
+                    ...$movimiento->only(['id', 'monto', 'concepto']),
+                    'tipo' => $movimiento->tipo->etiqueta(),
+                    'metodo' => $movimiento->metodo->nombre,
+                    'usuario' => $movimiento->usuario->name,
+                    'fecha' => $movimiento->created_at->toIso8601String(),
+                ]),
+        ]);
+    }
+
+    public function mover(Request $request, SesionCaja $sesion): RedirectResponse
+    {
+        abort_unless($sesion->user_id === $request->user()->id, 403);
+        $this->exigirVisible($request, $sesion);
+        $datos = $request->validate([
+            'tipo' => ['required', Rule::in([TipoMovimientoCaja::Ingreso->value, TipoMovimientoCaja::Egreso->value])],
+            'monto' => ['required', 'decimal:0,2', 'min:0.01', 'max:999999'],
+            'concepto' => ['required', 'string', 'max:200'],
+        ]);
+
+        $this->cajas->mover($request->user(), $sesion, TipoMovimientoCaja::from($datos['tipo']), Dinero::de((string) $datos['monto']), $datos['concepto']);
+
+        return $this->listo('Movimiento registrado.');
+    }
+
+    public function cerrar(Request $request, SesionCaja $sesion): RedirectResponse
+    {
+        $this->exigirVisible($request, $sesion);
+        $datos = $request->validate([
+            'conteo' => ['present', 'array', 'list'],
+            'conteo.*.denominacion' => ['required', 'string', 'distinct', Rule::in(CajaService::DENOMINACIONES)],
+            'conteo.*.cantidad' => ['required', 'integer', 'min:0', 'max:99999'],
+            'motivo' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $cerrada = $this->cajas->cerrar(
+            $request->user(),
+            $sesion,
+            array_map(intval(...), array_column($datos['conteo'], 'cantidad', 'denominacion')),
+            $datos['motivo'] ?? null,
+        );
+        $diferencia = Dinero::de((string) $cerrada->diferencia);
+
+        $this->listo(match (true) {
+            $diferencia->esCero() => 'Caja cerrada. El efectivo cuadra.',
+            $diferencia->esNegativo() => 'Caja cerrada. Faltan S/ '.Dinero::cero()->restar($diferencia).'.',
+            default => "Caja cerrada. Sobran S/ {$diferencia}.",
+        });
+
+        return to_route('caja.show', $sesion);
+    }
+
+    public function abrir(Request $request): RedirectResponse
+    {
+        $sucursal = $this->activa->exigir($request->user());
         $datos = $request->validate([
             'caja_id' => ['required', 'integer', Rule::exists('cajas', 'id')->where('sucursal_id', $sucursal->id)],
             'monto_apertura' => ['required', 'decimal:0,2', 'min:0', 'max:999999'],
         ]);
 
-        $cajas->abrir($request->user(), Caja::query()->findOrFail($request->integer('caja_id')), Dinero::de((string) $datos['monto_apertura']));
+        $this->cajas->abrir($request->user(), Caja::query()->findOrFail($request->integer('caja_id')), Dinero::de((string) $datos['monto_apertura']));
 
         return $this->listo('Caja abierta. Ya puedes vender.');
     }
@@ -52,6 +154,73 @@ class CajaController extends Controller
         $guardar->ejecutar($request->user(), $caja, $datos, AccionAuditada::CajaGuardada, $datos['nombre']);
 
         return $this->listo('Caja guardada.');
+    }
+
+    private function exigirVisible(Request $request, SesionCaja $sesion): void
+    {
+        $usuario = $request->user();
+
+        abort_unless(
+            $this->activa->exigir($usuario)->id === $sesion->caja->sucursal_id
+                && ($sesion->user_id === $usuario->id || $usuario->can(Permiso::CajaSupervisar->value)),
+            403,
+        );
+    }
+
+    private function muestraEsperado(SesionCaja $sesion, User $usuario): bool
+    {
+        return $sesion->cerrada_at !== null || $usuario->can(Permiso::CajaSupervisar->value);
+    }
+
+    /** @return array<string, mixed> */
+    private function fila(SesionCaja $sesion, User $usuario): array
+    {
+        return [
+            ...$sesion->only(['id', 'monto_apertura', 'efectivo_contado', 'diferencia']),
+            'caja' => $sesion->caja->nombre,
+            'usuario' => $sesion->usuario->name,
+            'propia' => $sesion->user_id === $usuario->id,
+            'abierta_at' => $sesion->abierta_at->toIso8601String(),
+            'cerrada_at' => $sesion->cerrada_at?->toIso8601String(),
+            'esperado' => match (true) {
+                $sesion->efectivo_esperado !== null => $sesion->efectivo_esperado,
+                $this->muestraEsperado($sesion, $usuario) => (string) $this->cajas->efectivo($sesion),
+                default => null,
+            },
+        ];
+    }
+
+    /** @return array{efectivo: list<array{nombre: string, monto: string}>, otros: list<array{nombre: string, monto: string}>} */
+    private function totales(SesionCaja $sesion): array
+    {
+        [$efectivo, $otros] = $sesion->movimientos()->with('metodo')->orderBy('id')->get()
+            ->partition(fn (MovimientoCaja $movimiento): bool => $movimiento->metodo->tipo === TipoMetodoPago::Efectivo);
+
+        return [
+            'efectivo' => $this->sumarPor($efectivo, fn (MovimientoCaja $movimiento): string => $movimiento->tipo->etiqueta()),
+            'otros' => $this->sumarPor($otros, fn (MovimientoCaja $movimiento): string => $movimiento->metodo->nombre),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, MovimientoCaja>  $movimientos
+     * @param  Closure(MovimientoCaja): string  $nombre
+     * @return list<array{nombre: string, monto: string}>
+     */
+    private function sumarPor(Collection $movimientos, Closure $nombre): array
+    {
+        $sumas = [];
+
+        foreach ($movimientos as $movimiento) {
+            $clave = $nombre($movimiento);
+            $sumas[$clave] = ($sumas[$clave] ?? Dinero::cero())->sumar(Dinero::de($movimiento->monto));
+        }
+
+        return array_map(
+            fn (string $clave, Dinero $monto): array => ['nombre' => $clave, 'monto' => (string) $monto],
+            array_keys($sumas),
+            array_values($sumas),
+        );
     }
 
     private function listo(string $mensaje): RedirectResponse

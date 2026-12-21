@@ -3,6 +3,7 @@
 namespace App\Modules\Compras\Actions;
 
 use App\Models\User;
+use App\Modules\Caja\Services\CajaService;
 use App\Modules\Compras\Enums\CondicionPago;
 use App\Modules\Compras\Exceptions\OperacionDeCompraInvalida;
 use App\Modules\Compras\Models\Compra;
@@ -19,12 +20,23 @@ class AnularCompra
     public function __construct(
         private readonly StockService $stock,
         private readonly PagarCompra $pagos,
+        private readonly CajaService $cajas,
         private readonly Auditor $auditor,
     ) {}
 
     public function ejecutar(User $usuario, Compra $compra, string $motivo): void
     {
-        DB::transaction(function () use ($usuario, $compra, $motivo): void {
+        // Solo al contado: al crédito, los pagos se anulan antes y por separado.
+        $pagoDeCaja = $compra->pagos()->whereNull('anulado_at')->whereNotNull('sesion_caja_id')->first();
+        $sesion = $compra->condicion === CondicionPago::Contado && $pagoDeCaja !== null
+            ? $this->pagos->cajaDeRetorno($usuario, $pagoDeCaja)
+            : null;
+
+        DB::transaction(function () use ($usuario, $compra, $motivo, $sesion): void {
+            if ($sesion !== null) {
+                $this->cajas->bloquear($sesion);
+            }
+
             $compra = Compra::query()->lockForUpdate()->findOrFail($compra->id);
 
             if (! $compra->vigente) {

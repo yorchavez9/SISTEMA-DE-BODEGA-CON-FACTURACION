@@ -404,14 +404,14 @@ En las tablas siguientes, UQ es índice único, IX es índice y FK es clave for�
 | `proveedores` | tipo_doc, num_doc, razon_social, contacto, telefono | UQ (tipo_doc, num_doc) |
 | `compras` | proveedor_id, sucursal_id, user_id, tipo_comprobante, serie, numero, fecha, condicion, vence_el, igv_tasa, importes_con_igv, credito_fiscal, subtotal, impuestos, total, saldo, vigente, anulada_at, motivo_anulacion | UQ (proveedor_id, tipo_comprobante, serie, numero, vigente), 0 ≤ saldo ≤ total |
 | `compra_detalles` | compra_id, producto_id, presentacion (nombre copiado), cantidad, factor, importe, costo_unitario | |
-| `pagos_proveedor` | compra_id, metodo_pago_id, user_id, monto, referencia, anulado_at | monto > 0. La Fase 8 agrega sesion_caja_id |
+| `pagos_proveedor` | compra_id, metodo_pago_id, sesion_caja_id, user_id, monto, referencia, anulado_at | monto > 0; sesion_caja_id nulo si el dinero no salió de una caja |
 
 **Ventas y caja**
 
 | Tabla | Campos principales | Restricciones |
 |---|---|---|
 | `cajas` | sucursal_id, nombre, activa | |
-| `sesiones_caja` | caja_id, user_id, monto_apertura, abierta_at, cerrada_at, caja_abierta_id. La Fase 8 agrega efectivo_esperado, efectivo_contado, diferencia y arqueo | UQ caja_abierta_id |
+| `sesiones_caja` | caja_id, user_id, monto_apertura, abierta_at, cerrada_at, efectivo_esperado, efectivo_contado, diferencia, arqueo JSON, motivo_diferencia, user_cierra_id, caja_abierta_id | UQ caja_abierta_id |
 | `movimientos_caja` | sesion_caja_id, metodo_pago_id, tipo, monto con signo, origen_tipo, origen_id, concepto, user_id | IX sesion_caja_id |
 | `ventas_en_espera` | sucursal_id, user_id, cliente_id, nota, lineas JSON (sin precios) | |
 | `ventas` | uuid, sucursal_id, sesion_caja_id, cliente_id, user_id, tipo_documento, modo_envio, igv_tasa, subtotal, descuento, impuestos, icbper, total, redondeo, saldo, devuelto, vence_el | UQ uuid, IX (sucursal_id, created_at), saldo y devuelto ≤ total |
@@ -883,7 +883,6 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
   - Con factura y crédito fiscal marcado, el IGV no forma parte del costo. Con otros documentos o en Nuevo RUS, sí.
   - Anular una compra retira la mercadería al costo con que entró. Exige stock suficiente y, si es al crédito, anular antes sus pagos.
   - Las búsquedas JSON usan el middleware `ConservarAvisos`. Sin él se llevaban los errores de un formulario enviado a la vez, y el modal se cerraba como si hubiera guardado. Toda consulta nueva desde un formulario debe usarlo.
-  - Pendiente para la Fase 8: contar como egresos los pagos hechos con dinero de la caja.
 
 ### Fase 7. Punto de venta
 - **Objetivo:** vender rápido y sin inconsistencias.
@@ -903,7 +902,6 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
   - Tarifa del ICBPER (S/ 0.50), límite de boleta sin documento (S/ 700) y moneda mínima están en `config/bodega.php` **[Contador]**.
   - Orden de bloqueos en toda operación con dinero: caja, cliente, ventas, stock.
   - Permisos: el vendedor solo deja ventas en espera; el cajero cobra, abona y descuenta; devolver y anular abonos requiere autorización.
-  - Pendiente para la Fase 8: cerrar la caja. Hasta entonces, cada caja abierta sigue asignada a quien la abrió.
 
 ### Fase 8. Caja y movimientos
 - **Objetivo:** cuadrar el dinero.
@@ -914,6 +912,11 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Validaciones:** egreso no mayor al efectivo; cierre inmutable.
 - **Aceptación:** el esperado coincide con la fórmula de 11.4 en una jornada con pagos mixtos, abonos y devolución.
 - **Resultado:** control diario de efectivo.
+- **Ajustes al implementar (2026-12-21):**
+  - Conteo a ciegas: si no cuadra se pide un motivo sin decir cuánto falta o sobra. El cajero sí ve sus movimientos, así que podría sumarlos; el conteo a ciegas evita ajustes fáciles, no los impide.
+  - `caja.supervisar` permite ver y cerrar cajas ajenas y ver el esperado antes del cierre. Los ingresos y egresos solo los registra el dueño del turno.
+  - Al pagar una compra en efectivo se indica si el dinero sale de la caja propia; si no, no la afecta. Al anular ese pago vuelve a la caja de quien anula o, si no tiene, a la original si sigue abierta.
+  - Una caja cerrada no se reabre: se abre un turno nuevo en la misma caja.
 
 ### Fase 9. Facturación electrónica
 - **Objetivo:** emitir y seguir comprobantes reales.

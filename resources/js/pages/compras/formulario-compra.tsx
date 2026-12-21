@@ -30,6 +30,7 @@ export type OpcionesCompra = {
     condiciones: Opcion[];
     tasas: string[];
     metodos: Metodo[];
+    caja: string | null;
     nuevoRus: boolean;
     hoy: string;
 };
@@ -87,6 +88,7 @@ export function FormularioCompra({
         credito_fiscal: true,
         metodo_pago_id: '',
         referencia: '',
+        desde_caja: false,
         lineas: [] as Linea[],
     });
     const { data, setData } = form;
@@ -432,6 +434,8 @@ export function FormularioCompra({
                         metodos={opciones.metodos}
                         metodo={data.metodo_pago_id}
                         referencia={data.referencia}
+                        caja={opciones.caja}
+                        desdeCaja={data.desde_caja}
                         errores={errores}
                         onCambiar={(cambio) =>
                             setData((actual) => ({ ...actual, ...cambio }))

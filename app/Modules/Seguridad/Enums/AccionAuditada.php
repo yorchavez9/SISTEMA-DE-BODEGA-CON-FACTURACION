@@ -40,6 +40,8 @@ enum AccionAuditada: string
     case PagoProveedorAnulado = 'pago_proveedor.anulado';
     case CajaGuardada = 'caja.guardada';
     case CajaAbierta = 'caja.abierta';
+    case CajaMovida = 'caja.movida';
+    case CajaCerrada = 'caja.cerrada';
     case DescuentoAplicado = 'venta.descuento';
     case VentaDevuelta = 'venta.devuelta';
     case AbonoRegistrado = 'abono.registrado';
@@ -84,6 +86,8 @@ enum AccionAuditada: string
             self::PagoProveedorAnulado => 'Pago a proveedor anulado',
             self::CajaGuardada => 'Caja guardada',
             self::CajaAbierta => 'Caja abierta',
+            self::CajaMovida => 'Ingreso o egreso de caja',
+            self::CajaCerrada => 'Caja cerrada',
             self::DescuentoAplicado => 'Venta con descuento',
             self::VentaDevuelta => 'Devolución de venta',
             self::AbonoRegistrado => 'Abono de cliente',

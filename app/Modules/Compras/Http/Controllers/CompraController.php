@@ -3,6 +3,7 @@
 namespace App\Modules\Compras\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Caja\Services\CajaService;
 use App\Modules\Compras\Actions\AnularCompra;
 use App\Modules\Compras\Actions\PagarCompra;
 use App\Modules\Compras\Actions\RegistrarCompra;
@@ -13,6 +14,7 @@ use App\Modules\Compras\Models\Compra;
 use App\Modules\Compras\Models\CompraDetalle;
 use App\Modules\Compras\Models\PagoProveedor;
 use App\Modules\Configuracion\Enums\Regimen;
+use App\Modules\Configuracion\Enums\TipoMetodoPago;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\ReglasDePago;
@@ -31,7 +33,7 @@ class CompraController extends Controller
 {
     private const array FILTROS = ['todas', 'por-pagar', 'vencidas', 'anuladas'];
 
-    public function __construct(private readonly SucursalActiva $activa) {}
+    public function __construct(private readonly SucursalActiva $activa, private readonly CajaService $cajas) {}
 
     public function index(Request $request): Response
     {
@@ -50,7 +52,7 @@ class CompraController extends Controller
                 'vencido' => (string) Dinero::de((string) (clone $deuda)->where('vence_el', '<', $hoy)->sum('saldo')),
             ],
             'compras' => Compra::query()
-                ->with(['proveedor', 'usuario', 'detalles.producto.unidad', 'pagos.metodo', 'pagos.usuario'])
+                ->with(['proveedor', 'usuario', 'detalles.producto.unidad', 'pagos.metodo', 'pagos.usuario', 'pagos.sesion.caja'])
                 ->where('sucursal_id', $sucursal->id)
                 ->when($buscar !== '', fn ($consulta) => $consulta->where(fn ($grupo) => $grupo
                     ->whereHas('proveedor', fn ($proveedor) => $proveedor->buscar($buscar))
@@ -72,7 +74,12 @@ class CompraController extends Controller
                 'comprobantes' => Opciones::de(ComprobanteCompra::class),
                 'condiciones' => Opciones::de(CondicionPago::class),
                 'tasas' => config()->array('bodega.igv_tasas'),
-                'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get(['id', 'nombre', 'requiere_referencia']),
+                'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get()
+                    ->map(fn (MetodoPago $metodo): array => [
+                        ...$metodo->only(['id', 'nombre', 'requiere_referencia']),
+                        'efectivo' => $metodo->tipo === TipoMetodoPago::Efectivo,
+                    ]),
+                'caja' => $this->cajas->abierta($request->user(), $sucursal)?->caja->nombre,
                 'nuevoRus' => Empresa::actual()->regimen === Regimen::NuevoRus,
                 'hoy' => $hoy,
             ],
@@ -83,7 +90,7 @@ class CompraController extends Controller
     {
         $sucursal = $this->activa->exigir($request->user(), $request->integer('sucursal_id'));
 
-        $accion->ejecutar($request->user(), $sucursal, $request->cabecera(), $request->lineas(), $request->pago());
+        $accion->ejecutar($request->user(), $sucursal, $request->cabecera(), $request->lineas(), $request->pago($this->cajas, $sucursal));
 
         return $this->listo('Compra registrada. El stock ya está actualizado.');
     }
@@ -104,9 +111,17 @@ class CompraController extends Controller
         $datos = $request->validate([
             'monto' => ['required', 'decimal:0,2', 'min:0.01', 'max:9999999'],
             ...ReglasDePago::reglas($request),
+            'desde_caja' => ['boolean'],
         ]);
 
-        $accion->pagar($request->user(), $compra, Dinero::de((string) $datos['monto']), (int) $datos['metodo_pago_id'], $datos['referencia'] ?? null);
+        $accion->pagar(
+            $request->user(),
+            $compra,
+            Dinero::de((string) $datos['monto']),
+            MetodoPago::query()->findOrFail($request->integer('metodo_pago_id')),
+            $datos['referencia'] ?? null,
+            $request->boolean('desde_caja') ? $this->cajas->exigir($request->user(), $compra->sucursal) : null,
+        );
 
         return $this->listo('Pago registrado.');
     }
@@ -162,6 +177,7 @@ class CompraController extends Controller
             'pagos' => $compra->pagos->map(fn (PagoProveedor $pago): array => [
                 ...$pago->only(['id', 'monto', 'referencia']),
                 'metodo' => $pago->metodo->nombre,
+                'caja' => $pago->sesion?->caja->nombre,
                 'usuario' => $pago->usuario->name,
                 'fecha' => $pago->created_at->toIso8601String(),
                 'anulado' => $pago->anulado_at !== null,

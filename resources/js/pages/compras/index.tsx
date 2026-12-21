@@ -218,6 +218,7 @@ export default function Compras({
                     <FormularioPago
                         compra={pago.registro}
                         metodos={opciones.metodos}
+                        caja={opciones.caja}
                         onCerrar={pago.cerrar}
                     />
                 </Modal>

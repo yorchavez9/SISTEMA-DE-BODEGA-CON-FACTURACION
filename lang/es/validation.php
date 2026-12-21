@@ -155,6 +155,8 @@ return [
         'referencia' => 'número de operación',
         'lineas' => 'productos',
         'caja_id' => 'caja',
+        'concepto' => 'concepto',
+        'conteo.*.cantidad' => 'cantidad',
         'monto_apertura' => 'monto inicial',
         'descuento_maximo' => 'tope de descuento',
         'tipo_documento' => 'documento',

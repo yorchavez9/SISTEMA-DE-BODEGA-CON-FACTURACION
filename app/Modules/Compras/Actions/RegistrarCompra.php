@@ -3,11 +3,14 @@
 namespace App\Modules\Compras\Actions;
 
 use App\Models\User;
+use App\Modules\Caja\Models\SesionCaja;
+use App\Modules\Caja\Services\CajaService;
 use App\Modules\Compras\Enums\CondicionPago;
 use App\Modules\Compras\Exceptions\OperacionDeCompraInvalida;
 use App\Modules\Compras\Models\Compra;
 use App\Modules\Compras\Services\CalculoCompra;
 use App\Modules\Compras\Services\LineaCompra;
+use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Inventario\Enums\TipoMovimiento;
 use App\Modules\Inventario\Services\LineaStock;
@@ -23,13 +26,14 @@ class RegistrarCompra
     public function __construct(
         private readonly StockService $stock,
         private readonly PagarCompra $pagos,
+        private readonly CajaService $cajas,
         private readonly Auditor $auditor,
     ) {}
 
     /**
      * @param  array<string, mixed>  $cabecera  Validada por `RegistrarCompraRequest`.
      * @param  list<LineaCompra>  $lineas
-     * @param  array{metodo_pago_id: int, referencia: string|null}|null  $pago  Obligatorio al contado.
+     * @param  array{metodo: MetodoPago, referencia: string|null, sesion: SesionCaja|null}|null  $pago  Obligatorio al contado.
      */
     public function ejecutar(User $usuario, Sucursal $sucursal, array $cabecera, array $lineas, ?array $pago): Compra
     {
@@ -44,10 +48,15 @@ class RegistrarCompra
     /**
      * @param  array<string, mixed>  $cabecera
      * @param  list<LineaCompra>  $lineas
-     * @param  array{metodo_pago_id: int, referencia: string|null}|null  $pago
+     * @param  array{metodo: MetodoPago, referencia: string|null, sesion: SesionCaja|null}|null  $pago
      */
     private function registrar(User $usuario, Sucursal $sucursal, array $cabecera, array $lineas, ?array $pago): Compra
     {
+        // La caja se bloquea antes que el stock, como en las ventas.
+        if (($pago['sesion'] ?? null) !== null) {
+            $this->cajas->bloquear($pago['sesion']);
+        }
+
         $calculo = new CalculoCompra($lineas, $cabecera['igv_tasa'], $cabecera['importes_con_igv'], $cabecera['credito_fiscal']);
 
         $compra = Compra::create([
@@ -81,7 +90,7 @@ class RegistrarCompra
         $this->stock->mover($sucursal, TipoMovimiento::Compra, $usuario, $entradas, $compra, $motivo);
 
         if ($compra->condicion === CondicionPago::Contado && $pago !== null) {
-            $this->pagos->pagar($usuario, $compra, $calculo->total, $pago['metodo_pago_id'], $pago['referencia']);
+            $this->pagos->pagar($usuario, $compra, $calculo->total, $pago['metodo'], $pago['referencia'], $pago['sesion']);
         }
 
         $this->auditor->registrar(AccionAuditada::CompraRegistrada, $usuario, $compra, $motivo, despues: [

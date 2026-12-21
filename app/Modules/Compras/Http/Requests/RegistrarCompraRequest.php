@@ -2,12 +2,16 @@
 
 namespace App\Modules\Compras\Http\Requests;
 
+use App\Modules\Caja\Models\SesionCaja;
+use App\Modules\Caja\Services\CajaService;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Compras\Enums\ComprobanteCompra;
 use App\Modules\Compras\Enums\CondicionPago;
 use App\Modules\Compras\Services\LineaCompra;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
+use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\ReglasDePago;
 use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Proveedor;
@@ -66,7 +70,7 @@ class RegistrarCompraRequest extends FormRequest
             'lineas.*.presentacion_id' => ['nullable', 'integer'],
             'lineas.*.cantidad' => ['required', 'decimal:0,3', 'gt:0', 'max:999999'],
             'lineas.*.importe' => ['required', 'decimal:0,2', 'min:0', 'max:9999999'],
-            ...$credito ? [] : ReglasDePago::reglas($this),
+            ...$credito ? [] : [...ReglasDePago::reglas($this), 'desde_caja' => ['boolean']],
         ];
     }
 
@@ -112,12 +116,13 @@ class RegistrarCompraRequest extends FormRequest
         return $this->lineas;
     }
 
-    /** @return array{metodo_pago_id: int, referencia: string|null}|null */
-    public function pago(): ?array
+    /** @return array{metodo: MetodoPago, referencia: string|null, sesion: SesionCaja|null}|null */
+    public function pago(CajaService $cajas, Sucursal $sucursal): ?array
     {
         return $this->input('condicion') === CondicionPago::Credito->value ? null : [
-            'metodo_pago_id' => $this->integer('metodo_pago_id'),
+            'metodo' => MetodoPago::query()->findOrFail($this->integer('metodo_pago_id')),
             'referencia' => $this->filled('referencia') ? $this->string('referencia')->toString() : null,
+            'sesion' => $this->boolean('desde_caja') ? $cajas->exigir($this->user(), $sucursal) : null,
         ];
     }
 

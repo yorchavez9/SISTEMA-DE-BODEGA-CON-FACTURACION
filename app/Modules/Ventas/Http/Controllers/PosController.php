@@ -3,7 +3,6 @@
 namespace App\Modules\Ventas\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Caja\Models\Caja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Presentacion;
@@ -50,9 +49,7 @@ class PosController extends Controller
         return Inertia::render('ventas/pos', [
             'sucursal' => $sucursal->only(['id', 'nombre']),
             'caja' => $sesion?->caja->nombre,
-            'cajas' => $sesion !== null ? [] : Caja::query()
-                ->with('abierta.usuario')->where('sucursal_id', $sucursal->id)->where('activa', true)->orderBy('id')->get()
-                ->map(fn (Caja $caja): array => [...$caja->only(['id', 'nombre']), 'ocupada_por' => $caja->abierta?->usuario->name]),
+            'cajas' => $sesion !== null ? [] : $cajas->disponibles($sucursal),
             'sin_regimen' => $empresa->regimen === null,
             'categorias' => Categoria::query()->whereNull('parent_id')->where('activo', true)->orderBy('nombre')->get(['id', 'nombre']),
             'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get()

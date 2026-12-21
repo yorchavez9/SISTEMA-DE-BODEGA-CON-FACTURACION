@@ -33,6 +33,7 @@ type Pago = {
     id: number;
     monto: string;
     metodo: string;
+    caja: string | null;
     referencia: string | null;
     usuario: string;
     fecha: string;
@@ -102,6 +103,7 @@ export function DetalleCompra({ compra }: { compra: Compra }) {
             celda: (fila) => (
                 <>
                     {fila.metodo}
+                    {fila.caja && `, de ${fila.caja}`}
                     {fila.referencia && ` · ${fila.referencia}`}
                     <span className="block text-sm text-muted-foreground">
                         {formatearFecha(fila.fecha)} · {fila.usuario}
@@ -195,16 +197,19 @@ export function DetalleCompra({ compra }: { compra: Compra }) {
 export function FormularioPago({
     compra,
     metodos,
+    caja,
     onCerrar,
 }: {
     compra: Compra;
     metodos: Metodo[];
+    caja: string | null;
     onCerrar: () => void;
 }) {
     const { data, setData, submit, processing, errors } = useForm({
         monto: compra.saldo,
         metodo_pago_id: '',
         referencia: '',
+        desde_caja: false,
     });
 
     return (
@@ -240,6 +245,8 @@ export function FormularioPago({
                 metodos={metodos}
                 metodo={data.metodo_pago_id}
                 referencia={data.referencia}
+                caja={caja}
+                desdeCaja={data.desde_caja}
                 errores={errors}
                 onCambiar={(cambio) =>
                     setData((actual) => ({ ...actual, ...cambio }))

@@ -1,3 +1,5 @@
+import { FormularioApertura } from '@/components/caja/formulario-apertura';
+import type { CajaDisponible } from '@/components/caja/formulario-apertura';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
@@ -56,13 +58,12 @@ import { FormularioCobro } from './cobro';
 import type { OpcionesCobro, VentaHecha } from './cobro';
 import {
     ElegirCliente,
-    FormularioApertura,
     FormularioEspera,
     FormularioLinea,
     ListaEsperas,
     VentaLista,
 } from './modales-pos';
-import type { CajaDisponible, Espera } from './modales-pos';
+import type { Espera } from './modales-pos';
 
 type Props = OpcionesCobro & {
     sucursal: { id: number; nombre: string };

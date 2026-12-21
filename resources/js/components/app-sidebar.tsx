@@ -15,6 +15,7 @@ import {
     Tags,
     Truck,
     Users,
+    Wallet,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -40,6 +41,7 @@ import { index as categorias } from '@/routes/categorias';
 import { index as inventario } from '@/routes/inventario';
 import { index as productos } from '@/routes/productos';
 import { index as transferencias } from '@/routes/transferencias';
+import { index as caja } from '@/routes/caja';
 import { index as fiados } from '@/routes/fiados';
 import { index as vender } from '@/routes/pos';
 import { index as ventas } from '@/routes/ventas';
@@ -74,6 +76,12 @@ const venta: Enlace[] = [
         title: 'Fiados',
         href: fiados(),
         icon: HandCoins,
+        permiso: 'ventas.cobrar',
+    },
+    {
+        title: 'Caja',
+        href: caja(),
+        icon: Wallet,
         permiso: 'ventas.cobrar',
     },
 ];
