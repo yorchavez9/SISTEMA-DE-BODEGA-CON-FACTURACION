@@ -12,6 +12,7 @@ use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Imita la API de facturación con la forma y las reglas de su código: claves de
@@ -43,6 +44,8 @@ class ApiSunatFalsa
             'entorno' => Entorno::Beta, 'verificada_at' => now(),
         ])->save();
         Empresa::actual()->forceFill(['sincronizada_at' => now()])->save();
+        // Los XML y CDR de prueba no deben quedar en la carpeta real.
+        Storage::fake('local');
         Http::preventStrayRequests();
         Http::fake(fn (Request $peticion) => $api->responder($peticion));
 
