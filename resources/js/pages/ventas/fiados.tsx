@@ -1,11 +1,12 @@
 import { router, useForm } from '@inertiajs/react';
-import { HandCoins, NotebookText } from 'lucide-react';
+import { HandCoins, MessageCircle, NotebookText } from 'lucide-react';
 import { CamposPago } from '@/components/campos-pago';
 import type { Metodo } from '@/components/campos-pago';
 import { Busqueda } from '@/components/shared/busqueda';
 import { Campo } from '@/components/shared/campo';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
+import { Filtro } from '@/components/shared/filtros';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Paginacion } from '@/components/shared/paginacion';
@@ -16,6 +17,8 @@ import { useModal } from '@/hooks/use-modal';
 import { formatearDia, formatearFecha, formatearSoles } from '@/lib/formato';
 import { abonar, index } from '@/routes/fiados';
 import type { Paginado } from '@/types/paginacion';
+import { Recordatorio } from './recordatorio';
+import type { DeudorRecordable } from './recordatorio';
 
 type Deuda = {
     id: number;
@@ -28,13 +31,10 @@ type Deuda = {
     vencida: boolean;
 };
 
-type Deudor = {
-    id: number;
-    nombre: string;
-    telefono: string | null;
+type Deudor = DeudorRecordable & {
     limite_credito: string;
-    deuda: string;
     ventas: Deuda[];
+    recordado: { fecha: string; canal: string } | null;
 };
 
 const columnasDeuda: Columna<Deuda>[] = [
@@ -136,16 +136,42 @@ function FormularioAbono({
     );
 }
 
+type Filtros = { buscar: string; ver: string };
+
+/** Hace cuánto, en palabras: "hoy", "ayer", "hace 3 días". */
+function haceCuanto(fecha: string): string {
+    const dias = Math.floor(
+        (new Date().setHours(0, 0, 0, 0) -
+            new Date(fecha).setHours(0, 0, 0, 0)) /
+            86_400_000,
+    );
+
+    return dias <= 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`;
+}
+
 type Props = {
     clientes: Paginado<Deudor>;
-    filtros: { buscar: string };
+    filtros: Filtros;
+    negocio: string;
     resumen: { deuda: string; vencido: string };
     metodos: Metodo[];
 };
 
-export default function Fiados({ clientes, filtros, resumen, metodos }: Props) {
+export default function Fiados({
+    clientes,
+    filtros,
+    resumen,
+    metodos,
+    negocio,
+}: Props) {
     const detalle = useModal<Deudor>();
     const abono = useModal<Deudor>();
+    const recordatorio = useModal<Deudor>();
+
+    const filtrar = (cambio: Partial<Filtros>) =>
+        router.visit(index({ query: { ...filtros, ...cambio } }), {
+            preserveState: true,
+        });
 
     const columnas: Columna<Deudor>[] = [
         {
@@ -165,12 +191,21 @@ export default function Fiados({ clientes, filtros, resumen, metodos }: Props) {
         {
             clave: 'estado',
             titulo: 'Estado',
-            celda: (fila) =>
-                fila.ventas.some(({ vencida }) => vencida) ? (
-                    <Badge variant="destructive">Vencido</Badge>
-                ) : (
-                    <Badge variant="outline">Al día</Badge>
-                ),
+            celda: (fila) => (
+                <>
+                    {fila.ventas.some(({ vencida }) => vencida) ? (
+                        <Badge variant="destructive">Vencido</Badge>
+                    ) : (
+                        <Badge variant="outline">Al día</Badge>
+                    )}
+                    {fila.recordado && (
+                        <span className="block text-xs text-muted-foreground">
+                            Recordado {haceCuanto(fila.recordado.fecha)},{' '}
+                            {fila.recordado.canal}
+                        </span>
+                    )}
+                </>
+            ),
         },
         {
             clave: 'limite',
@@ -193,6 +228,14 @@ export default function Fiados({ clientes, filtros, resumen, metodos }: Props) {
                 <div className="flex flex-wrap justify-end gap-1">
                     <Button size="sm" onClick={() => abono.abrir(fila)}>
                         Abonar
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Recordar a ${fila.nombre}`}
+                        onClick={() => recordatorio.abrir(fila)}
+                    >
+                        <MessageCircle /> Recordar
                     </Button>
                     <Button
                         variant="ghost"
@@ -227,22 +270,32 @@ export default function Fiados({ clientes, filtros, resumen, metodos }: Props) {
                     </div>
                 ))}
             </dl>
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap gap-2">
                 <Busqueda
                     valor={filtros.buscar}
                     etiqueta="Buscar cliente"
-                    onBuscar={(buscar) =>
-                        router.visit(index({ query: { buscar } }), {
-                            preserveState: true,
-                        })
-                    }
+                    onBuscar={(buscar) => filtrar({ buscar })}
+                />
+                <Filtro
+                    etiqueta="Mostrar"
+                    valor={filtros.ver}
+                    opciones={[
+                        { valor: 'todos', etiqueta: 'Todos los que deben' },
+                        { valor: 'vencidos', etiqueta: 'Con deuda vencida' },
+                        { valor: 'por_vencer', etiqueta: 'Vencen esta semana' },
+                    ]}
+                    onCambiar={(ver) => filtrar({ ver })}
                 />
             </div>
             <DataTable
                 columnas={columnas}
                 filas={clientes.data}
                 claveFila={(fila) => fila.id}
-                vacio="Nadie debe nada."
+                vacio={
+                    filtros.ver === 'todos'
+                        ? 'Nadie debe nada.'
+                        : 'Nadie con ese filtro.'
+                }
             />
             <Paginacion pagina={clientes} />
             {detalle.registro && (
@@ -275,6 +328,21 @@ export default function Fiados({ clientes, filtros, resumen, metodos }: Props) {
                         cliente={abono.registro}
                         metodos={metodos}
                         onCerrar={abono.cerrar}
+                    />
+                </Modal>
+            )}
+            {recordatorio.registro && (
+                <Modal
+                    abierto={recordatorio.abierto}
+                    onCerrar={recordatorio.cerrar}
+                    icono={MessageCircle}
+                    titulo="Recordar el pago"
+                    descripcion={`${recordatorio.registro.nombre} · debe ${formatearSoles(recordatorio.registro.deuda)}`}
+                >
+                    <Recordatorio
+                        key={recordatorio.registro.id}
+                        cliente={recordatorio.registro}
+                        negocio={negocio}
                     />
                 </Modal>
             )}

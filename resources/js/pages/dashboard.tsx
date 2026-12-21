@@ -17,6 +17,7 @@ import { dashboard } from '@/routes';
 import { index as caja } from '@/routes/caja';
 import { index as comprobantes } from '@/routes/comprobantes';
 import { index as inventario } from '@/routes/inventario';
+import { index as fiados } from '@/routes/fiados';
 import { index as vencimientos } from '@/routes/vencimientos';
 import { index as vender } from '@/routes/pos';
 import { index as reportes } from '@/routes/reportes';
@@ -56,6 +57,7 @@ type Panel = {
             cantidad: string;
         }[];
     } | null;
+    fiados: { clientes: number; monto: string } | null;
     comprobantes: number | null;
 };
 
@@ -156,6 +158,17 @@ export default function Dashboard({
                     )}
                     {sin_respaldo && (
                         <Aviso texto="No hay una copia de seguridad reciente. Avisa a quien administra el servidor." />
+                    )}
+                    {panel?.fiados && (
+                        <Aviso
+                            texto={
+                                panel.fiados.clientes === 1
+                                    ? `Un cliente tiene fiados vencidos por ${formatearSoles(panel.fiados.monto)}.`
+                                    : `${panel.fiados.clientes} clientes tienen fiados vencidos por ${formatearSoles(panel.fiados.monto)}.`
+                            }
+                            enlace={fiados({ query: { ver: 'vencidos' } })}
+                            accion="Recordar"
+                        />
                     )}
                     {!!panel?.comprobantes && (
                         <Aviso

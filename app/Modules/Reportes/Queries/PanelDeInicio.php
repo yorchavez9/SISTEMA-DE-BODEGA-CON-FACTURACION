@@ -43,6 +43,7 @@ class PanelDeInicio
                 : null,
             'stock' => $puede(Permiso::InventarioVer) ? $this->stock($sucursal) : null,
             'vencimientos' => $puede(Permiso::InventarioVer) ? $this->vencimientos($sucursal) : null,
+            'fiados' => $cobra ? $this->fiadosVencidos() : null,
             'comprobantes' => $puede(Permiso::ComprobantesGestionar)
                 ? Comprobante::query()->where('sucursal_id', $sucursal->id)->whereIn('estado', EstadoComprobante::conProblema())->count()
                 : null,
@@ -148,6 +149,19 @@ class PanelDeInicio
                     'cantidad' => $fila->cantidad,
                 ])->all()),
         ];
+    }
+
+    /**
+     * Deudas vencidas en toda la empresa: se cobran en cualquier sucursal.
+     *
+     * @return array{clientes: int, monto: string}|null
+     */
+    private function fiadosVencidos(): ?array
+    {
+        $vencidas = DB::table('ventas')->where('saldo', '>', 0)->where('vence_el', '<', today()->toDateString());
+        $clientes = (clone $vencidas)->distinct()->count('cliente_id');
+
+        return $clientes === 0 ? null : ['clientes' => $clientes, 'monto' => Cifras::dinero((string) $vencidas->sum('saldo'))];
     }
 
     private function mes(): Periodo

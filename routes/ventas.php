@@ -35,6 +35,8 @@ Route::middleware('auth')->group(function () {
         Route::get('ventas/{venta}/pdf', [VentaController::class, 'pdf'])->middleware(ConservarAvisos::class)->name('ventas.pdf');
         Route::get('fiados', [FiadoController::class, 'index'])->name('fiados.index');
         Route::post('fiados/{cliente}/abonos', [FiadoController::class, 'abonar'])->name('fiados.abonar');
+        Route::post('fiados/{cliente}/recordatorios', [FiadoController::class, 'recordar'])->middleware(ConservarAvisos::class)->name('fiados.recordar');
+        Route::get('fiados/{cliente}/estado', [FiadoController::class, 'estado'])->middleware(ConservarAvisos::class)->name('fiados.estado');
     });
 
     Route::middleware('can:'.Permiso::VentasDevolver->value)->group(function () {
