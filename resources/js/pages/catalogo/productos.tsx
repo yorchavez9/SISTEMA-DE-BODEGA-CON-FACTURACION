@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { FileSpreadsheet, Package, Plus } from 'lucide-react';
+import { FileSpreadsheet, Package, Plus, Tag } from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -14,6 +14,8 @@ import { usePermisos } from '@/hooks/use-permisos';
 import { formatearSoles } from '@/lib/formato';
 import { index } from '@/routes/productos';
 import type { Paginado } from '@/types/paginacion';
+import { FormularioEtiquetas } from './formulario-etiquetas';
+import type { ProductoEtiqueta } from './formulario-etiquetas';
 import { FormularioProducto } from './formulario-producto';
 import type { OpcionesProducto, Producto } from './formulario-producto';
 
@@ -27,6 +29,7 @@ type Props = OpcionesProducto & {
 export default function Productos({ productos, filtros, ...opciones }: Props) {
     const modal = useModal<Producto>();
     const importacion = useModal();
+    const etiquetas = useModal<ProductoEtiqueta[]>();
     const gestiona = usePermisos()('productos.gestionar');
 
     const filtrar = (cambio: Partial<Filtros>) =>
@@ -77,42 +80,62 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
         },
     ];
 
-    if (gestiona) {
-        columnas.push({
-            clave: 'acciones',
-            titulo: '',
-            numerica: true,
-            celda: (fila) => (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => modal.abrir(fila)}
-                    aria-label={`Editar ${fila.nombre}`}
-                >
-                    Editar
-                </Button>
-            ),
-        });
-    }
+    columnas.push({
+        clave: 'acciones',
+        titulo: '',
+        numerica: true,
+        celda: (fila) => (
+            <div className="flex justify-end gap-1">
+                {!fila.es_servicio && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => etiquetas.abrir([fila])}
+                        aria-label={`Etiquetas de ${fila.nombre}`}
+                    >
+                        <Tag /> Etiquetas
+                    </Button>
+                )}
+                {gestiona && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => modal.abrir(fila)}
+                        aria-label={`Editar ${fila.nombre}`}
+                    >
+                        Editar
+                    </Button>
+                )}
+            </div>
+        ),
+    });
 
     return (
         <Pagina
             titulo="Productos"
             descripcion="Catálogo y precios, comunes a todas las sucursales"
             acciones={
-                gestiona && (
-                    <>
-                        <Button
-                            variant="outline"
-                            onClick={() => importacion.abrir()}
-                        >
-                            <FileSpreadsheet /> Cargar desde Excel
-                        </Button>
-                        <Button onClick={() => modal.abrir()}>
-                            <Plus /> Nuevo producto
-                        </Button>
-                    </>
-                )
+                <>
+                    <Button
+                        variant="outline"
+                        onClick={() => etiquetas.abrir([])}
+                    >
+                        <Tag /> Imprimir etiquetas
+                    </Button>
+                    {gestiona && (
+                        <>
+                            <Button
+                                variant="outline"
+                                onClick={() => importacion.abrir()}
+                            >
+                                <FileSpreadsheet /> Cargar desde Excel
+                            </Button>
+                            <Button onClick={() => modal.abrir()}>
+                                <Plus /> Nuevo producto
+                            </Button>
+                        </>
+                    )}
+                </>
             }
         >
             <div className="mb-4 flex flex-wrap gap-2">
@@ -173,6 +196,20 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
                 descripcion="Productos nuevos, con su stock y su costo"
             >
                 <ImportarExcel tipo="productos" onCerrar={importacion.cerrar} />
+            </Modal>
+            <Modal
+                abierto={etiquetas.abierto}
+                onCerrar={etiquetas.cerrar}
+                icono={Tag}
+                amplio
+                titulo="Imprimir etiquetas"
+                descripcion="Con código de barras, para los productos que no lo traen o para poner el precio"
+            >
+                <FormularioEtiquetas
+                    key={etiquetas.registro?.map(({ id }) => id).join() ?? ''}
+                    iniciales={etiquetas.registro ?? []}
+                    onCerrar={etiquetas.cerrar}
+                />
             </Modal>
         </Pagina>
     );
