@@ -4,6 +4,7 @@ import { Pestanas } from '@/components/shared/pestanas';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { usePermisos } from '@/hooks/use-permisos';
 import { index as conexiones } from '@/routes/conexiones';
+import { index as apariencia } from '@/routes/configuracion/apariencia';
 import { index as cobro } from '@/routes/configuracion/cobro';
 import { index as empresas } from '@/routes/configuracion/empresas';
 import { index as sucursales } from '@/routes/configuracion/sucursales';
@@ -27,6 +28,11 @@ const secciones = [
         permiso: 'configuracion.gestionar',
     },
     {
+        titulo: 'Apariencia',
+        href: apariencia(),
+        permiso: 'configuracion.gestionar',
+    },
+    {
         titulo: 'Conexiones',
         href: conexiones(),
         permiso: 'conexiones.gestionar',
@@ -41,7 +47,7 @@ export default function ConfiguracionLayout({ children }: PropsWithChildren) {
         <div className="p-4 md:p-6">
             <Heading
                 title="Configuración"
-                description="Empresas, sucursales, cobro y conexiones"
+                description="Empresas, sucursales, cobro, apariencia y conexiones"
             />
             <Pestanas
                 etiqueta="Configuración"

@@ -4,6 +4,8 @@ namespace App\Modules\Configuracion\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Preferencias que no necesitan columnas propias.
@@ -20,6 +22,12 @@ class Configuracion extends Model
     public const string VENTAS = 'ventas';
 
     public const string AVISOS = 'avisos';
+
+    /** Nombre, logo e ícono del sistema: lo que se ve en el menú, el ingreso y la pestaña. */
+    public const string MARCA = 'marca';
+
+    /** Las imágenes de la marca: el logo del menú y el ícono de la pestaña. */
+    public const array IMAGENES_MARCA = ['logo', 'icono'];
 
     /** Marcas que el mensaje de cobro reemplaza con los datos de cada cliente. */
     public const array MARCAS_COBRO = ['{cliente}', '{negocio}', '{deuda}', '{vencido}', '{detalle}'];
@@ -64,6 +72,59 @@ class Configuracion extends Model
         $guardado = self::query()->where('clave', self::VENTAS)->first()->valor ?? [];
 
         return (string) ($guardado['descuento_maximo'] ?? '10');
+    }
+
+    /**
+     * Se lee en cada página, así que vive en caché hasta que cambie.
+     *
+     * @return array{nombre: string, logo: string|null, icono: string|null, version: int}
+     */
+    public static function marca(): array
+    {
+        /** @var array{nombre: string, logo: string|null, icono: string|null, version: int} */
+        return Cache::rememberForever('configuracion.marca', function (): array {
+            $guardado = self::query()->where('clave', self::MARCA)->first()->valor ?? [];
+
+            return [
+                'nombre' => (string) ($guardado['nombre'] ?? self::nombrePredeterminado()),
+                'logo' => isset($guardado['logo']) ? (string) $guardado['logo'] : null,
+                'icono' => isset($guardado['icono']) ? (string) $guardado['icono'] : null,
+                'version' => (int) ($guardado['version'] ?? 0),
+            ];
+        });
+    }
+
+    public static function nombrePredeterminado(): string
+    {
+        return (string) config('app.name');
+    }
+
+    /** Ruta en el disco privado del logo o del ícono, si se subió. */
+    public static function imagenMarca(string $tipo): ?string
+    {
+        $marca = self::marca();
+
+        return match ($tipo) {
+            'logo' => $marca['logo'],
+            'icono' => $marca['icono'],
+            default => null,
+        };
+    }
+
+    /** Dirección pública de una imagen de la marca; cambia con cada subida para que el navegador no muestre la anterior. */
+    public static function urlMarca(string $tipo): ?string
+    {
+        return self::imagenMarca($tipo) === null ? null : route('marca.ver', ['tipo' => $tipo, 'v' => self::marca()['version']], absolute: false);
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $configuracion): void {
+            if ($configuracion->clave === self::MARCA) {
+                // Tras confirmar: antes, otra visita podría volver a guardar en caché lo anterior.
+                DB::afterCommit(fn () => Cache::forget('configuracion.marca'));
+            }
+        });
     }
 
     /** @return array<string, string> */

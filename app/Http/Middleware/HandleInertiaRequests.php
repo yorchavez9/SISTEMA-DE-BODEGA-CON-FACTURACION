@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Seguridad\Enums\Permiso;
@@ -41,7 +42,8 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => Configuracion::marca()['nombre'],
+            'marca' => ['logo' => Configuracion::urlMarca('logo'), 'icono' => Configuracion::urlMarca('icono')],
             'auth' => [
                 'user' => $request->user()?->only(['id', 'name', 'email']),
                 'rol' => $request->user()?->rol(),

@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import AppLogoIcon from '@/components/app-logo-icon';
+import { LogoMarca } from '@/components/app-logo';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
@@ -17,9 +17,10 @@ export default function AuthSimpleLayout({
                             href={home()}
                             className="flex flex-col items-center gap-2 font-medium"
                         >
-                            <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-                                <AppLogoIcon className="size-6" />
-                            </div>
+                            <LogoMarca
+                                className="mb-2 size-12 rounded-2xl"
+                                icono="size-6"
+                            />
                             <span className="sr-only">{title}</span>
                         </Link>
 

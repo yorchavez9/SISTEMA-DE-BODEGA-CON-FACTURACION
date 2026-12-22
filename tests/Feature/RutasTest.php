@@ -15,12 +15,21 @@ class RutasTest extends TestCase
     /** Bastan con haber entrado: cada una muestra o cambia solo lo del propio usuario. */
     private const array SIN_PERMISO = ['dashboard', 'empresa/logo', 'settings', 'settings/password', 'settings/profile', 'settings/security', 'sucursal-activa'];
 
+    /** Abiertas a propósito: el ingreso las muestra antes de iniciar sesión. Solo se leen. */
+    private const array PUBLICAS = ['marca/{tipo}'];
+
     public function test_ninguna_ruta_queda_sin_permiso(): void
     {
         $revisadas = 0;
 
         foreach (Route::getRoutes()->getRoutes() as $ruta) {
             if (! $this->esPropia($ruta)) {
+                continue;
+            }
+
+            if (in_array($ruta->uri(), self::PUBLICAS, true)) {
+                $this->assertSame(['GET', 'HEAD'], $ruta->methods(), "{$ruta->uri()} es pública: solo puede leerse.");
+
                 continue;
             }
 

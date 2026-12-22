@@ -4,11 +4,16 @@ use App\Modules\Configuracion\Http\Controllers\CobroController;
 use App\Modules\Configuracion\Http\Controllers\ConexionController;
 use App\Modules\Configuracion\Http\Controllers\EmpresaController;
 use App\Modules\Configuracion\Http\Controllers\FacturacionEmpresaController;
+use App\Modules\Configuracion\Http\Controllers\MarcaController;
 use App\Modules\Configuracion\Http\Controllers\SerieController;
 use App\Modules\Configuracion\Http\Controllers\SucursalController;
 use App\Modules\Configuracion\Http\Controllers\TributacionController;
+use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Seguridad\Enums\Permiso;
 use Illuminate\Support\Facades\Route;
+
+// Logo e ícono del sistema: el ingreso y la pestaña los muestran antes de iniciar sesión.
+Route::get('marca/{tipo}', [MarcaController::class, 'ver'])->whereIn('tipo', Configuracion::IMAGENES_MARCA)->name('marca.ver');
 
 Route::middleware('auth')->group(function () {
     Route::put('sucursal-activa', [SucursalController::class, 'activar'])->name('sucursal-activa.update');
@@ -42,6 +47,11 @@ Route::middleware('auth')->group(function () {
         Route::put('descuentos', [CobroController::class, 'descuentos'])->name('descuentos.update');
         Route::put('impresion', [CobroController::class, 'impresion'])->name('impresion.update');
         Route::put('avisos', [CobroController::class, 'avisos'])->name('avisos.update');
+
+        Route::get('apariencia', [MarcaController::class, 'index'])->name('apariencia.index');
+        Route::put('apariencia/nombre', [MarcaController::class, 'nombre'])->middleware('throttle:20,1')->name('apariencia.nombre');
+        Route::post('apariencia/{tipo}', [MarcaController::class, 'subir'])->whereIn('tipo', Configuracion::IMAGENES_MARCA)->middleware('throttle:20,1')->name('apariencia.subir');
+        Route::delete('apariencia/{tipo}', [MarcaController::class, 'quitar'])->whereIn('tipo', Configuracion::IMAGENES_MARCA)->middleware('throttle:20,1')->name('apariencia.quitar');
     });
 
     // Lo que toca credenciales de la API de facturación: solo con permiso de conexiones.

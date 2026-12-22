@@ -28,6 +28,7 @@ enum AccionAuditada: string
     case MetodoPagoCreado = 'metodo_pago.creado';
     case MetodoPagoActualizado = 'metodo_pago.actualizado';
     case PreferenciasActualizadas = 'preferencias.actualizadas';
+    case AparienciaActualizada = 'apariencia.actualizada';
     case ConexionActualizada = 'conexion.actualizada';
     case CredencialesReemplazadas = 'conexion.credenciales';
     case ProductoCreado = 'producto.creado';
@@ -90,6 +91,7 @@ enum AccionAuditada: string
             self::MetodoPagoCreado => 'Método de pago creado',
             self::MetodoPagoActualizado => 'Método de pago actualizado',
             self::PreferenciasActualizadas => 'Preferencias actualizadas',
+            self::AparienciaActualizada => 'Apariencia actualizada',
             self::ConexionActualizada => 'Conexión guardada',
             self::CredencialesReemplazadas => 'Credenciales reemplazadas',
             self::ProductoCreado => 'Producto creado',

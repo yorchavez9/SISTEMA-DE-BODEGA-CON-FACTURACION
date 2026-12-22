@@ -30,16 +30,24 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        @php($marca = \App\Modules\Configuracion\Models\Configuracion::marca())
+        @php($icono = \App\Modules\Configuracion\Models\Configuracion::urlMarca('icono'))
+        <meta name="application-name" content="{{ $marca['nombre'] }}">
+        @if ($icono)
+            <link rel="icon" href="{{ $icono }}" data-marca>
+            <link rel="apple-touch-icon" href="{{ $icono }}" data-marca>
+        @else
+            <link rel="icon" href="/favicon.ico" sizes="any" data-marca>
+            <link rel="icon" href="/favicon.svg" type="image/svg+xml" data-marca>
+            <link rel="apple-touch-icon" href="/apple-touch-icon.png" data-marca>
+        @endif
 
         @fonts
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ $marca['nombre'] }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

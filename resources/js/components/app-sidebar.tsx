@@ -9,6 +9,7 @@ import {
     ClipboardCheck,
     Contact,
     CreditCard,
+    Palette,
     FileCheck2,
     HandCoins,
     History,
@@ -49,6 +50,7 @@ import { index as clientes } from '@/routes/clientes';
 import { index as compras } from '@/routes/compras';
 import { index as comprobantes } from '@/routes/comprobantes';
 import { index as conexiones } from '@/routes/conexiones';
+import { index as apariencia } from '@/routes/configuracion/apariencia';
 import { index as cobro } from '@/routes/configuracion/cobro';
 import { index as empresas } from '@/routes/configuracion/empresas';
 import { index as sucursales } from '@/routes/configuracion/sucursales';
@@ -249,6 +251,12 @@ const menu: Menu[] = [
                         titulo: 'Cobro e impresión',
                         href: cobro(),
                         icono: CreditCard,
+                        permiso: 'configuracion.gestionar',
+                    },
+                    {
+                        titulo: 'Apariencia',
+                        href: apariencia(),
+                        icono: Palette,
                         permiso: 'configuracion.gestionar',
                     },
                     {
