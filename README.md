@@ -34,13 +34,13 @@ Documentación técnica:
 
 ## 1. Requisitos
 
-| Herramienta | Versión | Notas |
-| --- | --- | --- |
-| PHP | 8.3 o superior | Extensiones: `intl`, `mbstring`, `pdo_mysql`, `openssl`, `dom`, `xmlreader`, `zip`, `fileinfo` |
-| Composer | 2.x | |
-| Node.js | 22 o superior | Incluye `npm` |
-| MySQL | 8.4 | `mysqldump` y `mysql` deben estar en el `PATH` para las copias de seguridad |
-| Git | Cualquiera reciente | |
+| Herramienta | Versión             | Notas                                                                                          |
+| ----------- | ------------------- | ---------------------------------------------------------------------------------------------- |
+| PHP         | 8.3 o superior      | Extensiones: `intl`, `mbstring`, `pdo_mysql`, `openssl`, `dom`, `xmlreader`, `zip`, `fileinfo` |
+| Composer    | 2.x                 |                                                                                                |
+| Node.js     | 22 o superior       | Incluye `npm`                                                                                  |
+| MySQL       | 8.4                 | `mysqldump` y `mysql` deben estar en el `PATH` para las copias de seguridad                    |
+| Git         | Cualquiera reciente |                                                                                                |
 
 Para emitir comprobantes también se necesita:
 
@@ -106,12 +106,12 @@ Para desarrollo, crea los usuarios de prueba:
 php artisan db:seed
 ```
 
-| Usuario | Contraseña | Rol |
-| --- | --- | --- |
-| `admin@bodega.test` | `password` | Administrador |
-| `cajero@bodega.test` | `password` | Cajero |
+| Usuario              | Contraseña | Rol           |
+| -------------------- | ---------- | ------------- |
+| `admin@bodega.test`  | `password` | Administrador |
+| `cajero@bodega.test` | `password` | Cajero        |
 
-Estos usuarios solo se crean con `APP_ENV=local`. Para crear tu propio administrador:
+Estos usuarios solo se crean con `APP_ENV=local`. Sin `db:seed`, al abrir el sistema sin ningún usuario aparece **Bienvenido**: quien se registra ahí queda como administrador principal y el registro se cierra. También se puede crear desde la consola:
 
 ```bash
 php artisan seguridad:crear-admin
@@ -151,12 +151,12 @@ Laragon ya trae `mysqldump` en el `PATH` de su terminal. Si usas otra terminal, 
 
 Con el administrador, en este orden:
 
-1. **Configuración → Empresas:** completa los datos de la empresa.
-   - Si ya tiene cuenta en la API de facturación, conéctala en la pestaña **Facturación electrónica**. Luego, en **Datos**, pulsa **Traer de la API** para cargar el RUC, la razón social, la dirección y el régimen.
-   - Si no tiene cuenta, ábrela desde **Facturación electrónica → Abrir cuenta**, con el certificado digital y la clave SOL.
+1. **Configuración → Empresa:** completa los datos de tu empresa (el sistema trabaja con una sola empresa y todas sus sucursales; `MULTIEMPRESA=true` en `.env` habilita varias).
+    - Si ya tiene cuenta en la API de facturación, conéctala en la pestaña **Facturación electrónica**. Luego, en **Datos**, pulsa **Traer de la API** para cargar el RUC, la razón social, la dirección y el régimen.
+    - Si no tiene cuenta, ábrela desde **Facturación electrónica → Abrir cuenta**, con el certificado digital y la clave SOL.
 2. **Régimen y boletas** (pestaña de la empresa): confirma el régimen tributario, el IGV y si las boletas se envían una por una o en resumen diario.
 3. **Series:** crea las series de cada sucursal, por ejemplo `F001` y `B001`, y pulsa **Enviar a la API**.
-4. **Configuración → Sucursales:** registra tus locales. Cada uno pertenece a una empresa.
+4. **Configuración → Sucursales:** registra tus locales.
 5. **Configuración → Conexiones:** guarda el token de APIsPERU (opcional).
 6. **Configuración → Apariencia:** nombre del sistema, logo del menú e ícono de la pestaña (opcional).
 7. **Administración → Usuarios:** crea a los cajeros y asígnales sus sucursales.
@@ -175,13 +175,13 @@ php artisan queue:work          # cola de trabajos
 php artisan schedule:work       # tareas programadas (en desarrollo)
 ```
 
-| Tarea programada | Frecuencia |
-| --- | --- |
-| Envíos pendientes a SUNAT y resumen diario | Cada minuto |
-| Señal de vida de la cola | Cada minuto |
-| Copia de seguridad | Diaria, 02:00 |
+| Tarea programada                               | Frecuencia    |
+| ---------------------------------------------- | ------------- |
+| Envíos pendientes a SUNAT y resumen diario     | Cada minuto   |
+| Señal de vida de la cola                       | Cada minuto   |
+| Copia de seguridad                             | Diaria, 02:00 |
 | Verificación del kardex contra las existencias | Diaria, 03:00 |
-| Limpieza del historial de llamadas a la API | Diaria, 03:30 |
+| Limpieza del historial de llamadas a la API    | Diaria, 03:30 |
 
 Para saber si la cola está trabajando:
 
@@ -215,7 +215,7 @@ php artisan seguridad:sincronizar
 php artisan optimize
 ```
 
-Solo la primera vez, crea el administrador. En producción **no** ejecutes `db:seed` ni `DemoSeeder`.
+En producción **no** ejecutes `db:seed` ni `DemoSeeder`. Apenas termines de instalar, abre el sistema y crea el administrador principal en la pantalla **Bienvenido**, antes de compartir la dirección. Desde la consola:
 
 ```bash
 php artisan seguridad:crear-admin
@@ -293,28 +293,28 @@ composer ci:check         # todo lo anterior más lint y tipos del frontend
 
 ## 9. Comandos útiles
 
-| Comando | Para qué sirve |
-| --- | --- |
-| `composer dev` | Levanta el servidor, la cola, las tareas programadas y Vite |
-| `npm run build` | Compila el frontend |
-| `php artisan cola:estado` | Indica si la cola está procesando trabajos |
-| `php artisan facturacion:procesar` | Continúa ahora los envíos pendientes a SUNAT |
-| `php artisan inventario:verificar` | Compara las existencias con el kardex y con sus lotes |
-| `php artisan seguridad:crear-admin` | Crea un administrador |
-| `php artisan seguridad:sincronizar` | Crea los roles base y los permisos nuevos; se ejecuta en cada despliegue |
-| `php artisan sistema:revisar` | Revisa si el sistema está listo para producción |
-| `php artisan respaldo:crear` | Crea una copia de seguridad |
-| `php artisan db:seed --class=DemoSeeder` | Carga datos de demostración (no en producción) |
+| Comando                                  | Para qué sirve                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------ |
+| `composer dev`                           | Levanta el servidor, la cola, las tareas programadas y Vite              |
+| `npm run build`                          | Compila el frontend                                                      |
+| `php artisan cola:estado`                | Indica si la cola está procesando trabajos                               |
+| `php artisan facturacion:procesar`       | Continúa ahora los envíos pendientes a SUNAT                             |
+| `php artisan inventario:verificar`       | Compara las existencias con el kardex y con sus lotes                    |
+| `php artisan seguridad:crear-admin`      | Crea un administrador                                                    |
+| `php artisan seguridad:sincronizar`      | Crea los roles base y los permisos nuevos; se ejecuta en cada despliegue |
+| `php artisan sistema:revisar`            | Revisa si el sistema está listo para producción                          |
+| `php artisan respaldo:crear`             | Crea una copia de seguridad                                              |
+| `php artisan db:seed --class=DemoSeeder` | Carga datos de demostración (no en producción)                           |
 
 ## 10. Solución de problemas
 
-| Síntoma | Solución |
-| --- | --- |
-| `Unable to locate file in Vite manifest` | Ejecuta `npm run build`, o deja corriendo `composer dev`. |
-| La página carga sin estilos o con el diseño viejo | Si existe el archivo `public/hot` y Vite no está corriendo, bórralo y ejecuta `npm run build`. |
-| «Procesos en segundo plano detenidos» | La cola o el programador no están corriendo: revisa la [sección 5](#5-procesos-en-segundo-plano) y `php artisan cola:estado`. |
-| Los comprobantes quedan «pendientes» | Revisa lo anterior y que la conexión de la empresa esté **verificada** en Configuración → Empresas. |
-| `SQLSTATE[HY000] [1045] Access denied` | Revisa `DB_USERNAME` y `DB_PASSWORD` en `.env`, y luego ejecuta `php artisan config:clear`. |
-| Error 419 (página expirada) al enviar un formulario | La sesión venció: recarga la página. Si persiste, revisa que `APP_URL` coincida con la dirección que usas. |
-| Las credenciales guardadas dejaron de funcionar tras reinstalar | Cambió `APP_KEY`. Vuelve a ingresar las credenciales en Configuración → Empresas → Facturación electrónica. |
-| La copia de seguridad falla | `mysqldump` no está en el `PATH`: ver la [sección 1](#1-requisitos). |
+| Síntoma                                                         | Solución                                                                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `Unable to locate file in Vite manifest`                        | Ejecuta `npm run build`, o deja corriendo `composer dev`.                                                                     |
+| La página carga sin estilos o con el diseño viejo               | Si existe el archivo `public/hot` y Vite no está corriendo, bórralo y ejecuta `npm run build`.                                |
+| «Procesos en segundo plano detenidos»                           | La cola o el programador no están corriendo: revisa la [sección 5](#5-procesos-en-segundo-plano) y `php artisan cola:estado`. |
+| Los comprobantes quedan «pendientes»                            | Revisa lo anterior y que la conexión de la empresa esté **verificada** en Configuración → Empresas.                           |
+| `SQLSTATE[HY000] [1045] Access denied`                          | Revisa `DB_USERNAME` y `DB_PASSWORD` en `.env`, y luego ejecuta `php artisan config:clear`.                                   |
+| Error 419 (página expirada) al enviar un formulario             | La sesión venció: recarga la página. Si persiste, revisa que `APP_URL` coincida con la dirección que usas.                    |
+| Las credenciales guardadas dejaron de funcionar tras reinstalar | Cambió `APP_KEY`. Vuelve a ingresar las credenciales en Configuración → Empresas → Facturación electrónica.                   |
+| La copia de seguridad falla                                     | `mysqldump` no está en el `PATH`: ver la [sección 1](#1-requisitos).                                                          |
