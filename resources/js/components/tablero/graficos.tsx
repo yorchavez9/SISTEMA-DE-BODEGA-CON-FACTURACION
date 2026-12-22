@@ -52,7 +52,7 @@ function etiquetaLarga(clave: string, escala: Escala): string {
 export function GraficoVentas({ serie }: { serie: Serie }) {
     const config = {
         ventas: { label: 'Ventas', color: 'var(--chart-1)' },
-        compras: { label: 'Compras', color: 'var(--chart-3)' },
+        compras: { label: 'Compras', color: 'var(--chart-2)' },
     } satisfies ChartConfig;
     const datos = serie.puntos.map((punto) => ({
         clave: punto.clave,
@@ -131,14 +131,18 @@ export function GraficoVentas({ serie }: { serie: Serie }) {
 }
 
 export const ESTADOS_SUNAT = [
-    { clave: 'aceptados', nombre: 'Aceptados', color: 'var(--primary)' },
+    { clave: 'aceptados', nombre: 'Aceptados', color: 'var(--exito)' },
     { clave: 'en_proceso', nombre: 'En proceso', color: 'var(--aviso)' },
     {
         clave: 'con_problemas',
         nombre: 'Con problemas',
         color: 'var(--destructive)',
     },
-    { clave: 'anulados', nombre: 'Anulados', color: 'var(--chart-3)' },
+    {
+        clave: 'anulados',
+        nombre: 'Anulados',
+        color: 'color-mix(in oklab, var(--muted-foreground) 45%, transparent)',
+    },
 ] as const;
 
 /** Anillo con el estado de los comprobantes; el total, al centro. */
@@ -197,6 +201,32 @@ export function GraficoSunat({ sunat }: { sunat: Sunat }) {
 }
 
 /** Barras horizontales: métodos de pago o sucursales. */
+/** Colores fijos de los métodos más comunes: Yape en violeta, como su marca. */
+const CONOCIDOS: Record<string, string> = {
+    efectivo: 'var(--chart-1)',
+    tarjeta: 'var(--chart-2)',
+    plin: 'var(--chart-3)',
+    yape: 'var(--chart-4)',
+    transferencia: 'var(--chart-5)',
+};
+
+/** El color sigue a lo que se mide, no a su puesto: no cambia al reordenarse. */
+export function colorDe(nombre: string): string {
+    const clave = nombre.trim().toLowerCase();
+
+    if (CONOCIDOS[clave]) {
+        return CONOCIDOS[clave];
+    }
+
+    let suma = 0;
+
+    for (let indice = 0; indice < clave.length; indice++) {
+        suma += clave.charCodeAt(indice);
+    }
+
+    return `var(--chart-${(suma % 5) + 1})`;
+}
+
 export function GraficoBarras({
     datos,
     nombre,
@@ -246,12 +276,8 @@ export function GraficoBarras({
                     barSize={18}
                     animationDuration={700}
                 >
-                    {filas.map((_, indice) => (
-                        <Cell
-                            key={indice}
-                            fill="var(--color-total)"
-                            fillOpacity={indice === 0 ? 1 : 0.55}
-                        />
+                    {filas.map(({ etiqueta }) => (
+                        <Cell key={etiqueta} fill={colorDe(etiqueta)} />
                     ))}
                 </Bar>
             </BarChart>
@@ -262,7 +288,10 @@ export function GraficoBarras({
 /** Margen de utilidad como un anillo que se llena. */
 export function AnilloMargen({ margen }: { margen: number }) {
     const config = {
-        margen: { label: 'Margen', color: 'var(--chart-1)' },
+        margen: {
+            label: 'Margen',
+            color: margen > 0 ? 'var(--exito)' : 'var(--destructive)',
+        },
     } satisfies ChartConfig;
 
     return (

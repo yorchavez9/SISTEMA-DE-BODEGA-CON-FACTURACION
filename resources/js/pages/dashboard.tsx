@@ -248,7 +248,7 @@ function Ventas({ panel }: { panel: Panel }) {
                         </span>
                         {panel.serie.compras && (
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-0.5 w-3 rounded-full bg-chart-3" />{' '}
+                                <span className="h-0.5 w-3 rounded-full bg-chart-2" />{' '}
                                 Compras
                             </span>
                         )}
@@ -388,7 +388,7 @@ function Sunat({ panel }: { panel: Panel }) {
                     </div>
                     <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         {tasa !== null && (
-                            <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-primary-texto">
+                            <span className="rounded-md bg-exito/15 px-1.5 py-0.5 font-medium text-exito-foreground">
                                 {tasa}% aceptados
                             </span>
                         )}
@@ -544,18 +544,23 @@ function Documentos({ panel }: { panel: Panel }) {
         (suma, { total: monto }) => suma + Number(monto),
         0,
     );
-    const tonos = ['bg-primary', 'bg-primary/60', 'bg-primary/30'];
+    // Cada documento con su color, aunque cambie el orden.
+    const tonos: Record<string, string> = {
+        '03': 'bg-chart-1',
+        '01': 'bg-chart-2',
+        '00': 'bg-chart-4',
+    };
 
     return (
         <Tarjeta titulo="Por tipo de documento" icono={ReceiptText}>
             <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted-foreground/10">
                 {total > 0 &&
-                    documentos.map(({ tipo, total: monto }, indice) => (
+                    documentos.map(({ tipo, total: monto }) => (
                         <div
                             key={tipo}
                             className={cn(
                                 'h-full transition-[width] duration-700 first:rounded-l-full last:rounded-r-full',
-                                tonos[indice],
+                                tonos[tipo] ?? 'bg-chart-3',
                             )}
                             style={{
                                 width: `${(Number(monto) / total) * 100}%`,
@@ -564,27 +569,25 @@ function Documentos({ panel }: { panel: Panel }) {
                     ))}
             </div>
             <ul className="space-y-2.5 text-sm">
-                {documentos.map(
-                    ({ tipo, nombre, total: monto, cantidad }, indice) => (
-                        <li key={tipo} className="flex items-center gap-2">
-                            <span
-                                className={cn(
-                                    'size-2 shrink-0 rounded-full',
-                                    tonos[indice],
-                                )}
-                            />
-                            <span className="min-w-0 flex-1 truncate">
-                                {nombre}
-                            </span>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                                {cantidad}
-                            </span>
-                            <span className="shrink-0 text-right font-medium tabular-nums">
-                                {formatearSoles(monto)}
-                            </span>
-                        </li>
-                    ),
-                )}
+                {documentos.map(({ tipo, nombre, total: monto, cantidad }) => (
+                    <li key={tipo} className="flex items-center gap-2">
+                        <span
+                            className={cn(
+                                'size-2 shrink-0 rounded-full',
+                                tonos[tipo] ?? 'bg-chart-3',
+                            )}
+                        />
+                        <span className="min-w-0 flex-1 truncate">
+                            {nombre}
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                            {cantidad}
+                        </span>
+                        <span className="shrink-0 text-right font-medium tabular-nums">
+                            {formatearSoles(monto)}
+                        </span>
+                    </li>
+                ))}
             </ul>
         </Tarjeta>
     );

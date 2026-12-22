@@ -199,11 +199,13 @@
     --input: oklch(0.94 0 0);
     --ring: oklch(0.742 0.179 53.8);
 
+    /* Series de gráficos, en este orden fijo: marca, azul, aqua, violeta, magenta.
+       Validadas para daltonismo; siempre van con su etiqueta o su valor. */
     --chart-1: oklch(0.742 0.179 53.8);
-    --chart-2: oklch(0.82 0.12 65);
-    --chart-3: oklch(0.6 0.01 55);
-    --chart-4: oklch(0.88 0.07 70);
-    --chart-5: oklch(0.58 0.15 45);
+    --chart-2: #257de0;
+    --chart-3: #00b894;
+    --chart-4: #6a4ce2;
+    --chart-5: #ee7fac;
 
     --sidebar: var(--background);
     --sidebar-foreground: var(--foreground);
@@ -251,11 +253,12 @@
     --input: oklch(0.215 0 0);
     --ring: oklch(0.742 0.179 53.8);
 
-    --chart-1: oklch(0.742 0.179 53.8);
-    --chart-2: oklch(0.6 0.15 48);
-    --chart-3: oklch(0.6 0 0);
-    --chart-4: oklch(0.85 0.1 65);
-    --chart-5: oklch(0.5 0.13 45);
+    /* En oscuro, pasos propios de los mismos tonos: el naranja de marca, un poco más profundo. */
+    --chart-1: #e76624;
+    --chart-2: #338ced;
+    --chart-3: #00a888;
+    --chart-4: #9887ef;
+    --chart-5: #e24d8b;
 
     --sombra-flotante:
         0 0 0 1px oklch(1 0 0 / 0.06), 0 16px 40px -8px oklch(0 0 0 / 0.55);
