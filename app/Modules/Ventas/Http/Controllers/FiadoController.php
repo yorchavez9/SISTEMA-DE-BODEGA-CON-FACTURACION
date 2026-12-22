@@ -15,6 +15,7 @@ use App\Modules\Ventas\Models\RecordatorioDeuda;
 use App\Modules\Ventas\Models\Venta;
 use App\Support\Celular;
 use App\Support\Dinero;
+use App\Support\Orden;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +49,11 @@ class FiadoController extends Controller
                 ->when($vista === 'por_vencer', fn ($consulta) => $consulta->whereBetween('vence_el', [$hoy, $semana]))
                 ->select('cliente_id'))
             ->orderBy('nombre')->orderBy('id')
+            ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, [
+                'cliente' => 'nombre',
+                'limite' => 'limite_credito',
+                'deuda' => Venta::query()->selectRaw('SUM(saldo)')->whereColumn('ventas.cliente_id', 'clientes.id'),
+            ]))
             ->paginate(20)
             ->withQueryString();
         $porCliente = (clone $deuda)->with('sucursal')->whereIn('cliente_id', $clientes->pluck('id'))->orderBy('id')->get()->groupBy('cliente_id');

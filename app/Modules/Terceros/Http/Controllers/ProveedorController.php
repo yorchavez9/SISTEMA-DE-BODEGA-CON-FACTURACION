@@ -9,6 +9,7 @@ use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Proveedor;
 use App\Modules\Terceros\Services\ReglasDeDocumento;
 use App\Support\Opciones;
+use App\Support\Orden;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -24,10 +25,10 @@ class ProveedorController extends Controller
         return Inertia::render('terceros/proveedores', [
             'filtros' => ['buscar' => $buscar, 'estado' => $estado],
             'tipos' => Opciones::de(TipoDocumento::class),
-            'proveedores' => Proveedor::query()
+            'proveedores' => Orden::aplicar(Proveedor::query()
                 ->buscar($buscar)
                 ->where('activo', $estado === 'activos')
-                ->orderBy('nombre')->orderBy('id')
+                ->orderBy('nombre')->orderBy('id'), $request, ['nombre' => 'nombre', 'contacto' => 'contacto'])
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (Proveedor $proveedor): array => [

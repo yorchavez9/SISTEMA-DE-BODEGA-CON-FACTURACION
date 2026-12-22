@@ -1,13 +1,11 @@
 import { router, useForm } from '@inertiajs/react';
 import { CalendarX2, PackageX } from 'lucide-react';
-import { Busqueda } from '@/components/shared/busqueda';
 import { Campo } from '@/components/shared/campo';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
@@ -154,13 +152,17 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
     const mueve = usePermisos()('inventario.mover');
 
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(index({ query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            index({ query: { ...filtros, ...cambio, orden: ordenElegido() } }),
+            {
+                preserveState: true,
+            },
+        );
 
     const columnas: Columna<Lote>[] = [
         {
             clave: 'producto',
+            ordenable: true,
             titulo: 'Producto',
             celda: (fila) => (
                 <>
@@ -174,6 +176,7 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
         },
         {
             clave: 'vence',
+            ordenable: true,
             titulo: 'Vence el',
             celda: (fila) => (
                 <div className="flex flex-wrap items-center gap-2">
@@ -186,6 +189,7 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
         },
         {
             clave: 'cantidad',
+            ordenable: true,
             titulo: 'Quedan',
             celda: (fila) => formatearCantidad(fila.cantidad),
             numerica: true,
@@ -195,6 +199,7 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
     if (resumen.valor_vencido !== null) {
         columnas.push({
             clave: 'valor',
+            ordenable: true,
             titulo: 'Valor al costo',
             celda: (fila) => formatearSoles(fila.valor ?? 0),
             numerica: true,
@@ -259,26 +264,6 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
                     primero.
                 </p>
             )}
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar por nombre o código"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Filtro
-                    etiqueta="Mostrar"
-                    valor={filtros.ver}
-                    opciones={[
-                        {
-                            valor: 'proximos',
-                            etiqueta: `Vencidos y próximos ${dias} días`,
-                        },
-                        { valor: 'vencidos', etiqueta: 'Solo vencidos' },
-                        { valor: 'todos', etiqueta: 'Todos los lotes' },
-                    ]}
-                    onCambiar={(ver) => filtrar({ ver })}
-                />
-            </div>
             <DataTable
                 columnas={columnas}
                 filas={lotes.data}
@@ -288,8 +273,35 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
                         ? 'No hay lotes con stock. Activa "Controlar vencimiento" en los productos que lo necesiten.'
                         : 'Nada vencido ni por vencer.'
                 }
+                pagina={lotes}
+
+                busqueda={{
+                    etiqueta: 'Buscar por nombre o código',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <>
+                        {' '}
+                        <Filtro
+                            etiqueta="Mostrar"
+                            valor={filtros.ver}
+                            opciones={[
+                                {
+                                    valor: 'proximos',
+                                    etiqueta: `Vencidos y próximos ${dias} días`,
+                                },
+                                {
+                                    valor: 'vencidos',
+                                    etiqueta: 'Solo vencidos',
+                                },
+                                { valor: 'todos', etiqueta: 'Todos los lotes' },
+                            ]}
+                            onCambiar={(ver) => filtrar({ ver })}
+                        />
+                    </>
+                }
             />
-            <Paginacion pagina={lotes} />
             {modal.registro && (
                 <Modal
                     abierto={modal.abierto}

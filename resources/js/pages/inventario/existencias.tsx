@@ -9,13 +9,11 @@ import {
     History,
     SlidersHorizontal,
 } from 'lucide-react';
-import { Busqueda } from '@/components/shared/busqueda';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -72,13 +70,17 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
     const mueve = puede('inventario.mover');
 
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(index({ query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            index({ query: { ...filtros, ...cambio, orden: ordenElegido() } }),
+            {
+                preserveState: true,
+            },
+        );
 
     const columnas: Columna<Existencia>[] = [
         {
             clave: 'producto',
+            ordenable: true,
             titulo: 'Producto',
             celda: (fila) => (
                 <>
@@ -98,6 +100,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
         },
         {
             clave: 'cantidad',
+            ordenable: true,
             titulo: 'Stock',
             celda: (fila) => (
                 <>
@@ -116,6 +119,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
         },
         {
             clave: 'minimo',
+            ordenable: true,
             titulo: 'Mínimo',
             celda: (fila) => formatearCantidad(fila.stock_minimo),
             numerica: true,
@@ -127,6 +131,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
         columnas.push(
             {
                 clave: 'costo',
+                ordenable: true,
                 titulo: 'Costo promedio',
                 celda: (fila) => formatearSoles(fila.costo ?? 0),
                 numerica: true,
@@ -134,6 +139,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
             },
             {
                 clave: 'valor',
+                ordenable: true,
                 titulo: 'Valor',
                 celda: (fila) => formatearSoles(fila.valor ?? 0),
                 numerica: true,
@@ -233,30 +239,34 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
                     </div>
                 ))}
             </dl>
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar por nombre o código"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Filtro
-                    etiqueta="Nivel de stock"
-                    valor={filtros.stock}
-                    opciones={[
-                        { valor: 'todos', etiqueta: 'Todo el stock' },
-                        { valor: 'bajo', etiqueta: 'Stock bajo' },
-                        { valor: 'agotado', etiqueta: 'Agotados' },
-                    ]}
-                    onCambiar={(stock) => filtrar({ stock })}
-                />
-            </div>
             <DataTable
                 columnas={columnas}
                 filas={existencias.data}
                 claveFila={(fila) => fila.id}
                 vacio="No hay productos que mostrar."
+                pagina={existencias}
+
+                busqueda={{
+                    etiqueta: 'Buscar por nombre o código',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <>
+                        {' '}
+                        <Filtro
+                            etiqueta="Nivel de stock"
+                            valor={filtros.stock}
+                            opciones={[
+                                { valor: 'todos', etiqueta: 'Todo el stock' },
+                                { valor: 'bajo', etiqueta: 'Stock bajo' },
+                                { valor: 'agotado', etiqueta: 'Agotados' },
+                            ]}
+                            onCambiar={(stock) => filtrar({ stock })}
+                        />
+                    </>
+                }
             />
-            <Paginacion pagina={existencias} />
             {abierta && (
                 <Modal
                     abierto={modal.abierto}

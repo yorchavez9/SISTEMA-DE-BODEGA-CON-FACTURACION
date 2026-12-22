@@ -10,6 +10,7 @@ use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Terceros\Services\ReglasDeDocumento;
 use App\Support\Opciones;
+use App\Support\Orden;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -25,10 +26,10 @@ class ClienteController extends Controller
         return Inertia::render('terceros/clientes', [
             'filtros' => ['buscar' => $buscar, 'estado' => $estado],
             'tipos' => Opciones::de(TipoDocumento::class),
-            'clientes' => Cliente::query()
+            'clientes' => Orden::aplicar(Cliente::query()
                 ->buscar($buscar)
                 ->where('activo', $estado === 'activos')
-                ->orderBy('nombre')->orderBy('id')
+                ->orderBy('nombre')->orderBy('id'), $request, ['nombre' => 'nombre', 'credito' => 'limite_credito'])
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (Cliente $cliente): array => [

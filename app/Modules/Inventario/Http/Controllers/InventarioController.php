@@ -11,6 +11,7 @@ use App\Modules\Inventario\Models\MovimientoStock;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Support\Cantidad;
 use App\Support\Dinero;
+use App\Support\Orden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,6 +64,13 @@ class InventarioController extends Controller
                 ->with(['unidad', 'existencias' => fn ($existencias) => $existencias->where('sucursal_id', $sucursal->id)])
                 ->select('productos.*')
                 ->orderBy('productos.nombre')->orderBy('productos.id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, [
+                    'producto' => 'productos.nombre',
+                    'cantidad' => 'existencias.cantidad',
+                    'minimo' => 'existencias.stock_minimo',
+                    // Ordenar por costo revelaría cuál cuesta más: solo con permiso.
+                    ...$verCostos ? ['costo' => 'existencias.costo_promedio', 'valor' => DB::raw('existencias.cantidad * existencias.costo_promedio')] : [],
+                ]))
                 ->paginate(20)
                 ->withQueryString()
                 ->through(function (Producto $producto) use ($verCostos): array {
@@ -105,7 +113,8 @@ class InventarioController extends Controller
                 ->where('producto_id', $producto->id)
                 ->where('sucursal_id', $sucursal->id)
                 ->latest('id')
-                ->paginate(30)
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['fecha' => 'id', 'cantidad' => 'cantidad']))
+                ->paginate(30)->withQueryString()
                 ->through(fn (MovimientoStock $movimiento): array => [
                     ...$movimiento->only(['id', 'cantidad', 'saldo_cantidad', 'motivo']),
                     'fecha' => $movimiento->created_at->toIso8601String(),

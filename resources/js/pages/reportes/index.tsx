@@ -185,12 +185,15 @@ export default function Reportes({
     const { agrupar: _, ...comunes } = filtros;
     const { grafico, columnas, filas, totales } = reporte;
     const hayTotales = Object.keys(totales).length > 0 && filas.length > 0;
-    const conTotal: Fila[] = hayTotales ? [...filas, totales] : filas;
 
     const tabla: Columna<Fila>[] = columnas.map((columna, posicion) => ({
         clave: columna.clave,
         titulo: columna.titulo,
         numerica: NUMERICOS.includes(columna.formato),
+        valor: (fila) =>
+            NUMERICOS.includes(columna.formato)
+                ? Number(fila[columna.clave] ?? 0)
+                : String(fila[columna.clave] ?? ''),
         celda: (fila) => {
             if (fila !== totales) {
                 return mostrar(fila[columna.clave], columna.formato);
@@ -332,8 +335,11 @@ export default function Reportes({
                 <div className="space-y-2">
                     <DataTable
                         columnas={tabla}
-                        filas={conTotal}
-                        claveFila={(fila) => conTotal.indexOf(fila)}
+                        filas={filas}
+                        claveFila={(fila) => filas.indexOf(fila)}
+                        total={hayTotales ? totales : undefined}
+                        porPagina={50}
+                        busqueda={{ etiqueta: 'Buscar en el reporte' }}
                         vacio="No hay movimientos en estas fechas."
                     />
                     {reporte.cantidad > filas.length && (

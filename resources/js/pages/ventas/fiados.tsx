@@ -2,14 +2,12 @@ import { router, useForm } from '@inertiajs/react';
 import { Eye, HandCoins, MessageCircle, NotebookText } from 'lucide-react';
 import { CamposPago } from '@/components/campos-pago';
 import type { Metodo } from '@/components/campos-pago';
-import { Busqueda } from '@/components/shared/busqueda';
 import { Campo } from '@/components/shared/campo';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
@@ -171,13 +169,17 @@ export default function Fiados({
     const recordatorio = useModal<Deudor>();
 
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(index({ query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            index({ query: { ...filtros, ...cambio, orden: ordenElegido() } }),
+            {
+                preserveState: true,
+            },
+        );
 
     const columnas: Columna<Deudor>[] = [
         {
             clave: 'cliente',
+            ordenable: true,
             titulo: 'Cliente',
             celda: (fila) => (
                 <>
@@ -211,6 +213,7 @@ export default function Fiados({
         },
         {
             clave: 'limite',
+            ordenable: true,
             titulo: 'Límite',
             celda: (fila) => formatearSoles(fila.limite_credito),
             numerica: true,
@@ -218,6 +221,7 @@ export default function Fiados({
         },
         {
             clave: 'deuda',
+            ordenable: true,
             titulo: 'Debe',
             celda: (fila) => formatearSoles(fila.deuda),
             numerica: true,
@@ -272,23 +276,6 @@ export default function Fiados({
                     </div>
                 ))}
             </dl>
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar cliente"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Filtro
-                    etiqueta="Mostrar"
-                    valor={filtros.ver}
-                    opciones={[
-                        { valor: 'todos', etiqueta: 'Todos los que deben' },
-                        { valor: 'vencidos', etiqueta: 'Con deuda vencida' },
-                        { valor: 'por_vencer', etiqueta: 'Vencen esta semana' },
-                    ]}
-                    onCambiar={(ver) => filtrar({ ver })}
-                />
-            </div>
             <DataTable
                 columnas={columnas}
                 filas={clientes.data}
@@ -298,8 +285,38 @@ export default function Fiados({
                         ? 'Nadie debe nada.'
                         : 'Nadie con ese filtro.'
                 }
+                pagina={clientes}
+
+                busqueda={{
+                    etiqueta: 'Buscar cliente',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <>
+                        {' '}
+                        <Filtro
+                            etiqueta="Mostrar"
+                            valor={filtros.ver}
+                            opciones={[
+                                {
+                                    valor: 'todos',
+                                    etiqueta: 'Todos los que deben',
+                                },
+                                {
+                                    valor: 'vencidos',
+                                    etiqueta: 'Con deuda vencida',
+                                },
+                                {
+                                    valor: 'por_vencer',
+                                    etiqueta: 'Vencen esta semana',
+                                },
+                            ]}
+                            onCambiar={(ver) => filtrar({ ver })}
+                        />
+                    </>
+                }
             />
-            <Paginacion pagina={clientes} />
             {detalle.registro && (
                 <Modal
                     abierto={detalle.abierto}

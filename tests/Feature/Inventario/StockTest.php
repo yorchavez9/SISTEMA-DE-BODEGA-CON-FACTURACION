@@ -109,6 +109,28 @@ class StockTest extends TestCase
             ->has('existencias.data', 1)->where('existencias.data.0.nombre', 'Pan'));
     }
 
+    public function test_la_tabla_ordena_solo_por_columnas_permitidas_y_el_costo_solo_con_permiso(): void
+    {
+        [$arroz, $leche] = [$this->producto('Arroz'), $this->producto('Leche')];
+        $this->producto('Pan');
+        $this->mover($arroz->id, ['tipo' => 'entrada', 'cantidad' => '5', 'costo' => '1']);
+        $this->mover($leche->id, ['tipo' => 'entrada', 'cantidad' => '8', 'costo' => '2']);
+        $nombres = fn (string $consulta, array $esperados) => $this->get("/inventario{$consulta}")
+            ->assertInertia(fn (AssertableInertia $pagina) => $pagina
+                ->where('existencias.data', fn ($filas) => collect($filas)->pluck('nombre')->all() === $esperados));
+
+        $nombres('', ['Arroz', 'Leche', 'Pan']);
+        $nombres('?orden=-cantidad', ['Leche', 'Arroz', 'Pan']);
+        $nombres('?orden=-costo', ['Leche', 'Arroz', 'Pan']);
+        // Lo que no está en la lista no llega a la consulta.
+        $nombres('?orden=-productos.id', ['Arroz', 'Leche', 'Pan']);
+
+        // Ordenar por costo diría cuál cuesta más a quien no puede verlo.
+        $this->actingAs($this->usuarioConRol(RolBase::Cajero));
+        $nombres('?orden=-costo', ['Arroz', 'Leche', 'Pan']);
+        $nombres('?orden=-cantidad', ['Leche', 'Arroz', 'Pan']);
+    }
+
     public function test_quien_no_ve_costos_no_los_recibe(): void
     {
         $producto = $this->producto();

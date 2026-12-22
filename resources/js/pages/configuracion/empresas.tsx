@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Building2, Plus, Search, Settings2, Trash2 } from 'lucide-react';
+import { Building2, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EstadoDeConexion } from '@/components/empresas/facturacion';
 import { FormularioEmpresa } from '@/components/empresas/formulario-empresa';
@@ -11,7 +11,6 @@ import { Estado } from '@/components/shared/estado';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { configuracion } from '@/routes';
 import { destroy, show } from '@/routes/configuracion/empresas';
@@ -54,21 +53,16 @@ function Logo({ fila }: { fila: Fila }) {
 
 export default function Empresas({ empresas }: { empresas: Fila[] }) {
     const alta = useModal();
-    const [buscar, setBuscar] = useState('');
     const [estado, setEstado] = useState('todas');
-    const texto = buscar.trim().toLowerCase();
     const visibles = empresas.filter(
-        (fila) =>
-            (estado === 'todas' || (estado === 'activas') === fila.activa) &&
-            (texto === '' ||
-                [fila.nombre, fila.ruc, fila.razon_social].some((valor) =>
-                    valor?.toLowerCase().includes(texto),
-                )),
+        (fila) => estado === 'todas' || (estado === 'activas') === fila.activa,
     );
 
     const columnas: Columna<Fila>[] = [
         {
             clave: 'empresa',
+            valor: (fila) =>
+                `${fila.nombre} ${fila.ruc} ${fila.razon_social ?? ''}`,
             titulo: 'Empresa',
             celda: (fila) => (
                 <Link
@@ -89,6 +83,7 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
         },
         {
             clave: 'regimen',
+            valor: (fila) => fila.regimen,
             titulo: 'Régimen',
             celda: (fila) =>
                 fila.regimen ?? (
@@ -98,6 +93,7 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
         },
         {
             clave: 'sucursales',
+            valor: (fila) => fila.sucursales,
             titulo: 'Sucursales',
             celda: (fila) =>
                 fila.sucursales === fila.sucursales_activas
@@ -168,43 +164,32 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
         <>
             <Head title="Empresas" />
             <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative w-full sm:w-72">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            type="search"
-                            aria-label="Buscar por nombre o RUC"
-                            placeholder="Buscar por nombre o RUC"
-                            value={buscar}
-                            onChange={(e) => setBuscar(e.target.value)}
-                            className="pl-9"
-                        />
-                    </div>
-                    <Filtro
-                        etiqueta="Estado"
-                        valor={estado}
-                        opciones={[
-                            { valor: 'todas', etiqueta: 'Todas' },
-                            { valor: 'activas', etiqueta: 'Activas' },
-                            { valor: 'inactivas', etiqueta: 'Inactivas' },
-                        ]}
-                        onCambiar={setEstado}
-                    />
-                    <Button className="ml-auto" onClick={() => alta.abrir()}>
-                        <Plus /> Nueva empresa
-                    </Button>
-                </div>
                 <DataTable
                     columnas={columnas}
                     filas={visibles}
                     claveFila={(fila) => fila.id}
                     vacio={
-                        texto || estado !== 'todas'
+                        estado !== 'todas'
                             ? 'Ninguna empresa coincide.'
                             : 'Todavía no hay empresas.'
+                    }
+                    busqueda={{ etiqueta: 'Buscar por nombre o RUC' }}
+                    herramientas={
+                        <Filtro
+                            etiqueta="Estado"
+                            valor={estado}
+                            opciones={[
+                                { valor: 'todas', etiqueta: 'Todas' },
+                                { valor: 'activas', etiqueta: 'Activas' },
+                                { valor: 'inactivas', etiqueta: 'Inactivas' },
+                            ]}
+                            onCambiar={setEstado}
+                        />
+                    }
+                    acciones={
+                        <Button onClick={() => alta.abrir()}>
+                            <Plus /> Nueva empresa
+                        </Button>
                     }
                 />
                 <p className="text-sm text-muted-foreground">

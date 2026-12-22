@@ -3,7 +3,6 @@ import { ArrowLeft } from 'lucide-react';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Button } from '@/components/ui/button';
 import {
     formatearCantidad,
@@ -40,6 +39,7 @@ type Props = {
 const columnas: Columna<Movimiento>[] = [
     {
         clave: 'fecha',
+        ordenable: true,
         titulo: 'Fecha',
         celda: (fila) => (
             <>
@@ -66,6 +66,7 @@ const columnas: Columna<Movimiento>[] = [
     },
     {
         clave: 'cantidad',
+        ordenable: true,
         titulo: 'Cantidad',
         celda: (fila) =>
             `${Number(fila.cantidad) > 0 ? '+' : ''}${formatearCantidad(fila.cantidad)}`,
@@ -119,8 +120,8 @@ export default function Kardex({
                 filas={movimientos.data}
                 claveFila={(fila) => fila.id}
                 vacio="Este producto no tiene movimientos en esta sucursal."
+                pagina={movimientos}
             />
-            <Paginacion pagina={movimientos} />
         </Pagina>
     );
 }

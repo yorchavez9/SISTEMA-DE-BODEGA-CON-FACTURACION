@@ -8,6 +8,7 @@ use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Inventario\Actions\GestionarTransferencia;
 use App\Modules\Inventario\Models\Transferencia;
 use App\Modules\Inventario\Models\TransferenciaDetalle;
+use App\Support\Orden;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -33,7 +34,8 @@ class TransferenciaController extends Controller
                 ->with(['origen', 'destino', 'envia', 'detalles.producto.unidad'])
                 ->whereAny(['sucursal_origen_id', 'sucursal_destino_id'], $sucursal->id)
                 ->latest('id')
-                ->paginate(20)
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['fecha' => 'id']))
+                ->paginate(20)->withQueryString()
                 ->through(fn (Transferencia $transferencia): array => [
                     ...$transferencia->only(['id', 'nota']),
                     'fecha' => $transferencia->created_at->toIso8601String(),

@@ -1,9 +1,8 @@
 import { Link, router } from '@inertiajs/react';
 import { Campo } from '@/components/shared/campo';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -81,6 +80,7 @@ function Cambios({ antes, despues }: { antes: Valores; despues: Valores }) {
 const columnas: Columna<Registro>[] = [
     {
         clave: 'fecha',
+        ordenable: true,
         titulo: 'Fecha',
         celda: (registro) => (
             <span className="whitespace-nowrap">
@@ -96,12 +96,14 @@ const columnas: Columna<Registro>[] = [
     { clave: 'accion', titulo: 'Acción', celda: (registro) => registro.accion },
     {
         clave: 'sobre',
+        anchoMaximo: 200,
         titulo: 'Sobre',
         celda: (registro) => registro.sobre ?? '—',
         secundaria: true,
     },
     {
         clave: 'cambios',
+        anchoMaximo: 320,
         titulo: 'Cambios',
         celda: (registro) => (
             <Cambios antes={registro.antes} despues={registro.despues} />
@@ -127,10 +129,14 @@ export default function Actividad({
             ([, valor]) => valor && valor !== TODOS,
         );
 
-        router.get(index.url(), Object.fromEntries(valores), {
-            preserveState: true,
-            preserveScroll: true,
-        });
+        router.get(
+            index.url(),
+            { ...Object.fromEntries(valores), orden: ordenElegido() },
+            {
+                preserveState: true,
+                preserveScroll: true,
+            },
+        );
     };
 
     return (
@@ -214,8 +220,8 @@ export default function Actividad({
                 filas={registros.data}
                 claveFila={(registro) => registro.id}
                 vacio="No hay actividad con esos filtros."
+                pagina={registros}
             />
-            <Paginacion pagina={registros} />
         </Pagina>
     );
 }

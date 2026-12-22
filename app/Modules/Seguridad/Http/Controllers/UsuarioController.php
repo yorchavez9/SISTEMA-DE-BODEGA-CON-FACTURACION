@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Actions\GuardarUsuario;
 use App\Modules\Seguridad\Http\Requests\GuardarUsuarioRequest;
+use App\Support\Orden;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +30,7 @@ class UsuarioController extends Controller
                 ->orderByDesc('activo')
                 ->orderBy('name')
                 ->orderBy('id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['nombre' => 'name', 'correo' => 'email']))
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (User $usuario): array => [

@@ -11,10 +11,12 @@ use App\Modules\Inventario\Models\Conteo;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Support\Cantidad;
 use App\Support\Dinero;
+use App\Support\Orden;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,7 +37,8 @@ class ConteoController extends Controller
                 ->withCount('detalles')
                 ->where('sucursal_id', $sucursal->id)
                 ->latest('id')
-                ->paginate(20)
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['conteo' => 'id', 'contados' => 'detalles_count']))
+                ->paginate(20)->withQueryString()
                 ->through(fn (Conteo $conteo): array => [
                     'id' => $conteo->id,
                     'nombre' => $conteo->nombre(),
@@ -111,6 +114,7 @@ class ConteoController extends Controller
                 ->with('unidad')
                 ->select('productos.*', 'existencias.cantidad AS stock', 'cd.contada', 'cd.esperada')
                 ->orderBy('productos.nombre')->orderBy('productos.id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['producto' => 'productos.nombre', 'diferencia' => DB::raw('cd.contada - cd.esperada')]))
                 ->paginate(50)
                 ->withQueryString()
                 ->through(fn (Producto $producto): array => $this->fila($producto)),

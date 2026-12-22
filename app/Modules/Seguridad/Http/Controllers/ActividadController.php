@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Models\Auditoria;
+use App\Support\Orden;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,7 @@ class ActividadController extends Controller
                 ->when($filtros['desde'] ?? null, fn ($consulta, $valor) => $consulta->where('created_at', '>=', $valor))
                 ->when($filtros['hasta'] ?? null, fn ($consulta, $valor) => $consulta->where('created_at', '<', CarbonImmutable::parse($valor)->addDay()))
                 ->orderByDesc('id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['fecha' => 'id']))
                 ->paginate(30)
                 ->withQueryString()
                 ->through(fn (Auditoria $registro): array => [

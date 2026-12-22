@@ -233,11 +233,13 @@ export default function Cobro({
     const columnasMetodos: Columna<Metodo>[] = [
         {
             clave: 'nombre',
+            valor: (fila) => fila.nombre,
             titulo: 'Método',
             celda: (fila) => <span className="font-medium">{fila.nombre}</span>,
         },
         {
             clave: 'tipo',
+            valor: (fila) => fila.tipo_nombre,
             titulo: 'Tipo',
             celda: (fila) => fila.tipo_nombre,
             secundaria: true,
@@ -273,11 +275,13 @@ export default function Cobro({
     const columnasCajas: Columna<Caja>[] = [
         {
             clave: 'nombre',
+            valor: (fila) => fila.nombre,
             titulo: 'Caja',
             celda: (fila) => <span className="font-medium">{fila.nombre}</span>,
         },
         {
             clave: 'sucursal',
+            valor: (fila) => fila.sucursal,
             titulo: 'Sucursal',
             celda: (fila) => fila.sucursal,
         },

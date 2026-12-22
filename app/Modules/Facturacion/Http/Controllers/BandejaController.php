@@ -23,6 +23,7 @@ use App\Modules\Terceros\Services\ReglasDeDocumento;
 use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Venta;
 use App\Support\Opciones;
+use App\Support\Orden;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -119,6 +120,7 @@ class BandejaController extends Controller
                 ->when($filtro === 'aceptados', fn ($consulta) => $consulta->where('estado', EstadoComprobante::Aceptado))
                 ->when($filtro === 'anulados', fn ($consulta) => $consulta->whereIn('estado', [EstadoComprobante::Anulando, EstadoComprobante::Anulado]))
                 ->latest('id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['numero' => 'fecha_emision', 'total' => 'total']))
                 ->paginate(20)
                 ->withQueryString()
                 ->through($this->fila(...)),

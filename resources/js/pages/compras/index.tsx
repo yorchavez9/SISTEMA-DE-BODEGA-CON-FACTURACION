@@ -8,13 +8,11 @@ import {
     ReceiptText,
     ShoppingBasket,
 } from 'lucide-react';
-import { Busqueda } from '@/components/shared/busqueda';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useModal } from '@/hooks/use-modal';
@@ -64,13 +62,17 @@ export default function Compras({
         detalle.registro;
 
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(index({ query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            index({ query: { ...filtros, ...cambio, orden: ordenElegido() } }),
+            {
+                preserveState: true,
+            },
+        );
 
     const columnas: Columna<Compra>[] = [
         {
             clave: 'documento',
+            ordenable: true,
             titulo: 'Compra',
             celda: (fila) => (
                 <>
@@ -99,12 +101,14 @@ export default function Compras({
         },
         {
             clave: 'total',
+            ordenable: true,
             titulo: 'Total',
             celda: (fila) => formatearSoles(fila.total),
             numerica: true,
         },
         {
             clave: 'saldo',
+            ordenable: true,
             titulo: 'Falta pagar',
             celda: (fila) => formatearSoles(fila.saldo),
             numerica: true,
@@ -170,31 +174,35 @@ export default function Compras({
                     </div>
                 ))}
             </dl>
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar por proveedor o número"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Filtro
-                    etiqueta="Estado"
-                    valor={filtros.filtro}
-                    opciones={[
-                        { valor: 'todas', etiqueta: 'Todas' },
-                        { valor: 'por-pagar', etiqueta: 'Por pagar' },
-                        { valor: 'vencidas', etiqueta: 'Vencidas' },
-                        { valor: 'anuladas', etiqueta: 'Anuladas' },
-                    ]}
-                    onCambiar={(filtro) => filtrar({ filtro })}
-                />
-            </div>
             <DataTable
                 columnas={columnas}
                 filas={compras.data}
                 claveFila={(fila) => fila.id}
                 vacio="No se encontraron compras."
+                pagina={compras}
+
+                busqueda={{
+                    etiqueta: 'Buscar por proveedor o número',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <>
+                        {' '}
+                        <Filtro
+                            etiqueta="Estado"
+                            valor={filtros.filtro}
+                            opciones={[
+                                { valor: 'todas', etiqueta: 'Todas' },
+                                { valor: 'por-pagar', etiqueta: 'Por pagar' },
+                                { valor: 'vencidas', etiqueta: 'Vencidas' },
+                                { valor: 'anuladas', etiqueta: 'Anuladas' },
+                            ]}
+                            onCambiar={(filtro) => filtrar({ filtro })}
+                        />
+                    </>
+                }
             />
-            <Paginacion pagina={compras} />
             <Modal
                 abierto={nueva.abierto}
                 onCerrar={nueva.cerrar}

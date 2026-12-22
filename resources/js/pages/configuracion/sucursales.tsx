@@ -204,6 +204,7 @@ export default function Sucursales({ sucursales, empresas, filtros }: Props) {
     const columnas: Columna<Sucursal>[] = [
         {
             clave: 'nombre',
+            valor: (fila) => fila.nombre,
             titulo: 'Sucursal',
             celda: (fila) => (
                 <>
@@ -229,12 +230,14 @@ export default function Sucursales({ sucursales, empresas, filtros }: Props) {
             : []),
         {
             clave: 'codigo',
+            valor: (fila) => fila.cod_local,
             titulo: 'Código',
             celda: (fila) => fila.cod_local,
             secundaria: true,
         },
         {
             clave: 'direccion',
+            valor: (fila) => fila.direccion,
             titulo: 'Dirección',
             celda: (fila) => fila.direccion ?? 'Sin completar',
             secundaria: true,
@@ -286,51 +289,53 @@ export default function Sucursales({ sucursales, empresas, filtros }: Props) {
         <>
             <Head title="Sucursales" />
             <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    {variasEmpresas && (
-                        <Filtro
-                            etiqueta="Empresa"
-                            valor={String(filtros.empresa ?? 'todas')}
-                            opciones={[
-                                {
-                                    valor: 'todas',
-                                    etiqueta: 'Todas las empresas',
-                                },
-                                ...empresas.map((empresa) => ({
-                                    valor: String(empresa.id),
-                                    etiqueta: empresa.nombre,
-                                })),
-                            ]}
-                            onCambiar={(valor) =>
-                                router.get(
-                                    index({
-                                        query:
-                                            valor === 'todas'
-                                                ? {}
-                                                : { empresa: valor },
-                                    }),
-                                    {},
-                                    {
-                                        preserveState: true,
-                                        preserveScroll: true,
-                                    },
-                                )
-                            }
-                        />
-                    )}
-                    <Button
-                        className="ml-auto"
-                        onClick={() => modal.abrir()}
-                        disabled={!empresas.some(({ activa }) => activa)}
-                    >
-                        <Plus /> Nueva sucursal
-                    </Button>
-                </div>
                 <DataTable
                     columnas={columnas}
                     filas={sucursales}
                     claveFila={(fila) => fila.id}
                     vacio="Esta empresa aún no tiene sucursales."
+                    busqueda={{ etiqueta: 'Buscar sucursal' }}
+                    herramientas={
+                        variasEmpresas ? (
+                            <Filtro
+                                etiqueta="Empresa"
+                                valor={String(filtros.empresa ?? 'todas')}
+                                opciones={[
+                                    {
+                                        valor: 'todas',
+                                        etiqueta: 'Todas las empresas',
+                                    },
+                                    ...empresas.map((empresa) => ({
+                                        valor: String(empresa.id),
+                                        etiqueta: empresa.nombre,
+                                    })),
+                                ]}
+                                onCambiar={(valor) =>
+                                    router.get(
+                                        index({
+                                            query:
+                                                valor === 'todas'
+                                                    ? {}
+                                                    : { empresa: valor },
+                                        }),
+                                        {},
+                                        {
+                                            preserveState: true,
+                                            preserveScroll: true,
+                                        },
+                                    )
+                                }
+                            />
+                        ) : undefined
+                    }
+                    acciones={
+                        <Button
+                            onClick={() => modal.abrir()}
+                            disabled={!empresas.some(({ activa }) => activa)}
+                        >
+                            <Plus /> Nueva sucursal
+                        </Button>
+                    }
                 />
             </div>
             <Modal

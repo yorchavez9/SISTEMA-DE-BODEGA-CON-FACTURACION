@@ -5,7 +5,6 @@ import type { Turno } from '@/components/caja/formularios';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Datos, Seccion } from '@/components/shared/seccion';
 import { Button } from '@/components/ui/button';
 import { formatearFecha, formatearSoles } from '@/lib/formato';
@@ -38,6 +37,7 @@ type Props = {
 const columnas: Columna<Movimiento>[] = [
     {
         clave: 'concepto',
+        ordenable: true,
         titulo: 'Movimiento',
         celda: (fila) => (
             <span className="whitespace-normal">
@@ -56,6 +56,7 @@ const columnas: Columna<Movimiento>[] = [
     },
     {
         clave: 'monto',
+        ordenable: true,
         titulo: 'Monto',
         celda: (fila) => formatearSoles(fila.monto),
         numerica: true,
@@ -189,8 +190,8 @@ export default function SesionDeCaja({
                         filas={movimientos.data}
                         claveFila={(fila) => fila.id}
                         vacio="Todavía no hay movimientos."
+                        pagina={movimientos}
                     />
-                    <Paginacion pagina={movimientos} />
                 </Seccion>
             </div>
         </Pagina>

@@ -22,7 +22,12 @@ export default function Roles({ roles, totalPermisos, grupos }: Props) {
     const modal = useModal<Rol>();
 
     const columnas: Columna<Rol>[] = [
-        { clave: 'nombre', titulo: 'Rol', celda: (rol) => rol.nombre },
+        {
+            clave: 'nombre',
+            valor: (rol) => rol.nombre,
+            titulo: 'Rol',
+            celda: (rol) => rol.nombre,
+        },
         {
             clave: 'permisos',
             titulo: 'Permisos',
@@ -31,6 +36,7 @@ export default function Roles({ roles, totalPermisos, grupos }: Props) {
         },
         {
             clave: 'usuarios',
+            valor: (rol) => rol.usuarios,
             titulo: 'Usuarios',
             numerica: true,
             celda: (rol) => rol.usuarios,

@@ -22,6 +22,7 @@ use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Proveedor;
 use App\Support\Dinero;
 use App\Support\Opciones;
+use App\Support\Orden;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -60,6 +61,7 @@ class CompraController extends Controller
                 ->when($filtro === 'vencidas', fn ($consulta) => $consulta->where('saldo', '>', 0)->where('vence_el', '<', $hoy))
                 ->when($filtro === 'anuladas', fn ($consulta) => $consulta->whereNull('vigente'))
                 ->latest('fecha')->latest('id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['documento' => 'fecha', 'total' => 'total', 'saldo' => 'saldo']))
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (Compra $compra): array => $this->fila($compra, $hoy)),

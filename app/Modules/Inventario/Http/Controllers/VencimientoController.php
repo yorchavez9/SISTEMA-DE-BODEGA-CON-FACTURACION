@@ -11,6 +11,7 @@ use App\Modules\Inventario\Models\Lote;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Support\Cantidad;
 use App\Support\Dinero;
+use App\Support\Orden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,6 +67,12 @@ class VencimientoController extends Controller
                 ->with('producto.unidad')
                 ->select('lotes.*', 'existencias.costo_promedio')
                 ->orderBy('lotes.vence_el')->orderBy('lotes.id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, [
+                    'producto' => 'productos.nombre',
+                    'vence' => 'lotes.vence_el',
+                    'cantidad' => 'lotes.cantidad',
+                    ...$verCostos ? ['valor' => DB::raw('lotes.cantidad * COALESCE(existencias.costo_promedio, 0)')] : [],
+                ]))
                 ->paginate(50)
                 ->withQueryString()
                 ->through(fn (Lote $lote): array => [

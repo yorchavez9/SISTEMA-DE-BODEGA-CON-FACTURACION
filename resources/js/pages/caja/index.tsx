@@ -18,7 +18,6 @@ import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Datos, Seccion } from '@/components/shared/seccion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,6 +52,7 @@ export default function Caja({
     const columnas: Columna<Turno>[] = [
         {
             clave: 'caja',
+            ordenable: true,
             titulo: 'Turno',
             celda: (fila) => (
                 <>
@@ -65,6 +65,7 @@ export default function Caja({
         },
         {
             clave: 'horario',
+            ordenable: true,
             titulo: 'Abierta y cerrada',
             celda: (fila) => (
                 <>
@@ -189,8 +190,8 @@ export default function Caja({
                         filas={sesiones.data}
                         claveFila={(fila) => fila.id}
                         vacio="Todavía no se abrió ninguna caja."
+                        pagina={sesiones}
                     />
-                    <Paginacion pagina={sesiones} />
                 </Seccion>
             </div>
             <Modal

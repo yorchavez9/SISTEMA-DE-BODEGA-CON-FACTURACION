@@ -202,12 +202,19 @@ export function PestanaSeries({
     const columnas: Columna<Serie>[] = [
         {
             clave: 'serie',
+            valor: (fila) => fila.serie,
             titulo: 'Serie',
             celda: (fila) => <span className="font-medium">{fila.serie}</span>,
         },
-        { clave: 'tipo', titulo: 'Comprobante', celda: (fila) => fila.tipo },
+        {
+            clave: 'tipo',
+            valor: (fila) => fila.tipo,
+            titulo: 'Comprobante',
+            celda: (fila) => fila.tipo,
+        },
         {
             clave: 'sucursal',
+            valor: (fila) => fila.sucursal,
             titulo: 'Sucursal',
             celda: (fila) => fila.sucursal,
             secundaria: true,
@@ -220,6 +227,7 @@ export function PestanaSeries({
         },
         {
             clave: 'correlativo',
+            valor: (fila) => fila.ultimo_correlativo,
             titulo: 'Último número',
             celda: (fila) => fila.ultimo_correlativo,
             numerica: true,
@@ -321,23 +329,12 @@ export function PestanaSeries({
                 </div>
             }
         >
-            <div className="flex flex-wrap items-center gap-2">
-                <Filtro
-                    etiqueta="Entorno"
-                    valor={filtro}
-                    opciones={[
-                        { valor: 'todos', etiqueta: 'Todos los entornos' },
-                        ...opciones.entornos,
-                    ]}
-                    onCambiar={setFiltro}
-                />
-                {!sucursales.some(({ activa }) => activa) && (
-                    <p className="text-sm text-muted-foreground">
-                        Esta empresa no tiene sucursales activas: crea una en
-                        Sucursales para asignarle series.
-                    </p>
-                )}
-            </div>
+            {!sucursales.some(({ activa }) => activa) && (
+                <p className="text-sm text-muted-foreground">
+                    Esta empresa no tiene sucursales activas: crea una en
+                    Sucursales para asignarle series.
+                </p>
+            )}
             <DataTable
                 columnas={columnas}
                 filas={visibles}
@@ -346,6 +343,17 @@ export function PestanaSeries({
                     conectada
                         ? 'Todavía no hay series en este entorno. Si ya las tienes en la API, usa «Traer de la API».'
                         : 'Todavía no hay series en este entorno.'
+                }
+                herramientas={
+                    <Filtro
+                        etiqueta="Entorno"
+                        valor={filtro}
+                        opciones={[
+                            { valor: 'todos', etiqueta: 'Todos los entornos' },
+                            ...opciones.entornos,
+                        ]}
+                        onCambiar={setFiltro}
+                    />
                 }
             />
             <Modal

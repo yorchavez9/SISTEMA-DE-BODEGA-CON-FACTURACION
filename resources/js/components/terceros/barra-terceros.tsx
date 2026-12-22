@@ -1,22 +1,23 @@
-import { Busqueda } from '@/components/shared/busqueda';
+import { ordenElegido } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 
 export type FiltrosTerceros = { buscar: string; estado: string };
 
-export function BarraTerceros({
-    filtros,
-    onFiltrar,
-}: {
-    filtros: FiltrosTerceros;
-    onFiltrar: (filtros: FiltrosTerceros) => void;
-}) {
-    return (
-        <div className="mb-4 flex flex-wrap gap-2">
-            <Busqueda
-                valor={filtros.buscar}
-                etiqueta="Buscar por nombre, documento o teléfono"
-                onBuscar={(buscar) => onFiltrar({ ...filtros, buscar })}
-            />
+/** Búsqueda y filtro de estado de clientes y proveedores, para su tabla. */
+export function barraTerceros(
+    filtros: FiltrosTerceros,
+    onFiltrar: (filtros: FiltrosTerceros & { orden?: string }) => void,
+) {
+    const filtrar = (cambio: Partial<FiltrosTerceros>) =>
+        onFiltrar({ ...filtros, ...cambio, orden: ordenElegido() });
+
+    return {
+        busqueda: {
+            etiqueta: 'Buscar por nombre, documento o teléfono',
+            valor: filtros.buscar,
+            onBuscar: (buscar: string) => filtrar({ buscar }),
+        },
+        herramientas: (
             <Filtro
                 etiqueta="Estado"
                 valor={filtros.estado}
@@ -24,10 +25,10 @@ export function BarraTerceros({
                     { valor: 'activos', etiqueta: 'Activos' },
                     { valor: 'inactivos', etiqueta: 'Inactivos' },
                 ]}
-                onCambiar={(estado) => onFiltrar({ ...filtros, estado })}
+                onCambiar={(estado) => filtrar({ estado })}
             />
-        </div>
-    );
+        ),
+    };
 }
 
 type Identificado = {

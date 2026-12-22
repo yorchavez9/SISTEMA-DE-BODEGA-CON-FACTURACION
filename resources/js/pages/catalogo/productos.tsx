@@ -7,8 +7,7 @@ import {
     Plus,
     Tag,
 } from 'lucide-react';
-import { Busqueda } from '@/components/shared/busqueda';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { ImportarExcel } from '@/components/importar-excel';
@@ -18,7 +17,6 @@ import {
 } from '@/components/productos/imagen-producto';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Button } from '@/components/ui/button';
 import { useModal } from '@/hooks/use-modal';
 import { usePermisos } from '@/hooks/use-permisos';
@@ -46,13 +44,17 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
     const gestiona = usePermisos()('productos.gestionar');
 
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(index({ query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            index({ query: { ...filtros, ...cambio, orden: ordenElegido() } }),
+            {
+                preserveState: true,
+            },
+        );
 
     const columnas: Columna<Producto>[] = [
         {
             clave: 'nombre',
+            ordenable: true,
             titulo: 'Producto',
             celda: (fila) => (
                 <div className="flex items-center gap-3">
@@ -114,6 +116,7 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
         },
         {
             clave: 'precio',
+            ordenable: true,
             titulo: 'Precio',
             celda: (fila) => (
                 <>
@@ -195,38 +198,45 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
                 </>
             }
         >
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar por nombre o código"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Filtro
-                    etiqueta="Categoría"
-                    valor={filtros.categoria}
-                    opciones={[
-                        { valor: '0', etiqueta: 'Todas las categorías' },
-                        ...opciones.categorias,
-                    ]}
-                    onCambiar={(categoria) => filtrar({ categoria })}
-                />
-                <Filtro
-                    etiqueta="Estado"
-                    valor={filtros.estado}
-                    opciones={[
-                        { valor: 'activos', etiqueta: 'Activos' },
-                        { valor: 'inactivos', etiqueta: 'Inactivos' },
-                    ]}
-                    onCambiar={(estado) => filtrar({ estado })}
-                />
-            </div>
             <DataTable
                 columnas={columnas}
                 filas={productos.data}
                 claveFila={(fila) => fila.id}
                 vacio="No se encontraron productos."
+                pagina={productos}
+
+                busqueda={{
+                    etiqueta: 'Buscar por nombre o código',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <>
+                        {' '}
+                        <Filtro
+                            etiqueta="Categoría"
+                            valor={filtros.categoria}
+                            opciones={[
+                                {
+                                    valor: '0',
+                                    etiqueta: 'Todas las categorías',
+                                },
+                                ...opciones.categorias,
+                            ]}
+                            onCambiar={(categoria) => filtrar({ categoria })}
+                        />
+                        <Filtro
+                            etiqueta="Estado"
+                            valor={filtros.estado}
+                            opciones={[
+                                { valor: 'activos', etiqueta: 'Activos' },
+                                { valor: 'inactivos', etiqueta: 'Inactivos' },
+                            ]}
+                            onCambiar={(estado) => filtrar({ estado })}
+                        />
+                    </>
+                }
             />
-            <Paginacion pagina={productos} />
             <Modal
                 abierto={modal.abierto}
                 onCerrar={modal.cerrar}

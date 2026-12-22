@@ -12,7 +12,6 @@ import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Datos } from '@/components/shared/seccion';
 import type { Opcion } from '@/components/shared/seleccion';
 import { Badge } from '@/components/ui/badge';
@@ -79,6 +78,7 @@ export default function Transferencias({ transferencias, destinos }: Props) {
     const columnas: Columna<Transferencia>[] = [
         {
             clave: 'fecha',
+            ordenable: true,
             titulo: 'Enviada',
             celda: (fila) => (
                 <>
@@ -179,8 +179,8 @@ export default function Transferencias({ transferencias, destinos }: Props) {
                 filas={transferencias.data}
                 claveFila={(fila) => fila.id}
                 vacio="Todavía no hay transferencias."
+                pagina={transferencias}
             />
-            <Paginacion pagina={transferencias} />
             <Modal
                 abierto={envio.abierto}
                 onCerrar={envio.cerrar}

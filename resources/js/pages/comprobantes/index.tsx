@@ -7,15 +7,13 @@ import {
     Send,
     TriangleAlert,
 } from 'lucide-react';
-import { Busqueda } from '@/components/shared/busqueda';
 import { Vacio } from '@/components/shared/vacio';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import type { Opcion } from '@/components/shared/seleccion';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -92,13 +90,17 @@ export default function Comprobantes({
     });
 
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(index({ query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            index({ query: { ...filtros, ...cambio, orden: ordenElegido() } }),
+            {
+                preserveState: true,
+            },
+        );
 
     const columnas: Columna<Comprobante>[] = [
         {
             clave: 'numero',
+            ordenable: true,
             titulo: 'Comprobante',
             celda: (fila) => (
                 <>
@@ -128,6 +130,7 @@ export default function Comprobantes({
         },
         {
             clave: 'total',
+            ordenable: true,
             titulo: 'Total',
             celda: (fila) => formatearSoles(fila.total),
             numerica: true,
@@ -306,40 +309,50 @@ export default function Comprobantes({
                     </Alert>
                 ))}
             </div>
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar por número, cliente o venta"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Input
-                    type="date"
-                    className="w-auto"
-                    aria-label="Fecha"
-                    value={filtros.fecha}
-                    onChange={(e) => filtrar({ fecha: e.target.value })}
-                />
-                <Filtro
-                    etiqueta="Estado"
-                    valor={filtros.filtro}
-                    opciones={[
-                        { valor: 'todos', etiqueta: 'Todos' },
-                        { valor: 'problemas', etiqueta: 'Por corregir' },
-                        { valor: 'proceso', etiqueta: 'En proceso' },
-                        { valor: 'resumen', etiqueta: 'Esperan resumen' },
-                        { valor: 'aceptados', etiqueta: 'Aceptados' },
-                        { valor: 'anulados', etiqueta: 'Anulados' },
-                    ]}
-                    onCambiar={(filtro) => filtrar({ filtro })}
-                />
-            </div>
             <DataTable
                 columnas={columnas}
                 filas={comprobantes.data}
                 claveFila={(fila) => fila.id}
                 vacio="No se encontraron comprobantes."
+                pagina={comprobantes}
+
+                busqueda={{
+                    etiqueta: 'Buscar por número, cliente o venta',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <>
+                        {' '}
+                        <Input
+                            type="date"
+                            className="w-auto"
+                            aria-label="Fecha"
+                            value={filtros.fecha}
+                            onChange={(e) => filtrar({ fecha: e.target.value })}
+                        />
+                        <Filtro
+                            etiqueta="Estado"
+                            valor={filtros.filtro}
+                            opciones={[
+                                { valor: 'todos', etiqueta: 'Todos' },
+                                {
+                                    valor: 'problemas',
+                                    etiqueta: 'Por corregir',
+                                },
+                                { valor: 'proceso', etiqueta: 'En proceso' },
+                                {
+                                    valor: 'resumen',
+                                    etiqueta: 'Esperan resumen',
+                                },
+                                { valor: 'aceptados', etiqueta: 'Aceptados' },
+                                { valor: 'anulados', etiqueta: 'Anulados' },
+                            ]}
+                            onCambiar={(filtro) => filtrar({ filtro })}
+                        />
+                    </>
+                }
             />
-            <Paginacion pagina={comprobantes} />
             {abierto && (
                 <Modal
                     abierto={detalle.abierto}

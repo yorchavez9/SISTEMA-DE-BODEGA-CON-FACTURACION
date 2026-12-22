@@ -150,6 +150,7 @@ export default function Categorias({ categorias, marcas }: Props) {
                         columnas={[
                             {
                                 clave: 'nombre',
+                                valor: (fila) => fila.completo,
                                 titulo: 'Categoría',
                                 celda: (fila) => fila.completo,
                             },
@@ -183,6 +184,7 @@ export default function Categorias({ categorias, marcas }: Props) {
                             },
                         ]}
                         filas={categorias}
+                        busqueda={{ etiqueta: 'Buscar categoría' }}
                         claveFila={(fila) => fila.id}
                         vacio="Todavía no hay categorías."
                     />
@@ -199,6 +201,7 @@ export default function Categorias({ categorias, marcas }: Props) {
                         columnas={[
                             {
                                 clave: 'nombre',
+                                valor: (fila) => fila.nombre,
                                 titulo: 'Marca',
                                 celda: (fila) => fila.nombre,
                             },
@@ -219,6 +222,7 @@ export default function Categorias({ categorias, marcas }: Props) {
                             },
                         ]}
                         filas={marcas}
+                        busqueda={{ etiqueta: 'Buscar marca' }}
                         claveFila={(fila) => fila.id}
                         vacio="Todavía no hay marcas."
                     />

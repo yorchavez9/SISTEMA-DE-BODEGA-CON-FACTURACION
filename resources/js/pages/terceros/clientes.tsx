@@ -11,9 +11,8 @@ import type { Columna } from '@/components/shared/data-table';
 import { ImportarExcel } from '@/components/importar-excel';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import type { Opcion } from '@/components/shared/seleccion';
-import { BarraTerceros, Identidad } from '@/components/terceros/barra-terceros';
+import { barraTerceros, Identidad } from '@/components/terceros/barra-terceros';
 import type { FiltrosTerceros } from '@/components/terceros/barra-terceros';
 import { FormularioCliente } from '@/components/terceros/formulario-cliente';
 import type { Cliente } from '@/components/terceros/formulario-cliente';
@@ -28,6 +27,8 @@ const columnas = (editar: (cliente: Cliente) => void): Columna<Cliente>[] => [
     {
         clave: 'nombre',
         titulo: 'Cliente',
+        ordenable: true,
+        anchoMaximo: 280,
         celda: (fila) => <Identidad {...fila} />,
     },
     {
@@ -49,6 +50,7 @@ const columnas = (editar: (cliente: Cliente) => void): Columna<Cliente>[] => [
     {
         clave: 'credito',
         titulo: 'Límite de crédito',
+        ordenable: true,
         celda: (fila) =>
             Number(fila.limite_credito) > 0
                 ? formatearSoles(fila.limite_credito)
@@ -100,19 +102,16 @@ export default function Clientes({ clientes, filtros, tipos }: Props) {
                 </>
             }
         >
-            <BarraTerceros
-                filtros={filtros}
-                onFiltrar={(query) =>
-                    router.visit(index({ query }), { preserveState: true })
-                }
-            />
             <DataTable
                 columnas={columnas(modal.abrir)}
                 filas={clientes.data}
                 claveFila={(fila) => fila.id}
                 vacio="No se encontraron clientes."
+                pagina={clientes}
+                {...barraTerceros(filtros, (query) =>
+                    router.visit(index({ query }), { preserveState: true }),
+                )}
             />
-            <Paginacion pagina={clientes} />
             <Modal
                 abierto={modal.abierto}
                 onCerrar={modal.cerrar}

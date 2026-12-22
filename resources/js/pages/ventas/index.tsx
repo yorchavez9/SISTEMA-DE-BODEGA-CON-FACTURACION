@@ -8,15 +8,13 @@ import {
     ReceiptText,
     Undo2,
 } from 'lucide-react';
-import { Busqueda } from '@/components/shared/busqueda';
 import { Confirmar } from '@/components/shared/confirmar';
-import { DataTable } from '@/components/shared/data-table';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,13 +55,17 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
         detalle.registro;
 
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(index({ query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            index({ query: { ...filtros, ...cambio, orden: ordenElegido() } }),
+            {
+                preserveState: true,
+            },
+        );
 
     const columnas: Columna<Venta>[] = [
         {
             clave: 'venta',
+            ordenable: true,
             titulo: 'Venta',
             celda: (fila) => (
                 <>
@@ -110,6 +112,7 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
         },
         {
             clave: 'total',
+            ordenable: true,
             titulo: 'Total',
             celda: (fila) => formatearSoles(fila.total),
             numerica: true,
@@ -192,37 +195,44 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                 </Button>
             }
         >
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar por número o cliente"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Input
-                    type="date"
-                    className="w-auto"
-                    aria-label="Fecha"
-                    value={filtros.fecha}
-                    onChange={(e) => filtrar({ fecha: e.target.value })}
-                />
-                <Filtro
-                    etiqueta="Estado"
-                    valor={filtros.filtro}
-                    opciones={[
-                        { valor: 'todas', etiqueta: 'Todas' },
-                        { valor: 'fiadas', etiqueta: 'Por cobrar' },
-                        { valor: 'devueltas', etiqueta: 'Con devolución' },
-                    ]}
-                    onCambiar={(filtro) => filtrar({ filtro })}
-                />
-            </div>
             <DataTable
                 columnas={columnas}
                 filas={ventas.data}
                 claveFila={(fila) => fila.id}
                 vacio="No se encontraron ventas."
+                pagina={ventas}
+
+                busqueda={{
+                    etiqueta: 'Buscar por número o cliente',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <>
+                        {' '}
+                        <Input
+                            type="date"
+                            className="w-auto"
+                            aria-label="Fecha"
+                            value={filtros.fecha}
+                            onChange={(e) => filtrar({ fecha: e.target.value })}
+                        />
+                        <Filtro
+                            etiqueta="Estado"
+                            valor={filtros.filtro}
+                            opciones={[
+                                { valor: 'todas', etiqueta: 'Todas' },
+                                { valor: 'fiadas', etiqueta: 'Por cobrar' },
+                                {
+                                    valor: 'devueltas',
+                                    etiqueta: 'Con devolución',
+                                },
+                            ]}
+                            onCambiar={(filtro) => filtrar({ filtro })}
+                        />
+                    </>
+                }
             />
-            <Paginacion pagina={ventas} />
             {abierta && (
                 <Modal
                     abierto={detalle.abierto}

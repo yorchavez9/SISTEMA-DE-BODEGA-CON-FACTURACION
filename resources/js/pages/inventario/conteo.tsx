@@ -1,22 +1,14 @@
 import { router } from '@inertiajs/react';
 import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Busqueda } from '@/components/shared/busqueda';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
+import type { Columna } from '@/components/shared/data-table';
 import { Confirmar } from '@/components/shared/confirmar';
 import { Filtro } from '@/components/shared/filtros';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import {
     formatearCantidad,
     formatearFecha,
@@ -92,22 +84,22 @@ function Diferencia({ valor }: { valor: string | null }) {
     );
 }
 
-function FilaConteo({
+type Linea = Pick<Producto, 'contada' | 'esperada' | 'diferencia'>;
+
+/** Lo contado de un producto: se guarda solo al salir o con Enter. */
+function CeldaContado({
     conteo,
     producto,
-    abierto,
     enfocar,
     onGuardado,
 }: {
     conteo: number;
     producto: Producto;
-    abierto: boolean;
     enfocar: boolean;
-    onGuardado: () => void;
+    onGuardado: (linea: Linea) => void;
 }) {
     const [valor, setValor] = useState(producto.contada ?? '');
     const [guardada, setGuardada] = useState(producto.contada ?? '');
-    const [linea, setLinea] = useState(producto);
     const [estado, setEstado] = useState<Estado | null>(null);
     const [error, setError] = useState<string | null>(null);
     const entrada = useRef<HTMLInputElement>(null);
@@ -129,18 +121,13 @@ function FilaConteo({
         setError(null);
 
         try {
-            const respuesta = await pedir<{
-                contada: string | null;
-                esperada: string | null;
-                diferencia: string | null;
-            }>(anotar(conteo), {
+            const respuesta = await pedir<Linea>(anotar(conteo), {
                 producto_id: producto.id,
                 contada: texto === '' ? null : texto,
             });
-            setLinea({ ...linea, ...respuesta });
             setGuardada(texto);
             setEstado('guardado');
-            onGuardado();
+            onGuardado(respuesta);
         } catch (fallo) {
             setEstado('error');
             setError(
@@ -151,91 +138,65 @@ function FilaConteo({
         }
     };
 
-    const sistema = linea.esperada ?? linea.stock;
-
     return (
-        <TableRow>
-            <TableCell className="whitespace-normal">
-                <span className="font-medium">{producto.nombre}</span>
-                <span className="block text-sm text-muted-foreground">
-                    {producto.codigo_interno} · {producto.unidad}
-                </span>
-                {error && (
-                    <span
-                        role="alert"
-                        className="block text-sm text-destructive"
-                    >
-                        {error}
-                    </span>
-                )}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-                {formatearCantidad(sistema)}
-            </TableCell>
-            <TableCell className="text-right">
-                {abierto ? (
-                    <div className="flex items-center justify-end gap-2">
-                        <Input
-                            ref={entrada}
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            step={producto.decimales ? 'any' : '1'}
-                            className="w-28 text-right"
-                            aria-label={`Contado de ${producto.nombre}`}
-                            value={valor}
-                            onChange={(e) => setValor(e.target.value)}
-                            onBlur={() => void guardar()}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    void guardar();
-                                    // Pasa al siguiente producto, como en una planilla.
-                                    const todas = [
-                                        ...document.querySelectorAll<HTMLInputElement>(
-                                            'input[data-conteo]',
-                                        ),
-                                    ];
-                                    todas[
-                                        todas.indexOf(e.currentTarget) + 1
-                                    ]?.focus();
-                                }
-                            }}
-                            data-conteo
+        <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center justify-end gap-2">
+                <Input
+                    ref={entrada}
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step={producto.decimales ? 'any' : '1'}
+                    className="w-24 text-right sm:w-28"
+                    aria-label={`Contado de ${producto.nombre}`}
+                    value={valor}
+                    onChange={(e) => setValor(e.target.value)}
+                    onBlur={() => void guardar()}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void guardar();
+                            // Pasa al siguiente producto, como en una planilla.
+                            const todas = [
+                                ...document.querySelectorAll<HTMLInputElement>(
+                                    'input[data-conteo]',
+                                ),
+                            ];
+                            todas[todas.indexOf(e.currentTarget) + 1]?.focus();
+                        }
+                    }}
+                    data-conteo
+                />
+                <span className="w-4" aria-live="polite">
+                    {estado === 'guardando' && (
+                        <LoaderCircle
+                            className="size-4 animate-spin text-muted-foreground"
+                            aria-label="Guardando"
                         />
-                        <span className="w-4" aria-live="polite">
-                            {estado === 'guardando' && (
-                                <LoaderCircle
-                                    className="size-4 animate-spin text-muted-foreground"
-                                    aria-label="Guardando"
-                                />
-                            )}
-                            {estado === 'guardado' && (
-                                <Check
-                                    className="size-4 text-primary"
-                                    aria-label="Guardado"
-                                />
-                            )}
-                            {estado === 'error' && (
-                                <CircleAlert
-                                    className="size-4 text-destructive"
-                                    aria-label="No se guardó"
-                                />
-                            )}
-                        </span>
-                    </div>
-                ) : (
-                    <span className="tabular-nums">
-                        {linea.contada === null
-                            ? '—'
-                            : formatearCantidad(linea.contada)}
-                    </span>
-                )}
-            </TableCell>
-            <TableCell className="text-right">
-                <Diferencia valor={linea.diferencia} />
-            </TableCell>
-        </TableRow>
+                    )}
+                    {estado === 'guardado' && (
+                        <Check
+                            className="size-4 text-primary"
+                            aria-label="Guardado"
+                        />
+                    )}
+                    {estado === 'error' && (
+                        <CircleAlert
+                            className="size-4 text-destructive"
+                            aria-label="No se guardó"
+                        />
+                    )}
+                </span>
+            </div>
+            {error && (
+                <span
+                    role="alert"
+                    className="max-w-48 text-right text-sm whitespace-normal text-destructive"
+                >
+                    {error}
+                </span>
+            )}
+        </div>
     );
 }
 
@@ -255,10 +216,85 @@ export default function PaginaConteo({
     const abierto = conteo.estado === 'abierto';
     const recargar = useRef<number | null>(null);
 
+    // Lo que se va guardando, sin esperar a que vuelva la página.
+    const [lineas, setLineas] = useState<Record<number, Linea>>({});
+
     const filtrar = (cambio: Partial<Filtros>) =>
-        router.visit(show(conteo.id, { query: { ...filtros, ...cambio } }), {
-            preserveState: true,
-        });
+        router.visit(
+            show(conteo.id, {
+                query: { ...filtros, ...cambio, orden: ordenElegido() },
+            }),
+            { preserveState: true },
+        );
+
+    const lineaDe = (producto: Producto): Producto => ({
+        ...producto,
+        ...lineas[producto.id],
+    });
+
+    const columnas: Columna<Producto>[] = [
+        {
+            clave: 'producto',
+            titulo: 'Producto',
+            ordenable: true,
+            anchoMaximo: 300,
+            celda: (fila) => (
+                <>
+                    <span className="font-medium">{fila.nombre}</span>
+                    <span className="block text-sm text-muted-foreground">
+                        {fila.codigo_interno} · {fila.unidad}
+                    </span>
+                </>
+            ),
+        },
+        {
+            clave: 'sistema',
+            titulo: 'Sistema',
+            numerica: true,
+            celda: (fila) => {
+                const linea = lineaDe(fila);
+
+                return formatearCantidad(linea.esperada ?? linea.stock);
+            },
+        },
+        {
+            clave: 'contado',
+            titulo: 'Contado',
+            numerica: true,
+            // Es donde se escribe: lo último en pasar al detalle.
+            prioridad: 1,
+            celda: (fila) =>
+                abierto ? (
+                    <CeldaContado
+                        key={`${fila.id}-${fila.contada}`}
+                        conteo={conteo.id}
+                        producto={fila}
+                        // Al escanear un código queda un solo producto: se escribe directo.
+                        enfocar={productos.data.length === 1}
+                        onGuardado={(linea) => {
+                            setLineas((previas) => ({
+                                ...previas,
+                                [fila.id]: linea,
+                            }));
+                            alGuardarLinea();
+                        }}
+                    />
+                ) : (
+                    <span className="tabular-nums">
+                        {fila.contada === null
+                            ? '—'
+                            : formatearCantidad(fila.contada)}
+                    </span>
+                ),
+        },
+        {
+            clave: 'diferencia',
+            titulo: 'Diferencia',
+            numerica: true,
+            ordenable: true,
+            celda: (fila) => <Diferencia valor={lineaDe(fila).diferencia} />,
+        },
+    ];
 
     // Varias líneas seguidas actualizan el resumen una sola vez.
     const alGuardarLinea = () => {
@@ -353,66 +389,34 @@ export default function PaginaConteo({
                     línea se guarda sola; con Enter pasas a la siguiente.
                 </p>
             )}
-            <div className="mb-4 flex flex-wrap gap-2">
-                <Busqueda
-                    valor={filtros.buscar}
-                    etiqueta="Buscar por nombre o código"
-                    onBuscar={(buscar) => filtrar({ buscar })}
-                />
-                <Filtro
-                    etiqueta="Mostrar"
-                    valor={filtros.ver}
-                    opciones={[
-                        { valor: 'todos', etiqueta: 'Todos' },
-                        { valor: 'sin_contar', etiqueta: 'Sin contar' },
-                        { valor: 'contados', etiqueta: 'Contados' },
-                        { valor: 'diferencias', etiqueta: 'Con diferencia' },
-                    ]}
-                    onCambiar={(ver) => filtrar({ ver })}
-                />
-            </div>
-            <div className="panel">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Producto</TableHead>
-                            <TableHead className="text-right">
-                                Sistema
-                            </TableHead>
-                            <TableHead className="text-right">
-                                Contado
-                            </TableHead>
-                            <TableHead className="text-right">
-                                Diferencia
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {productos.data.map((producto) => (
-                            <FilaConteo
-                                key={`${producto.id}-${producto.contada}`}
-                                conteo={conteo.id}
-                                producto={producto}
-                                abierto={abierto}
-                                // Al escanear un código queda un solo producto: se escribe directo.
-                                enfocar={abierto && productos.data.length === 1}
-                                onGuardado={alGuardarLinea}
-                            />
-                        ))}
-                        {productos.data.length === 0 && (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={4}
-                                    className="py-10 text-center text-muted-foreground"
-                                >
-                                    No hay productos con ese filtro.
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-            <Paginacion pagina={productos} />
+            <DataTable
+                columnas={columnas}
+                filas={productos.data}
+                claveFila={(fila) => fila.id}
+                vacio="No hay productos con ese filtro."
+                pagina={productos}
+                busqueda={{
+                    etiqueta: 'Buscar por nombre o código',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) => filtrar({ buscar }),
+                }}
+                herramientas={
+                    <Filtro
+                        etiqueta="Mostrar"
+                        valor={filtros.ver}
+                        opciones={[
+                            { valor: 'todos', etiqueta: 'Todos' },
+                            { valor: 'sin_contar', etiqueta: 'Sin contar' },
+                            { valor: 'contados', etiqueta: 'Contados' },
+                            {
+                                valor: 'diferencias',
+                                etiqueta: 'Con diferencia',
+                            },
+                        ]}
+                        onCambiar={(ver) => filtrar({ ver })}
+                    />
+                }
+            />
         </Pagina>
     );
 }

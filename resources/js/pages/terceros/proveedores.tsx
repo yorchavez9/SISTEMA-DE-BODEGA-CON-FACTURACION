@@ -4,9 +4,8 @@ import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import type { Opcion } from '@/components/shared/seleccion';
-import { BarraTerceros, Identidad } from '@/components/terceros/barra-terceros';
+import { barraTerceros, Identidad } from '@/components/terceros/barra-terceros';
 import type { FiltrosTerceros } from '@/components/terceros/barra-terceros';
 import { FormularioProveedor } from '@/components/terceros/formulario-proveedor';
 import type { Proveedor } from '@/components/terceros/formulario-proveedor';
@@ -21,11 +20,14 @@ const columnas = (
 ): Columna<Proveedor>[] => [
     {
         clave: 'nombre',
+        ordenable: true,
+        anchoMaximo: 280,
         titulo: 'Proveedor',
         celda: (fila) => <Identidad {...fila} />,
     },
     {
         clave: 'contacto',
+        ordenable: true,
         titulo: 'Contacto',
         celda: (fila) => fila.contacto ?? '—',
         secundaria: true,
@@ -71,19 +73,16 @@ export default function Proveedores({ proveedores, filtros, tipos }: Props) {
                 </Button>
             }
         >
-            <BarraTerceros
-                filtros={filtros}
-                onFiltrar={(query) =>
-                    router.visit(index({ query }), { preserveState: true })
-                }
-            />
             <DataTable
                 columnas={columnas(modal.abrir)}
                 filas={proveedores.data}
                 claveFila={(fila) => fila.id}
                 vacio="No se encontraron proveedores."
+                pagina={proveedores}
+                {...barraTerceros(filtros, (query) =>
+                    router.visit(index({ query }), { preserveState: true }),
+                )}
             />
-            <Paginacion pagina={proveedores} />
             <Modal
                 abierto={modal.abierto}
                 onCerrar={modal.cerrar}

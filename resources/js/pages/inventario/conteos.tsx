@@ -5,7 +5,6 @@ import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Seleccion } from '@/components/shared/seleccion';
 import type { Opcion } from '@/components/shared/seleccion';
 import { Badge } from '@/components/ui/badge';
@@ -114,6 +113,7 @@ export default function Conteos({
     const columnas: Columna<Conteo>[] = [
         {
             clave: 'conteo',
+            ordenable: true,
             titulo: 'Conteo',
             celda: (fila) => (
                 <>
@@ -131,6 +131,7 @@ export default function Conteos({
         },
         {
             clave: 'contados',
+            ordenable: true,
             titulo: 'Contados',
             celda: (fila) => fila.contados,
             numerica: true,
@@ -193,8 +194,8 @@ export default function Conteos({
                 filas={lista.data}
                 claveFila={(fila) => fila.id}
                 vacio="Todavía no hay conteos."
+                pagina={lista}
             />
-            <Paginacion pagina={lista} />
             <Modal
                 abierto={modal.abierto}
                 onCerrar={modal.cerrar}

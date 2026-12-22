@@ -1,13 +1,11 @@
-import { Form } from '@inertiajs/react';
-import { Pencil, Plus, Search, UserPlus, UserRoundPen } from 'lucide-react';
-import { DataTable } from '@/components/shared/data-table';
+import { router } from '@inertiajs/react';
+import { Pencil, Plus, UserPlus, UserRoundPen } from 'lucide-react';
+import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
-import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { index } from '@/routes/usuarios';
 import type { SucursalResumen } from '@/types/auth';
@@ -27,11 +25,13 @@ type Props = {
 const columnas = (editar: (usuario: Usuario) => void): Columna<Usuario>[] => [
     {
         clave: 'nombre',
+        ordenable: true,
         titulo: 'Nombre',
         celda: (usuario) => usuario.nombre,
     },
     {
         clave: 'correo',
+        ordenable: true,
         titulo: 'Correo',
         celda: (usuario) => usuario.correo,
         secundaria: true,
@@ -88,25 +88,22 @@ export default function Usuarios({
                 </Button>
             }
         >
-            <Form {...index.form()} className="mb-4 flex max-w-md gap-2">
-                <Input
-                    type="search"
-                    name="buscar"
-                    defaultValue={filtros.buscar}
-                    placeholder="Buscar por nombre o correo"
-                    aria-label="Buscar por nombre o correo"
-                />
-                <Button type="submit" variant="outline">
-                    <Search /> Buscar
-                </Button>
-            </Form>
             <DataTable
                 columnas={columnas(modal.abrir)}
                 filas={usuarios.data}
                 claveFila={(usuario) => usuario.id}
                 vacio="No se encontraron usuarios."
+                pagina={usuarios}
+                busqueda={{
+                    etiqueta: 'Buscar por nombre o correo',
+                    valor: filtros.buscar,
+                    onBuscar: (buscar) =>
+                        router.visit(
+                            index({ query: { buscar, orden: ordenElegido() } }),
+                            { preserveState: true },
+                        ),
+                }}
             />
-            <Paginacion pagina={usuarios} />
             <Modal
                 abierto={modal.abierto}
                 onCerrar={modal.cerrar}

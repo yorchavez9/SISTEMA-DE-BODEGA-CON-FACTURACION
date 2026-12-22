@@ -15,6 +15,7 @@ use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Support\Dinero;
+use App\Support\Orden;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +44,8 @@ class CajaController extends Controller
                 ->whereRelation('caja', 'sucursal_id', $sucursal->id)
                 ->when($usuario->cannot(Permiso::CajaSupervisar->value), fn ($consulta) => $consulta->where('user_id', $usuario->id))
                 ->orderByRaw('cerrada_at is null desc')->latest('id')
-                ->paginate(15)
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['caja' => 'id', 'horario' => 'abierta_at']))
+                ->paginate(15)->withQueryString()
                 ->through(fn (SesionCaja $sesion): array => $this->fila($sesion, $usuario)),
         ]);
     }
@@ -65,7 +67,9 @@ class CajaController extends Controller
             // Con una caja abierta, estos totales revelarían cuánto debe contar el cajero.
             'totales' => $visible ? $this->totales($sesion) : null,
             'movimientos' => $sesion->movimientos()
-                ->with(['metodo', 'usuario'])->latest('id')->paginate(30)
+                ->with(['metodo', 'usuario'])->latest('id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['concepto' => 'id', 'monto' => 'monto']))
+                ->paginate(30)->withQueryString()
                 ->through(fn (MovimientoCaja $movimiento): array => [
                     ...$movimiento->only(['id', 'monto', 'concepto']),
                     'tipo' => $movimiento->tipo->etiqueta(),

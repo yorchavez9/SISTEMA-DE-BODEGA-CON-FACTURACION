@@ -13,6 +13,7 @@ use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\UnidadMedida;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Support\Opciones;
+use App\Support\Orden;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,7 @@ class ProductoController extends Controller
                     ->where('id', $categoria)->orWhere('parent_id', $categoria)->select('id')))
                 ->where('activo', $estado === 'activos')
                 ->orderBy('nombre')->orderBy('id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['nombre' => 'nombre', 'precio' => 'precio_venta']))
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (Producto $producto): array => [

@@ -25,6 +25,7 @@ use App\Modules\Ventas\Models\VentaDetalle;
 use App\Modules\Ventas\Models\VentaPago;
 use App\Support\Cantidad;
 use App\Support\Dinero;
+use App\Support\Orden;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -70,6 +71,7 @@ class VentaController extends Controller
                 ->when($filtro === 'fiadas', fn ($consulta) => $consulta->where('saldo', '>', 0))
                 ->when($filtro === 'devueltas', fn ($consulta) => $consulta->where('devuelto', '>', 0))
                 ->latest('id')
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['venta' => 'id', 'total' => 'total']))
                 ->paginate(20)
                 ->withQueryString()
                 ->through($this->fila(...)),
