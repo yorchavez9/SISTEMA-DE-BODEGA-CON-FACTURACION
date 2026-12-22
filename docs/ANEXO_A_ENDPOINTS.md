@@ -183,7 +183,7 @@ Cada endpoint figura en la primera carpeta donde aparece. Por eso faltan carpeta
 | Método | Ruta | Query vista en ejemplos | Ejemplos |
 |---|---|---|---|
 | GET | `/sunat/estado` | — | 1 |
-| GET | `/consultar-cpe` | `ruc_emisor`, `tipo_doc`, `serie`, `correlativo`, `fecha_emision`, `monto_total` | 4 |
+| GET | `/consultar-cpe` | `ruc_emisor`, `tipo_doc` (01, 03, 04, 07, 08, R1, R7), `serie` (hasta 4), `correlativo`, `fecha_emision` (dd/mm/aaaa), `monto`. Verificado en el código de la API: el campo es `monto`, no `monto_total`. Responde `encontrado`, `estado_cp`, `estado_ruc`, `cond_domi_ruc` (con sus descripciones) y `observaciones`. Usa credenciales de la Consulta Integrada CPE de SUNAT guardadas en la API; solo existe en producción | 4 |
 | POST | `/consultar-cdr` | — | 1 |
 | GET | `/comprobantes/exportar-zip` | `fecha_desde`, `fecha_hasta`, `documentos` | 1 |
 

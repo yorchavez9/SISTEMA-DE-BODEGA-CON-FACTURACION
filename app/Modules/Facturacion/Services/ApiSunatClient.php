@@ -180,6 +180,18 @@ class ApiSunatClient
         return null;
     }
 
+    /**
+     * Estado de un comprobante de otro emisor en SUNAT (Consulta Integrada
+     * CPE). Solo existe en producción y la API necesita sus credenciales.
+     *
+     * @param  array{ruc_emisor: string, tipo_doc: string, serie: string, correlativo: int, fecha_emision: string, monto: string}  $comprobante
+     * @return array<string, mixed>
+     */
+    public function consultarCpe(ConexionFacturacion $conexion, array $comprobante): array
+    {
+        return $this->enviar($conexion, 'GET', 'consultar-cpe?'.Arr::query($comprobante));
+    }
+
     /** @return array<string, mixed> */
     public function documento(ConexionFacturacion $conexion, Comprobante $comprobante): array
     {

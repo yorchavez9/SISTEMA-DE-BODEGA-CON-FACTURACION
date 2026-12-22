@@ -1,5 +1,11 @@
-import { Ban } from 'lucide-react';
+import { Ban, ShieldCheck } from 'lucide-react';
 import { router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import { EstadoComprobante } from '@/components/shared/estado-comprobante';
+import type { TonoEstado } from '@/components/shared/estado-comprobante';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { ErrorHttp, pedir } from '@/lib/http';
 import { CamposPago } from '@/components/campos-pago';
 import type { Metodo } from '@/components/campos-pago';
 import { Campo } from '@/components/shared/campo';
@@ -15,7 +21,7 @@ import {
     formatearFecha,
     formatearSoles,
 } from '@/lib/formato';
-import { anular, pagar } from '@/routes/compras';
+import { anular, pagar, sunat as rutaSunat } from '@/routes/compras';
 import { anular as anularPago } from '@/routes/compras/pagos';
 import { AccionFila } from '@/components/shared/accion-fila';
 
@@ -43,6 +49,38 @@ type Pago = {
     anulado: boolean;
 };
 
+/** Lo que respondió SUNAT sobre el comprobante del proveedor. */
+export type ValidacionSunat = {
+    resultado:
+        | 'valido'
+        | 'anulado'
+        | 'no_existe'
+        | 'no_autorizado'
+        | 'no_encontrado'
+        | 'desconocido';
+    texto: string;
+    avisos: string[];
+    fecha: string;
+};
+
+export const RESULTADOS_SUNAT: Record<
+    ValidacionSunat['resultado'],
+    { nombre: string; tono: TonoEstado }
+> = {
+    valido: { nombre: 'Válido en SUNAT', tono: 'exito' },
+    anulado: { nombre: 'Anulado en SUNAT', tono: 'peligro' },
+    no_existe: { nombre: 'No existe en SUNAT', tono: 'peligro' },
+    no_autorizado: { nombre: 'No autorizado', tono: 'peligro' },
+    no_encontrado: { nombre: 'Sin datos de SUNAT', tono: 'aviso' },
+    desconocido: { nombre: 'Estado desconocido', tono: 'aviso' },
+};
+
+/** Un válido con avisos (proveedor no habido, observaciones) no va en verde. */
+export const tonoSunat = (sunat: ValidacionSunat): TonoEstado =>
+    sunat.resultado === 'valido' && sunat.avisos.length > 0
+        ? 'aviso'
+        : RESULTADOS_SUNAT[sunat.resultado].tono;
+
 export type Compra = {
     id: number;
     documento: string;
@@ -58,6 +96,9 @@ export type Compra = {
     total: string;
     saldo: string;
     motivo_anulacion: string | null;
+    sunat: ValidacionSunat | null;
+    /** Por qué no se puede validar en SUNAT; nulo si se puede. */
+    sin_validar: string | null;
     detalles: Detalle[];
     pagos: Pago[];
 };
@@ -189,6 +230,7 @@ export function DetalleCompra({ compra }: { compra: Compra }) {
                         : []),
                 ]}
             />
+            <SeccionSunat compra={compra} />
             <DataTable
                 columnas={columnasDetalle}
                 filas={compra.detalles}
@@ -202,6 +244,100 @@ export function DetalleCompra({ compra }: { compra: Compra }) {
                 />
             )}
         </div>
+    );
+}
+
+/** Consulta en SUNAT, por medio de la API, el comprobante del proveedor. */
+function SeccionSunat({ compra }: { compra: Compra }) {
+    const [sunat, setSunat] = useState(compra.sunat);
+    const [consultando, setConsultando] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const validar = async () => {
+        setConsultando(true);
+        setError(null);
+
+        try {
+            const respuesta = await pedir<{ sunat: ValidacionSunat }>(
+                rutaSunat(compra.id),
+            );
+            setSunat(respuesta.sunat);
+            router.reload({ only: ['compras'] });
+        } catch (fallo) {
+            setError(
+                fallo instanceof ErrorHttp
+                    ? fallo.message
+                    : 'El sistema no pudo responder. Vuelve a intentarlo.',
+            );
+        } finally {
+            setConsultando(false);
+        }
+    };
+
+    return (
+        <section
+            aria-labelledby={`sunat-${compra.id}`}
+            className="space-y-3 rounded-2xl bg-muted/50 p-4"
+        >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3
+                    id={`sunat-${compra.id}`}
+                    className="flex items-center gap-2 font-semibold"
+                >
+                    <ShieldCheck
+                        className="size-4 text-primary"
+                        aria-hidden="true"
+                    />
+                    Comprobante en SUNAT
+                </h3>
+                {compra.sin_validar === null && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={consultando}
+                        onClick={() => void validar()}
+                    >
+                        {consultando ? <Spinner /> : <ShieldCheck />}
+                        {sunat ? 'Volver a consultar' : 'Validar con SUNAT'}
+                    </Button>
+                )}
+            </div>
+            {sunat ? (
+                <div className="space-y-2 text-sm">
+                    <p className="flex flex-wrap items-center gap-2">
+                        <EstadoComprobante
+                            estado={sunat.resultado}
+                            nombre={RESULTADOS_SUNAT[sunat.resultado].nombre}
+                            tono={tonoSunat(sunat)}
+                        />
+                        <span className="text-muted-foreground">
+                            Consultado el {formatearFecha(sunat.fecha)}
+                        </span>
+                    </p>
+                    <p>{sunat.texto}</p>
+                    {sunat.avisos.length > 0 && (
+                        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                            {sunat.avisos.map((aviso) => (
+                                <li key={aviso}>{aviso}</li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    {compra.sin_validar ??
+                        'Comprueba que el comprobante del proveedor existe y no fue anulado. Usa la Consulta Integrada CPE de SUNAT, que solo funciona en producción.'}
+                </p>
+            )}
+            {error && (
+                <p
+                    role="alert"
+                    className="text-sm font-semibold text-destructive"
+                >
+                    {error}
+                </p>
+            )}
+        </section>
     );
 }
 

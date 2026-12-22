@@ -14,6 +14,7 @@ import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
+import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useModal } from '@/hooks/use-modal';
@@ -25,6 +26,7 @@ import {
     FormularioAnulacion,
     FormularioPago,
 } from './detalle-compra';
+import { RESULTADOS_SUNAT, tonoSunat } from './detalle-compra';
 import type { Compra } from './detalle-compra';
 import { FormularioCompra } from './formulario-compra';
 import type { OpcionesCompra } from './formulario-compra';
@@ -81,6 +83,18 @@ export default function Compras({
                     <span className="block text-sm text-muted-foreground">
                         {fila.documento} · {formatearDia(fila.fecha)}
                     </span>
+                    {fila.sunat && (
+                        <span className="mt-1 block">
+                            <EstadoComprobante
+                                estado={fila.sunat.resultado}
+                                nombre={
+                                    RESULTADOS_SUNAT[fila.sunat.resultado]
+                                        .nombre
+                                }
+                                tono={tonoSunat(fila.sunat)}
+                            />
+                        </span>
+                    )}
                 </>
             ),
         },

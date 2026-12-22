@@ -11,6 +11,7 @@ Route::middleware(['auth', 'can:'.Permiso::ComprasGestionar->value])->prefix('co
     Route::get('sugerido/imprimir', [PedidoSugeridoController::class, 'imprimir'])->name('sugerido.imprimir');
     Route::post('/', [CompraController::class, 'store'])->name('store');
     Route::post('{compra}/anular', [CompraController::class, 'anular'])->name('anular');
+    Route::post('{compra}/sunat', [CompraController::class, 'validarSunat'])->middleware('throttle:20,1')->name('sunat');
     Route::post('{compra}/pagos', [CompraController::class, 'pagar'])->name('pagar');
     Route::post('pagos/{pago}/anular', [CompraController::class, 'anularPago'])->name('pagos.anular');
 });

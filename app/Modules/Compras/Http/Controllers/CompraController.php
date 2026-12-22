@@ -7,6 +7,7 @@ use App\Modules\Caja\Services\CajaService;
 use App\Modules\Compras\Actions\AnularCompra;
 use App\Modules\Compras\Actions\PagarCompra;
 use App\Modules\Compras\Actions\RegistrarCompra;
+use App\Modules\Compras\Actions\ValidarCompraSunat;
 use App\Modules\Compras\Enums\ComprobanteCompra;
 use App\Modules\Compras\Enums\CondicionPago;
 use App\Modules\Compras\Http\Requests\RegistrarCompraRequest;
@@ -23,6 +24,7 @@ use App\Modules\Terceros\Models\Proveedor;
 use App\Support\Dinero;
 use App\Support\Opciones;
 use App\Support\Orden;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -96,6 +98,14 @@ class CompraController extends Controller
         return $this->listo('Compra registrada. El stock ya está actualizado.');
     }
 
+    /** Consulta en SUNAT el comprobante del proveedor. */
+    public function validarSunat(Request $request, Compra $compra, ValidarCompraSunat $accion): JsonResponse
+    {
+        $this->exigirPropia($request, $compra);
+
+        return response()->json(['sunat' => $accion->ejecutar($compra)->validacionSunat()]);
+    }
+
     public function anular(Request $request, Compra $compra, AnularCompra $accion): RedirectResponse
     {
         $this->exigirPropia($request, $compra);
@@ -163,6 +173,9 @@ class CompraController extends Controller
             'fecha' => $compra->fecha->toDateString(),
             'vence_el' => $compra->vence_el?->toDateString(),
             'credito' => $compra->condicion === CondicionPago::Credito,
+            'sunat' => $compra->validacionSunat(),
+            // Nulo si se puede consultar en SUNAT.
+            'sin_validar' => $compra->motivoParaNoValidar(),
             'estado' => match (true) {
                 ! $compra->vigente => 'anulada',
                 Dinero::de($compra->saldo)->esCero() => 'pagada',

@@ -44,6 +44,20 @@ class ApiSunatFalsa
     /** @var array<string, array{cuerpo: string, respuesta: array<string, mixed>, estado: int}> */
     private array $claves = [];
 
+    /**
+     * Lo que responde SUNAT a la Consulta Integrada CPE, como lo arma la API
+     * (SunatCpeConsultaService). Una cadena simula su error 422.
+     *
+     * @var array<string, mixed>|string
+     */
+    public array|string $cpe = [
+        'encontrado' => true, 'estado_cp' => '1', 'estado_cp_descripcion' => 'ACEPTADO',
+        'estado_ruc' => '00', 'estado_ruc_descripcion' => 'ACTIVO', 'cond_domi_ruc' => '00', 'cond_domi_ruc_descripcion' => 'HABIDO', 'observaciones' => [],
+    ];
+
+    /** @var list<array<string, mixed>> Consultas CPE recibidas. */
+    public array $consultasCpe = [];
+
     public static function activar(): self
     {
         $api = new self;
@@ -160,6 +174,7 @@ class ApiSunatFalsa
         return match (true) {
             $ruta === '/resumenes' => $this->resumir($datos),
             $ruta === '/anulaciones' => $this->baja($datos),
+            $ruta === '/consultar-cpe' && $peticion->method() === 'GET' => $this->consultarCpe($datos),
             preg_match('#^/(?:resumenes|anulaciones)/(\d+)/estado$#', $ruta, $partes) === 1 => $this->estadoTramite((int) $partes[1]),
             default => [['estado' => 'error', 'mensaje' => "Ruta no simulada: {$ruta}"], 404],
         };
@@ -343,6 +358,32 @@ class ApiSunatFalsa
         $respondida = in_array($documento['sunat']['estado'] ?? null, ['aceptado', 'rechazado'], true) && ! ($documento['solicitud']['solo_registro'] ?? false);
 
         return [...$documento, 'archivos' => ['xml' => "{$base}/xml", 'cdr' => $respondida ? "{$base}/cdr" : null, 'pdf' => "{$base}/pdf"]];
+    }
+
+    /**
+     * Con las reglas de validación de CpeConsultaController.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function consultarCpe(array $datos): array
+    {
+        $valida = in_array($datos['tipo_doc'] ?? null, ['01', '03', '04', '07', '08', 'R1', 'R7'], true)
+            && is_string($datos['serie'] ?? null) && strlen($datos['serie']) <= 4
+            && ctype_digit((string) ($datos['correlativo'] ?? '')) && (int) $datos['correlativo'] >= 1
+            && preg_match('/^\d{2}\/\d{2}\/\d{4}$/', (string) ($datos['fecha_emision'] ?? '')) === 1
+            && is_numeric($datos['monto'] ?? null)
+            && (! isset($datos['ruc_emisor']) || strlen((string) $datos['ruc_emisor']) === 11);
+
+        if (! $valida) {
+            return [['estado' => 'error', 'mensaje' => 'Datos inválidos'], 422];
+        }
+
+        $this->consultasCpe[] = $datos;
+
+        return is_string($this->cpe)
+            ? [['estado' => 'error', 'mensaje' => $this->cpe], 422]
+            : $this->exito([...$this->cpe, 'consultado_por_ruc' => '20000000001', ...$datos]);
     }
 
     /**
