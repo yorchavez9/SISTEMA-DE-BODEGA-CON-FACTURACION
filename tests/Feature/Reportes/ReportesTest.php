@@ -7,6 +7,7 @@ use App\Modules\Caja\Models\Caja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Compras\Models\Compra;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
@@ -106,7 +107,9 @@ class ReportesTest extends TestCase
             ])->assertInertiaFlash('toast.type', 'success');
         }
 
-        $this->post('/compras/2/anular', ['motivo' => 'Repetida'])->assertInertiaFlash('toast.type', 'success');
+        // El id no se fija: otras pruebas del mismo proceso ya usaron números.
+        $repetida = Compra::query()->where('numero', '2')->value('id');
+        $this->post("/compras/{$repetida}/anular", ['motivo' => 'Repetida'])->assertInertiaFlash('toast.type', 'success');
 
         $this->assertSame([['grupo' => 'MAYORISTA SA', 'compras' => 1, 'subtotal' => '30.00', 'impuestos' => '5.40', 'total' => '35.40', 'saldo' => '35.40']], $this->reporte('compras')['filas']);
         $this->assertSame([['grupo' => '=Aceite', 'compras' => 1, 'unidades' => '10.000', 'promedio' => '3.00', 'costo' => '30.00']], $this->reporte('compras', 'agrupar=producto')['filas']);

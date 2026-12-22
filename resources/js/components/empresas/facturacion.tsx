@@ -1,5 +1,6 @@
 import { Deferred, router, useForm } from '@inertiajs/react';
 import {
+    ChevronRight,
     FileKey,
     KeyRound,
     MailCheck,
@@ -9,22 +10,29 @@ import {
     ShieldCheck,
     TriangleAlert,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Campo } from '@/components/shared/campo';
 import { Casilla } from '@/components/shared/casilla';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
-import { Datos, Seccion } from '@/components/shared/seccion';
 import { Seleccion } from '@/components/shared/seleccion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useModal } from '@/hooks/use-modal';
 import { formatearFecha } from '@/lib/formato';
+import { cn } from '@/lib/utils';
 import {
     certificado as subirCertificado,
     conexion as guardarConexion,
@@ -684,6 +692,36 @@ function BotonProbar({ empresa }: { empresa: number }) {
 const si = (valor: boolean | undefined) =>
     valor === undefined ? '—' : valor ? 'Sí' : 'No';
 
+/** Un dato de solo lectura, con la misma disposición que los ajustes. */
+function Dato({
+    etiqueta,
+    descripcion,
+    children,
+}: {
+    etiqueta: string;
+    descripcion?: string;
+    children: ReactNode;
+}) {
+    return (
+        <Fila etiqueta={etiqueta} descripcion={descripcion}>
+            <div className="max-w-full text-sm break-words sm:text-right">
+                {children ?? <span className="text-muted-foreground">—</span>}
+            </div>
+        </Fila>
+    );
+}
+
+function Cargando() {
+    return (
+        <div className="space-y-4 panel p-5" aria-busy="true">
+            {Array.from({ length: 4 }, (_, indice) => (
+                <Skeleton key={indice} className="h-8" />
+            ))}
+            <span className="sr-only">Consultando la API…</span>
+        </div>
+    );
+}
+
 function DatosCuenta({ cuenta }: { cuenta: Cuenta | undefined }) {
     if (!cuenta) {
         return null;
@@ -711,33 +749,77 @@ function DatosCuenta({ cuenta }: { cuenta: Cuenta | undefined }) {
 
     if (!cuenta.disponible) {
         return (
-            <p className="panel p-4 text-sm text-muted-foreground">
+            <p className="panel p-5 text-sm text-muted-foreground">
                 Cuando la conexión quede verificada verás aquí el plan, el
                 certificado y las credenciales de SUNAT que tiene la API.
             </p>
         );
     }
 
-    const limite = cuenta.max_documentos_mes
-        ? `${cuenta.documentos_este_mes ?? 0} de ${cuenta.max_documentos_mes}`
-        : `${cuenta.documentos_este_mes ?? 0} (sin límite)`;
+    const usados = cuenta.documentos_este_mes ?? 0;
+    const tope = cuenta.max_documentos_mes ?? null;
 
     return (
-        <Datos
-            filas={[
-                ['Plan', cuenta.plan],
-                ['Comprobantes este mes', limite],
-                ['Cuenta activa en la API', si(cuenta.activo)],
-                ['Certificado digital', si(cuenta.tiene_certificado)],
-                ['Usuario SOL', cuenta.sol_user],
-                ['Clave SOL', cuenta.tiene_sol_pass ? 'Guardada' : 'Falta'],
-                ['Client ID (guías)', cuenta.client_id],
-                [
-                    'Client secret (guías)',
-                    cuenta.tiene_client_secret ? 'Guardado' : 'No',
-                ],
-            ]}
-        />
+        <Filas>
+            <Dato etiqueta="Plan">{cuenta.plan}</Dato>
+            <Dato
+                etiqueta="Comprobantes este mes"
+                descripcion={
+                    tope
+                        ? 'Al llegar al límite, la API deja de emitir hasta el mes siguiente.'
+                        : undefined
+                }
+            >
+                <span className="tabular-nums">
+                    {tope ? `${usados} de ${tope}` : `${usados} (sin límite)`}
+                </span>
+                {tope ? (
+                    <span
+                        className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-muted sm:w-40"
+                        role="meter"
+                        aria-label="Comprobantes usados este mes"
+                        aria-valuemin={0}
+                        aria-valuemax={tope}
+                        aria-valuenow={usados}
+                    >
+                        <span
+                            className={cn(
+                                'block h-full rounded-full transition-[width] duration-500',
+                                usados / tope >= 0.9
+                                    ? 'bg-destructive'
+                                    : 'bg-primary',
+                            )}
+                            style={{
+                                width: `${Math.min(100, (usados / tope) * 100)}%`,
+                            }}
+                        />
+                    </span>
+                ) : null}
+            </Dato>
+            <Dato etiqueta="Cuenta activa en la API">{si(cuenta.activo)}</Dato>
+            <Dato
+                etiqueta="Certificado digital"
+                descripcion="Sin uno vigente, SUNAT rechaza los comprobantes."
+            >
+                {cuenta.tiene_certificado ? (
+                    'Cargado'
+                ) : (
+                    <span className="text-destructive">Falta</span>
+                )}
+            </Dato>
+            <Dato etiqueta="Usuario SOL">{cuenta.sol_user}</Dato>
+            <Dato etiqueta="Clave SOL">
+                {cuenta.tiene_sol_pass ? 'Guardada' : 'Falta'}
+            </Dato>
+            <Dato
+                etiqueta="Guías de remisión"
+                descripcion="Credenciales de la API de SUNAT para guías (opcional)."
+            >
+                {cuenta.client_id
+                    ? `${cuenta.client_id} · secret ${cuenta.tiene_client_secret ? 'guardado' : 'sin guardar'}`
+                    : 'Sin configurar'}
+            </Dato>
+        </Filas>
     );
 }
 
@@ -770,69 +852,88 @@ export function PestanaFacturacion({
     return (
         <>
             {!puedeConexion && (
-                <p className="panel p-4 text-sm">
-                    Para conectar la empresa o cambiar sus credenciales se
-                    necesita el permiso de conexiones.
-                </p>
+                <Alert>
+                    <ShieldCheck />
+                    <AlertDescription>
+                        Para conectar la empresa o cambiar sus credenciales se
+                        necesita el permiso de conexiones.
+                    </AlertDescription>
+                </Alert>
             )}
             {puedeConexion && !conexion && (
-                <section className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-3 panel p-5">
-                        <Rocket
-                            className="size-5 text-primary"
-                            aria-hidden="true"
-                        />
-                        <h3 className="font-semibold">
-                            Abrir su cuenta en la API
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                            Con el certificado digital y la clave SOL. La API
-                            entrega las credenciales y se guardan solas.
-                        </p>
-                        <Button
-                            onClick={() => alta.abrir()}
-                            disabled={!completa}
-                        >
-                            Abrir cuenta
-                        </Button>
-                        {!completa && (
-                            <p className="text-sm text-muted-foreground">
-                                Antes completa sus datos fiscales y elige su
-                                régimen.
-                            </p>
-                        )}
-                    </div>
-                    <div className="space-y-3 panel p-5">
-                        <PlugZap
-                            className="size-5 text-primary"
-                            aria-hidden="true"
-                        />
-                        <h3 className="font-semibold">Ya tiene una cuenta</h3>
-                        <p className="text-sm text-muted-foreground">
-                            Escribe la API key y el secret que te entregó la
-                            API, o recupéralos por correo.
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                            <Button
-                                variant="outline"
-                                onClick={() => editar.abrir()}
-                            >
-                                Conectar
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                onClick={() => recuperacion.abrir()}
-                            >
-                                Recuperar credenciales
-                            </Button>
+                <Grupo
+                    titulo="Conectar con la API de facturación"
+                    descripcion="Por ahí salen sus comprobantes a SUNAT. Elige cómo empezar."
+                >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="flex flex-col gap-3 panel p-5">
+                            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                                <Rocket
+                                    className="size-4.5"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            <div className="space-y-1">
+                                <h4 className="font-medium">Abrir su cuenta</h4>
+                                <p className="text-sm text-muted-foreground">
+                                    Con el certificado digital y la clave SOL.
+                                    La API entrega las credenciales y se guardan
+                                    solas.
+                                </p>
+                            </div>
+                            <div className="mt-auto space-y-2 pt-1">
+                                <Button
+                                    onClick={() => alta.abrir()}
+                                    disabled={!completa}
+                                >
+                                    Abrir cuenta
+                                </Button>
+                                {!completa && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Antes completa sus datos fiscales y
+                                        elige su régimen.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                        <div className="flex flex-col gap-3 panel p-5">
+                            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                                <PlugZap
+                                    className="size-4.5"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            <div className="space-y-1">
+                                <h4 className="font-medium">
+                                    Ya tiene una cuenta
+                                </h4>
+                                <p className="text-sm text-muted-foreground">
+                                    Escribe la API key y el secret que te
+                                    entregó la API, o recupéralos por correo.
+                                </p>
+                            </div>
+                            <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                                <Button
+                                    variant="outline"
+                                    onClick={() => editar.abrir()}
+                                >
+                                    Conectar
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => recuperacion.abrir()}
+                                >
+                                    Recuperar credenciales
+                                </Button>
+                            </div>
                         </div>
                     </div>
-                </section>
+                </Grupo>
             )}
             {conexion && (
-                <Seccion
-                    titulo="Conexión con la API de facturación"
-                    descripcion="Por aquí salen sus comprobantes a SUNAT"
+                <Grupo
+                    titulo="Conexión con la API"
+                    descripcion="Por aquí salen sus comprobantes a SUNAT."
                     acciones={
                         puedeConexion && (
                             <>
@@ -854,33 +955,50 @@ export function PestanaFacturacion({
                             </AlertDescription>
                         </Alert>
                     )}
-                    <Datos
-                        filas={[
-                            [
-                                'Estado',
-                                <EstadoDeConexion
-                                    key="estado"
-                                    estado={conexion.estado}
-                                />,
-                            ],
-                            ['Entorno', conexion.entorno_nombre],
-                            ['Dirección', conexion.base_url],
-                            ['API key', conexion.api_key],
-                            ['API secret', conexion.api_secret],
-                            [
-                                'Verificada',
+                    <Filas>
+                        <Dato
+                            etiqueta="Estado"
+                            descripcion={
                                 conexion.verificada_at
-                                    ? formatearFecha(conexion.verificada_at)
-                                    : 'Nunca',
-                            ],
-                        ]}
-                    />
+                                    ? `Verificada el ${formatearFecha(conexion.verificada_at)}.`
+                                    : 'Aún no se verificó: pulsa «Probar conexión».'
+                            }
+                        >
+                            <EstadoDeConexion estado={conexion.estado} />
+                        </Dato>
+                        <Dato
+                            etiqueta="Entorno"
+                            descripcion={
+                                conexion.entorno === PRODUCCION
+                                    ? 'Cada comprobante tiene validez ante SUNAT.'
+                                    : 'De prueba: los comprobantes no tienen validez.'
+                            }
+                        >
+                            {conexion.entorno_nombre}
+                        </Dato>
+                        <Dato etiqueta="Dirección de la API">
+                            <span className="font-mono text-xs break-all">
+                                {conexion.base_url}
+                            </span>
+                        </Dato>
+                        <Dato
+                            etiqueta="Credenciales"
+                            descripcion="Se guardan cifradas y nunca se muestran completas."
+                        >
+                            <span className="block font-mono text-xs">
+                                {conexion.api_key ?? '—'}
+                            </span>
+                            <span className="block font-mono text-xs">
+                                {conexion.api_secret ?? '—'}
+                            </span>
+                        </Dato>
+                    </Filas>
                     {!verificada && puedeConexion && (
                         <p className="text-sm text-muted-foreground">
                             ¿Aún no tiene cuenta en la API?{' '}
                             <button
                                 type="button"
-                                className="font-medium text-primary-texto underline-offset-4 hover:underline focus-visible:foco"
+                                className="font-medium text-primary-texto underline-offset-4 hover:underline focus-visible:foco disabled:opacity-50"
                                 onClick={() => alta.abrir()}
                                 disabled={!completa}
                             >
@@ -888,12 +1006,12 @@ export function PestanaFacturacion({
                             </button>
                         </p>
                     )}
-                </Seccion>
+                </Grupo>
             )}
             {conexion && (
-                <Seccion
+                <Grupo
                     titulo="Cuenta en la API"
-                    descripcion="Lo que la API tiene guardado, consultado ahora"
+                    descripcion="Lo que la API tiene guardado, consultado ahora."
                     acciones={
                         puedeConexion &&
                         verificada && (
@@ -914,47 +1032,48 @@ export function PestanaFacturacion({
                         )
                     }
                 >
-                    <Deferred
-                        data="cuenta"
-                        fallback={
-                            <div
-                                className="grid gap-4 panel p-5 sm:grid-cols-3"
-                                aria-busy="true"
-                            >
-                                {Array.from({ length: 6 }, (_, indice) => (
-                                    <Skeleton key={indice} className="h-10" />
-                                ))}
-                                <span className="sr-only">
-                                    Consultando la API…
-                                </span>
-                            </div>
-                        }
-                    >
+                    <Deferred data="cuenta" fallback={<Cargando />}>
                         <DatosCuenta cuenta={cuenta} />
                     </Deferred>
-                </Seccion>
+                </Grupo>
             )}
             {conexion && puedeConexion && (
-                <Seccion
-                    titulo="Credenciales de la API"
-                    descripcion="Úsalas si se filtraron o se perdieron"
-                >
-                    <div className="flex flex-wrap gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => nuevas.abrir()}
-                            disabled={!verificada}
-                        >
-                            <RefreshCw /> Regenerar
-                        </Button>
-                        <Button
-                            variant="outline"
-                            onClick={() => recuperacion.abrir()}
-                        >
-                            <MailCheck /> Recuperar por correo
-                        </Button>
-                    </div>
-                </Seccion>
+                <Collapsible className="group/avanzado space-y-3">
+                    <CollapsibleTrigger className="flex items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:foco">
+                        <ChevronRight
+                            className="size-4 transition-transform duration-200 group-data-[state=open]/avanzado:rotate-90"
+                            aria-hidden="true"
+                        />
+                        Avanzado: credenciales de la API
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0">
+                        <Filas>
+                            <Fila
+                                etiqueta="Regenerar credenciales"
+                                descripcion="Si se filtraron. Las actuales dejan de servir y las nuevas se guardan aquí en el acto."
+                            >
+                                <Button
+                                    variant="outline"
+                                    onClick={() => nuevas.abrir()}
+                                    disabled={!verificada}
+                                >
+                                    <RefreshCw /> Regenerar
+                                </Button>
+                            </Fila>
+                            <Fila
+                                etiqueta="Recuperar por correo"
+                                descripcion="Si se perdieron. La API envía un código al correo de la empresa y entrega credenciales nuevas."
+                            >
+                                <Button
+                                    variant="outline"
+                                    onClick={() => recuperacion.abrir()}
+                                >
+                                    <MailCheck /> Recuperar
+                                </Button>
+                            </Fila>
+                        </Filas>
+                    </CollapsibleContent>
+                </Collapsible>
             )}
             <Modal
                 abierto={editar.abierto}

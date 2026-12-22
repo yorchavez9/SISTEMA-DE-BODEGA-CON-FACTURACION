@@ -1,17 +1,17 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { AppWindow, ImagePlus, PanelLeft, Type, X } from 'lucide-react';
+import { AppWindow, ImagePlus, PanelLeft, RotateCcw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { FormularioAjustes } from '@/components/ajustes/formulario-ajustes';
+import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
 import { Campo } from '@/components/shared/campo';
 import { Confirmar } from '@/components/shared/confirmar';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
-import { Datos, Seccion } from '@/components/shared/seccion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
-import { cn } from '@/lib/utils';
+import { configuracion } from '@/routes';
 import {
-    index,
     nombre as guardarNombre,
     quitar,
     subir,
@@ -123,50 +123,60 @@ function MuestraPestana({
     );
 }
 
-function FormularioNombre({
-    apariencia,
-    onCerrar,
-}: {
-    apariencia: Apariencia;
-    onCerrar: () => void;
-}) {
+function NombreDelSistema({ apariencia }: { apariencia: Apariencia }) {
     const personalizado =
         apariencia.nombre !== apariencia.nombre_predeterminado;
-    const { data, setData, submit, processing, errors } = useForm({
+    const formulario = useForm({
         nombre: personalizado ? apariencia.nombre : '',
     });
+    const { data, setData, errors } = formulario;
+    const nombre = data.nombre.trim() || apariencia.nombre_predeterminado;
 
     return (
-        <Formulario
-            procesando={processing}
-            accion="Guardar nombre"
-            onGuardar={() =>
-                submit(guardarNombre(), {
-                    preserveScroll: true,
-                    onSuccess: alGuardar(onCerrar),
-                })
-            }
+        <Grupo
+            titulo="Nombre del sistema"
+            descripcion="Cómo se presenta el sistema a quienes lo usan."
         >
-            <Campo
-                id="nombre"
-                etiqueta="Nombre"
-                error={errors.nombre}
-                ayuda={`Déjalo vacío para usar «${apariencia.nombre_predeterminado}».`}
+            <FormularioAjustes
+                titulo="el nombre del sistema"
+                formulario={formulario}
+                ruta={guardarNombre()}
+                predeterminados={{ nombre: '' }}
             >
-                <Input
-                    id="nombre"
-                    value={data.nombre}
-                    maxLength={40}
-                    placeholder={apariencia.nombre_predeterminado}
-                    onChange={(e) => setData('nombre', e.target.value)}
-                    autoFocus
-                />
-            </Campo>
-            <MuestraMenu
-                nombre={data.nombre.trim() || apariencia.nombre_predeterminado}
-                logo={apariencia.logo}
-            />
-        </Formulario>
+                <Filas>
+                    <Fila
+                        etiqueta="Nombre"
+                        descripcion={`Se muestra en el menú, en el ingreso y en la pestaña del navegador. Vacío, se usa «${apariencia.nombre_predeterminado}».`}
+                        htmlFor="nombre"
+                        error={errors.nombre}
+                    >
+                        <Input
+                            id="nombre"
+                            value={data.nombre}
+                            maxLength={40}
+                            placeholder={apariencia.nombre_predeterminado}
+                            onChange={(e) => setData('nombre', e.target.value)}
+                            className="sm:w-64"
+                        />
+                    </Fila>
+                    <Fila
+                        etiqueta="Vista previa"
+                        descripcion="Así se verá con el logo y el ícono actuales."
+                    >
+                        <div className="flex w-full flex-col gap-2 sm:w-64">
+                            <MuestraMenu
+                                nombre={nombre}
+                                logo={apariencia.logo}
+                            />
+                            <MuestraPestana
+                                nombre={nombre}
+                                icono={apariencia.icono}
+                            />
+                        </div>
+                    </Fila>
+                </Filas>
+            </FormularioAjustes>
+        </Grupo>
     );
 }
 
@@ -227,57 +237,28 @@ function FormularioImagen({
     );
 }
 
-function SeccionImagen({
+function FilaImagen({
     tipo,
     actual,
-    nombre,
     onSubir,
 }: {
     tipo: Tipo;
     actual: string | null;
-    nombre: string;
     onSubir: () => void;
 }) {
     const { titulo } = imagenes[tipo];
 
     return (
-        <Seccion
-            titulo={titulo}
+        <Fila
+            etiqueta={titulo}
             descripcion={
                 tipo === 'logo'
-                    ? 'Aparece arriba del menú lateral y en la pantalla de ingreso'
-                    : 'El ícono pequeño que muestra el navegador en la pestaña y en los favoritos'
-            }
-            acciones={
-                <div className="flex flex-wrap gap-2">
-                    {actual && (
-                        <Confirmar
-                            titulo={`¿Volver al ${tipo === 'logo' ? 'logo' : 'ícono'} original?`}
-                            detalle={imagenes[tipo].quitar}
-                            accion="Usar el original"
-                            onConfirmar={() =>
-                                router.delete(quitar(tipo), {
-                                    preserveScroll: true,
-                                })
-                            }
-                        >
-                            <Button variant="ghost">Usar el original</Button>
-                        </Confirmar>
-                    )}
-                    <Button variant="outline" onClick={onSubir}>
-                        <ImagePlus />
-                        {actual ? 'Cambiar' : 'Subir imagen'}
-                    </Button>
-                </div>
+                    ? 'Arriba del menú lateral y en la pantalla de ingreso.'
+                    : 'El ícono pequeño de la pestaña del navegador y de los favoritos.'
             }
         >
-            <div className="flex flex-col gap-4 panel p-5 sm:flex-row sm:items-center">
-                <div
-                    className={cn(
-                        'flex shrink-0 items-center justify-center rounded-xl bg-white p-3',
-                        tipo === 'logo' ? 'size-24' : 'size-16',
-                    )}
-                >
+            <div className="flex w-full items-center gap-3 sm:w-auto">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-white p-1.5">
                     {actual ? (
                         <img
                             src={actual}
@@ -285,32 +266,50 @@ function SeccionImagen({
                             className="max-h-full max-w-full object-contain"
                         />
                     ) : tipo === 'logo' ? (
-                        <div className="flex size-14 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                        <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
                             <AppLogoIcon
-                                className="size-8"
+                                className="size-5"
                                 aria-label="Logo original"
                             />
-                        </div>
+                        </span>
                     ) : (
                         <img
                             src="/favicon.svg"
                             alt="Ícono original"
-                            className="size-8"
+                            className="size-6"
                         />
                     )}
                 </div>
-                <div className="min-w-0 flex-1 space-y-2">
-                    <p className="text-sm text-muted-foreground">
-                        {actual ? 'Personalizado' : 'Original del sistema'}
-                    </p>
-                    {tipo === 'logo' ? (
-                        <MuestraMenu nombre={nombre} logo={actual} />
-                    ) : (
-                        <MuestraPestana nombre={nombre} icono={actual} />
-                    )}
-                </div>
+                <span className="mr-auto text-sm text-muted-foreground sm:mr-2">
+                    {actual ? 'Personalizado' : 'Original'}
+                </span>
+                {actual && (
+                    <Confirmar
+                        titulo={`¿Volver al ${tipo === 'logo' ? 'logo' : 'ícono'} original?`}
+                        detalle={imagenes[tipo].quitar}
+                        accion="Usar el original"
+                        onConfirmar={() =>
+                            router.delete(quitar(tipo), {
+                                preserveScroll: true,
+                            })
+                        }
+                    >
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Usar el ${tipo === 'logo' ? 'logo' : 'ícono'} original`}
+                            title="Usar el original"
+                        >
+                            <RotateCcw />
+                        </Button>
+                    </Confirmar>
+                )}
+                <Button variant="outline" onClick={onSubir}>
+                    <ImagePlus />
+                    {actual ? 'Cambiar' : 'Subir'}
+                </Button>
             </div>
-        </Seccion>
+        </Fila>
     );
 }
 
@@ -320,49 +319,30 @@ export default function AparienciaPage({
     apariencia: Apariencia;
 }) {
     const { name } = usePage().props;
-    const nombre = useModal();
     const imagen = useModal<Tipo>();
     const tipo = imagen.registro ?? 'logo';
 
     return (
         <>
             <Head title="Apariencia" />
-            <Seccion
-                titulo="Nombre del sistema"
-                descripcion="Se muestra en el menú, en el ingreso y en la pestaña del navegador"
-                acciones={
-                    <Button variant="outline" onClick={() => nombre.abrir()}>
-                        <Type />
-                        Cambiar nombre
-                    </Button>
-                }
+            <NombreDelSistema key={apariencia.nombre} apariencia={apariencia} />
+            <Grupo
+                titulo="Imágenes"
+                descripcion="Tu marca en el menú y en el navegador. Sin una propia, se usa la del sistema."
             >
-                <Datos filas={[['Nombre', name]]} />
-            </Seccion>
-            <SeccionImagen
-                tipo="logo"
-                actual={apariencia.logo}
-                nombre={name}
-                onSubir={() => imagen.abrir('logo')}
-            />
-            <SeccionImagen
-                tipo="icono"
-                actual={apariencia.icono}
-                nombre={name}
-                onSubir={() => imagen.abrir('icono')}
-            />
-            <Modal
-                abierto={nombre.abierto}
-                onCerrar={nombre.cerrar}
-                icono={Type}
-                titulo="Nombre del sistema"
-                descripcion="Hasta 40 caracteres"
-            >
-                <FormularioNombre
-                    apariencia={apariencia}
-                    onCerrar={nombre.cerrar}
-                />
-            </Modal>
+                <Filas>
+                    <FilaImagen
+                        tipo="logo"
+                        actual={apariencia.logo}
+                        onSubir={() => imagen.abrir('logo')}
+                    />
+                    <FilaImagen
+                        tipo="icono"
+                        actual={apariencia.icono}
+                        onSubir={() => imagen.abrir('icono')}
+                    />
+                </Filas>
+            </Grupo>
             <Modal
                 abierto={imagen.abierto}
                 onCerrar={imagen.cerrar}
@@ -382,5 +362,5 @@ export default function AparienciaPage({
 }
 
 AparienciaPage.layout = {
-    breadcrumbs: [{ title: 'Configuración', href: index() }],
+    breadcrumbs: [{ title: 'Configuración', href: configuracion() }],
 };

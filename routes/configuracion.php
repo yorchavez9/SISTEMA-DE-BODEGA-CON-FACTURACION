@@ -2,6 +2,7 @@
 
 use App\Modules\Configuracion\Http\Controllers\CobroController;
 use App\Modules\Configuracion\Http\Controllers\ConexionController;
+use App\Modules\Configuracion\Http\Controllers\ConfiguracionController;
 use App\Modules\Configuracion\Http\Controllers\EmpresaController;
 use App\Modules\Configuracion\Http\Controllers\FacturacionEmpresaController;
 use App\Modules\Configuracion\Http\Controllers\MarcaController;
@@ -17,6 +18,9 @@ Route::get('marca/{tipo}', [MarcaController::class, 'ver'])->whereIn('tipo', Con
 
 Route::middleware('auth')->group(function () {
     Route::put('sucursal-activa', [SucursalController::class, 'activar'])->name('sucursal-activa.update');
+
+    // La entrada a Configuración: lleva a la primera sección que la persona puede abrir.
+    Route::get('configuracion', ConfiguracionController::class)->name('configuracion');
 
     Route::prefix('configuracion')->name('configuracion.')->middleware('can:'.Permiso::ConfiguracionGestionar->value)->group(function () {
         Route::get('empresas', [EmpresaController::class, 'index'])->name('empresas.index');
@@ -42,6 +46,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('sucursales/{sucursal}', [SucursalController::class, 'destroy'])->middleware('throttle:30,1')->name('sucursales.destroy');
 
         Route::get('cobro', [CobroController::class, 'index'])->name('cobro.index');
+        Route::get('tickets', [CobroController::class, 'tickets'])->name('tickets');
+        Route::get('fiados', [CobroController::class, 'fiados'])->name('fiados');
         Route::post('metodos-pago', [CobroController::class, 'crearMetodo'])->name('metodos.store');
         Route::put('metodos-pago/{metodo}', [CobroController::class, 'actualizarMetodo'])->name('metodos.update');
         Route::put('descuentos', [CobroController::class, 'descuentos'])->name('descuentos.update');

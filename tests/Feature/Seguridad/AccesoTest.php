@@ -64,6 +64,8 @@ class AccesoTest extends TestCase
             // El proveedor corre antes que la base: la empresa se resuelve en la prueba.
             'empresa_detalle' => ['/configuracion/empresas/{principal}'],
             'cobro' => ['/configuracion/cobro'],
+            'tickets' => ['/configuracion/tickets'],
+            'fiados' => ['/configuracion/fiados'],
             'conexiones' => ['/configuracion/conexiones'],
             'categorias' => ['/categorias'],
             'transferencias' => ['/transferencias'],

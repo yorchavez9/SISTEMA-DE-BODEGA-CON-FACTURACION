@@ -1,24 +1,26 @@
 import { Head, useForm } from '@inertiajs/react';
-import { CreditCard, HandCoins, Plus, Printer } from 'lucide-react';
+import { CreditCard, Plus, Wallet } from 'lucide-react';
+import { FormularioAjustes } from '@/components/ajustes/formulario-ajustes';
+import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
+import { Numero } from '@/components/ajustes/numero';
 import { Campo } from '@/components/shared/campo';
-import { Casilla } from '@/components/shared/casilla';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Estado } from '@/components/shared/estado';
+import { Interruptor } from '@/components/shared/interruptor';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
-import { Datos, Seccion } from '@/components/shared/seccion';
 import { Seleccion } from '@/components/shared/seleccion';
 import type { Opcion } from '@/components/shared/seleccion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { useModal } from '@/hooks/use-modal';
-import { index } from '@/routes/configuracion/cobro';
-import { update as guardarAvisos } from '@/routes/configuracion/avisos';
-import { update as guardarImpresion } from '@/routes/configuracion/impresion';
+import { configuracion } from '@/routes';
+import {
+    store as crearCaja,
+    update as editarCaja,
+} from '@/routes/configuracion/cajas';
+import { update as guardarDescuentos } from '@/routes/configuracion/descuentos';
 import { store, update } from '@/routes/configuracion/metodos';
-import { CajasYDescuentos } from './cajas-y-descuentos';
-import type { Caja } from './cajas-y-descuentos';
 
 type Metodo = {
     id: number;
@@ -29,120 +31,12 @@ type Metodo = {
     activo: boolean;
 };
 
-type Impresion = { ancho_mm: number; mensaje: string; automatica: boolean };
-
-type Avisos = {
-    dias_fiado: number;
-    dias_por_vencer: number;
-    mensaje_cobro: string;
+type Caja = {
+    id: number;
+    nombre: string;
+    sucursal: string;
+    activa: boolean;
 };
-
-const MARCAS: [string, string][] = [
-    ['{cliente}', 'nombre del cliente'],
-    ['{negocio}', 'nombre de tu negocio'],
-    ['{deuda}', 'cuánto debe en total'],
-    [
-        '{vencido}',
-        '«, de los cuales S/ … ya vencieron», solo si hay deuda vencida',
-    ],
-    ['{detalle}', 'cada compra pendiente con su fecha y saldo'],
-];
-
-function FormularioAvisos({
-    avisos,
-    onCerrar,
-}: {
-    avisos: Avisos;
-    onCerrar: () => void;
-}) {
-    const { data, setData, submit, processing, errors } = useForm({
-        dias_fiado: String(avisos.dias_fiado),
-        dias_por_vencer: String(avisos.dias_por_vencer),
-        mensaje_cobro: avisos.mensaje_cobro,
-    });
-
-    return (
-        <Formulario
-            procesando={processing}
-            incompleto={
-                !data.dias_fiado ||
-                !data.dias_por_vencer ||
-                !data.mensaje_cobro.trim()
-            }
-            onGuardar={() =>
-                submit(guardarAvisos(), {
-                    preserveScroll: true,
-                    onSuccess: alGuardar(onCerrar),
-                })
-            }
-        >
-            <div className="grid gap-4 sm:grid-cols-2">
-                <Campo
-                    id="dias_fiado"
-                    etiqueta="Plazo al fiar (días)"
-                    ayuda="El vencimiento que se propone en el punto de venta."
-                    error={errors.dias_fiado}
-                >
-                    <Input
-                        id="dias_fiado"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={365}
-                        value={data.dias_fiado}
-                        onChange={(e) => setData('dias_fiado', e.target.value)}
-                    />
-                </Campo>
-                <Campo
-                    id="dias_por_vencer"
-                    etiqueta="Avisar vencimientos (días antes)"
-                    ayuda="Desde cuándo un lote aparece como «por vencer»."
-                    error={errors.dias_por_vencer}
-                >
-                    <Input
-                        id="dias_por_vencer"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={365}
-                        value={data.dias_por_vencer}
-                        onChange={(e) =>
-                            setData('dias_por_vencer', e.target.value)
-                        }
-                    />
-                </Campo>
-            </div>
-            <Campo
-                id="mensaje_cobro"
-                etiqueta="Mensaje para recordar el pago"
-                error={errors.mensaje_cobro}
-            >
-                <Textarea
-                    id="mensaje_cobro"
-                    value={data.mensaje_cobro}
-                    onChange={(e) => setData('mensaje_cobro', e.target.value)}
-                    maxLength={1000}
-                    className="max-h-72 min-h-40"
-                />
-            </Campo>
-            <div className="rounded-xl bg-muted/50 p-4 text-sm">
-                <p className="mb-2 font-medium">
-                    Se reemplazan al enviar cada recordatorio:
-                </p>
-                <ul className="space-y-1 text-muted-foreground">
-                    {MARCAS.map(([marca, significado]) => (
-                        <li key={marca}>
-                            <code className="rounded bg-background px-1 font-mono text-foreground">
-                                {marca}
-                            </code>{' '}
-                            {significado}
-                        </li>
-                    ))}
-                </ul>
-            </div>
-        </Formulario>
-    );
-}
 
 type FormularioMetodoProps = {
     metodo: Metodo | null;
@@ -161,6 +55,7 @@ function FormularioMetodo({ metodo, tipos, onCerrar }: FormularioMetodoProps) {
     return (
         <Formulario
             procesando={processing}
+            accion={metodo ? 'Guardar cambios' : 'Crear método'}
             onGuardar={() =>
                 submit(metodo ? update(metodo.id) : store(), {
                     preserveScroll: true,
@@ -168,119 +63,178 @@ function FormularioMetodo({ metodo, tipos, onCerrar }: FormularioMetodoProps) {
                 })
             }
         >
-            <Campo id="nombre" etiqueta="Nombre" error={errors.nombre}>
-                <Input
-                    id="nombre"
-                    value={data.nombre}
-                    onChange={(e) => setData('nombre', e.target.value)}
-                    maxLength={50}
-                    required
+            <div className="grid items-start gap-5 sm:grid-cols-2">
+                <Campo id="nombre" etiqueta="Nombre" error={errors.nombre}>
+                    <Input
+                        id="nombre"
+                        value={data.nombre}
+                        onChange={(e) => setData('nombre', e.target.value)}
+                        maxLength={50}
+                        placeholder="Yape"
+                        required
+                    />
+                </Campo>
+                <Seleccion
+                    id="tipo"
+                    etiqueta="Tipo"
+                    valor={data.tipo}
+                    opciones={tipos}
+                    onCambiar={(tipo) => setData('tipo', tipo)}
+                    error={errors.tipo}
+                    ayuda="Solo el efectivo cuenta en el arqueo de caja."
                 />
-            </Campo>
-            <Seleccion
-                id="tipo"
-                etiqueta="Tipo"
-                valor={data.tipo}
-                opciones={tipos}
-                onCambiar={(tipo) => setData('tipo', tipo)}
-                error={errors.tipo}
-                ayuda="Solo el efectivo cuenta en el arqueo de caja."
-            />
-            <Casilla
+            </div>
+            <Interruptor
                 id="requiere_referencia"
                 etiqueta="Pedir número de operación"
                 ayuda="El cajero deberá anotarlo al cobrar."
-                marcada={data.requiere_referencia}
+                activo={data.requiere_referencia}
                 onCambiar={(valor) => setData('requiere_referencia', valor)}
             />
-            <Casilla
+            <Interruptor
                 id="activo"
                 etiqueta="Disponible para cobrar"
-                marcada={data.activo}
+                ayuda="Apagado, deja de aparecer al cobrar. Las ventas pasadas no cambian."
+                activo={data.activo}
                 onCambiar={(valor) => setData('activo', valor)}
             />
         </Formulario>
     );
 }
 
-type FormularioImpresionProps = { impresion: Impresion; onCerrar: () => void };
-
-function FormularioImpresion({
-    impresion,
+function FormularioCaja({
+    caja,
+    sucursales,
     onCerrar,
-}: FormularioImpresionProps) {
+}: {
+    caja: Caja | null;
+    sucursales: Opcion[];
+    onCerrar: () => void;
+}) {
     const { data, setData, submit, processing, errors } = useForm({
-        ...impresion,
+        sucursal_id: caja ? '' : (sucursales[0]?.valor ?? ''),
+        nombre: caja?.nombre ?? '',
+        activa: caja?.activa ?? true,
     });
 
     return (
         <Formulario
             procesando={processing}
+            accion={caja ? 'Guardar cambios' : 'Crear caja'}
             onGuardar={() =>
-                submit(guardarImpresion(), {
+                submit(caja ? editarCaja(caja.id) : crearCaja(), {
                     preserveScroll: true,
                     onSuccess: alGuardar(onCerrar),
                 })
             }
         >
-            <Seleccion
-                id="ancho_mm"
-                etiqueta="Ancho del papel"
-                valor={String(data.ancho_mm)}
-                opciones={[
-                    { valor: '80', etiqueta: '80 mm' },
-                    { valor: '58', etiqueta: '58 mm' },
-                ]}
-                onCambiar={(ancho) => setData('ancho_mm', Number(ancho))}
-                error={errors.ancho_mm}
-            />
-            <Campo
-                id="mensaje"
-                etiqueta="Mensaje al pie (opcional)"
-                error={errors.mensaje}
-            >
-                <Input
-                    id="mensaje"
-                    value={data.mensaje}
-                    onChange={(e) => setData('mensaje', e.target.value)}
-                    maxLength={200}
-                />
-            </Campo>
-            <Casilla
-                id="automatica"
-                etiqueta="Imprimir al terminar cada venta"
-                marcada={data.automatica}
-                onCambiar={(valor) => setData('automatica', valor)}
+            <div className="grid items-start gap-5 sm:grid-cols-2">
+                {!caja && (
+                    <Seleccion
+                        id="sucursal_id"
+                        etiqueta="Sucursal"
+                        valor={data.sucursal_id}
+                        opciones={sucursales}
+                        onCambiar={(valor) => setData('sucursal_id', valor)}
+                        error={errors.sucursal_id}
+                    />
+                )}
+                <Campo id="nombre" etiqueta="Nombre" error={errors.nombre}>
+                    <Input
+                        id="nombre"
+                        value={data.nombre}
+                        onChange={(e) => setData('nombre', e.target.value)}
+                        maxLength={50}
+                        placeholder="Caja 2"
+                        required
+                    />
+                </Campo>
+            </div>
+            <Interruptor
+                id="activa"
+                etiqueta="Disponible para abrir"
+                ayuda="Apagada, nadie puede abrir turno en ella."
+                activo={data.activa}
+                onCambiar={(valor) => setData('activa', valor)}
             />
         </Formulario>
+    );
+}
+
+function Descuentos({
+    maximo,
+    predeterminado,
+}: {
+    maximo: string;
+    predeterminado: string;
+}) {
+    const formulario = useForm({ descuento_maximo: String(Number(maximo)) });
+    const { data, setData, errors } = formulario;
+
+    return (
+        <Grupo
+            titulo="Descuentos"
+            descripcion="Hasta cuánto se puede rebajar el precio al vender."
+        >
+            <FormularioAjustes
+                titulo="Descuentos"
+                formulario={formulario}
+                ruta={guardarDescuentos()}
+                predeterminados={{
+                    descuento_maximo: String(Number(predeterminado)),
+                }}
+            >
+                <Filas>
+                    <Fila
+                        etiqueta="Tope por producto"
+                        descripcion="Vale para todos los usuarios, también para el administrador. Con 0 % no se permiten descuentos."
+                        htmlFor="descuento_maximo"
+                        error={errors.descuento_maximo}
+                    >
+                        <Numero
+                            id="descuento_maximo"
+                            valor={data.descuento_maximo}
+                            onCambiar={(valor) =>
+                                setData('descuento_maximo', valor)
+                            }
+                            unidad="%"
+                            min={0}
+                            max={100}
+                            paso="0.01"
+                        />
+                    </Fila>
+                </Filas>
+            </FormularioAjustes>
+        </Grupo>
     );
 }
 
 type Props = {
     metodos: Metodo[];
     tipos: Opcion[];
-    impresion: Impresion;
     cajas: Caja[];
     sucursales: Opcion[];
     descuento_maximo: string;
-    avisos: Avisos;
+    descuento_predeterminado: string;
 };
 
 export default function Cobro({
     metodos,
     tipos,
-    impresion,
     cajas,
     sucursales,
     descuento_maximo,
-    avisos,
+    descuento_predeterminado,
 }: Props) {
     const metodo = useModal<Metodo>();
-    const ticket = useModal();
-    const fiados = useModal();
+    const caja = useModal<Caja>();
 
-    const columnas: Columna<Metodo>[] = [
-        { clave: 'nombre', titulo: 'Método', celda: (fila) => fila.nombre },
+    const columnasMetodos: Columna<Metodo>[] = [
+        {
+            clave: 'nombre',
+            titulo: 'Método',
+            celda: (fila) => <span className="font-medium">{fila.nombre}</span>,
+        },
         {
             clave: 'tipo',
             titulo: 'Tipo',
@@ -315,79 +269,79 @@ export default function Cobro({
         },
     ];
 
+    const columnasCajas: Columna<Caja>[] = [
+        {
+            clave: 'nombre',
+            titulo: 'Caja',
+            celda: (fila) => <span className="font-medium">{fila.nombre}</span>,
+        },
+        {
+            clave: 'sucursal',
+            titulo: 'Sucursal',
+            celda: (fila) => fila.sucursal,
+        },
+        {
+            clave: 'estado',
+            titulo: 'Estado',
+            celda: (fila) => (
+                <Estado activo={fila.activa} si="Activa" no="Inactiva" />
+            ),
+        },
+        {
+            clave: 'acciones',
+            titulo: '',
+            numerica: true,
+            celda: (fila) => (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Editar ${fila.nombre} de ${fila.sucursal}`}
+                    onClick={() => caja.abrir(fila)}
+                >
+                    Editar
+                </Button>
+            ),
+        },
+    ];
+
     return (
         <>
-            <Head title="Cobro e impresión" />
-            <Seccion
+            <Head title="Cobro y caja" />
+            <Grupo
                 titulo="Métodos de pago"
-                descripcion="Cómo pueden pagarte tus clientes"
+                descripcion="Las formas de pago que el cajero puede elegir al cobrar."
                 acciones={
-                    <Button onClick={() => metodo.abrir()}>
+                    <Button variant="outline" onClick={() => metodo.abrir()}>
                         <Plus /> Nuevo método
                     </Button>
                 }
             >
                 <DataTable
-                    columnas={columnas}
+                    columnas={columnasMetodos}
                     filas={metodos}
                     claveFila={(fila) => fila.id}
                 />
-            </Seccion>
-            <CajasYDescuentos
-                cajas={cajas}
-                sucursales={sucursales}
-                descuentoMaximo={descuento_maximo}
+            </Grupo>
+            <Grupo
+                titulo="Cajas"
+                descripcion="Una por cada persona que cobra al mismo tiempo en una sucursal."
+                acciones={
+                    <Button variant="outline" onClick={() => caja.abrir()}>
+                        <Plus /> Nueva caja
+                    </Button>
+                }
+            >
+                <DataTable
+                    columnas={columnasCajas}
+                    filas={cajas}
+                    claveFila={(fila) => fila.id}
+                />
+            </Grupo>
+            <Descuentos
+                key={descuento_maximo}
+                maximo={descuento_maximo}
+                predeterminado={descuento_predeterminado}
             />
-            <Seccion
-                titulo="Impresión del ticket"
-                acciones={
-                    <Button
-                        variant="outline"
-                        onClick={() => ticket.abrir()}
-                        aria-label="Editar impresión"
-                    >
-                        Editar
-                    </Button>
-                }
-            >
-                <Datos
-                    filas={[
-                        ['Ancho del papel', `${impresion.ancho_mm} mm`],
-                        ['Mensaje al pie', impresion.mensaje],
-                        [
-                            'Impresión automática',
-                            impresion.automatica ? 'Sí' : 'No',
-                        ],
-                    ]}
-                />
-            </Seccion>
-            <Seccion
-                titulo="Fiados y vencimientos"
-                descripcion="Plazos y el mensaje para cobrar"
-                acciones={
-                    <Button
-                        variant="outline"
-                        onClick={() => fiados.abrir()}
-                        aria-label="Editar fiados y vencimientos"
-                    >
-                        Editar
-                    </Button>
-                }
-            >
-                <Datos
-                    filas={[
-                        ['Plazo al fiar', `${avisos.dias_fiado} días`],
-                        [
-                            'Avisar vencimientos',
-                            `${avisos.dias_por_vencer} días antes`,
-                        ],
-                        [
-                            'Mensaje para cobrar',
-                            avisos.mensaje_cobro.split('\n')[0],
-                        ],
-                    ]}
-                />
-            </Seccion>
             <Modal
                 abierto={metodo.abierto}
                 onCerrar={metodo.cerrar}
@@ -408,31 +362,24 @@ export default function Cobro({
                 />
             </Modal>
             <Modal
-                abierto={ticket.abierto}
-                onCerrar={ticket.cerrar}
-                icono={Printer}
-                titulo="Impresión del ticket"
-                descripcion="Ajústala a tu impresora"
+                abierto={caja.abierto}
+                onCerrar={caja.cerrar}
+                icono={Wallet}
+                titulo={caja.registro ? 'Editar caja' : 'Nueva caja'}
+                descripcion={
+                    caja.registro?.sucursal ?? 'Donde se cobra y guarda dinero'
+                }
             >
-                <FormularioImpresion
-                    impresion={impresion}
-                    onCerrar={ticket.cerrar}
+                <FormularioCaja
+                    caja={caja.registro}
+                    sucursales={sucursales}
+                    onCerrar={caja.cerrar}
                 />
-            </Modal>
-            <Modal
-                abierto={fiados.abierto}
-                onCerrar={fiados.cerrar}
-                icono={HandCoins}
-                titulo="Fiados y vencimientos"
-                descripcion="Plazos y el mensaje para recordar el pago"
-                amplio
-            >
-                <FormularioAvisos avisos={avisos} onCerrar={fiados.cerrar} />
             </Modal>
         </>
     );
 }
 
 Cobro.layout = {
-    breadcrumbs: [{ title: 'Configuración', href: index() }],
+    breadcrumbs: [{ title: 'Configuración', href: configuracion() }],
 };

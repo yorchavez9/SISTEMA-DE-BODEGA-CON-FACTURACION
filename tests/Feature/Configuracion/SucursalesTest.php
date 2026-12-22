@@ -125,7 +125,7 @@ class SucursalesTest extends TestCase
         $this->get('/configuracion/empresas/'.Empresa::principal()->id.'/logo')->assertOk();
         $this->assertCount(1, Storage::disk('local')->allFiles('empresas'));
         $this->assertSame('22:30', Empresa::principal()->hora_resumen);
-        $this->get('/configuracion/cobro')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('impresion.ancho_mm', 58));
+        $this->get('/configuracion/tickets')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('impresion.ancho_mm', 58));
     }
 
     private function norte(): Sucursal

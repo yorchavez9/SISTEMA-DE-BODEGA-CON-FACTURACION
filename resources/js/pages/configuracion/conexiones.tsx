@@ -5,12 +5,12 @@ import PasswordInput from '@/components/password-input';
 import { Campo } from '@/components/shared/campo';
 import { Estado } from '@/components/shared/estado';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
-import { Datos, Seccion } from '@/components/shared/seccion';
+import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useModal } from '@/hooks/use-modal';
 import { formatearFecha } from '@/lib/formato';
-import { index } from '@/routes/conexiones';
+import { configuracion } from '@/routes';
 import {
     probar as probarDocumentos,
     update as guardarDocumentos,
@@ -103,45 +103,61 @@ export default function Conexiones({ documentos, tieneRuc }: Props) {
     return (
         <>
             <Head title="Conexiones" />
-            <p className="text-sm text-muted-foreground">
-                La API de facturación se conecta en cada empresa, desde
-                Empresas.
-            </p>
-            {!tieneRuc && (
-                <p className="panel p-4 text-sm">
-                    Registra primero el RUC de una empresa: se necesita para
-                    probar el token.
-                </p>
-            )}
-            <Seccion
-                titulo="Consulta de DNI y RUC (APIsPERU)"
-                descripcion="Completará los datos de tus clientes. Cada prueba gasta una consulta de tu plan."
-                acciones={
+            <Grupo
+                titulo="Consulta de DNI y RUC"
+                descripcion={
                     <>
-                        <BotonProbar
-                            ruta={probarDocumentos()}
-                            etiqueta="Probar token"
-                            disabled={!documentos || !tieneRuc}
-                        />
-                        <Button onClick={() => token.abrir()}>
-                            {documentos ? 'Cambiar token' : 'Agregar token'}
-                        </Button>
+                        Con APIsPERU, al escribir un DNI o RUC se completan el
+                        nombre y la dirección de clientes y proveedores.
                     </>
                 }
             >
-                <Datos
-                    filas={[
-                        ['Token', documentos?.token],
-                        [
-                            'Estado',
-                            <Verificacion
-                                key="estado"
-                                fecha={documentos?.verificada_at ?? null}
-                            />,
-                        ],
-                    ]}
-                />
-            </Seccion>
+                <Filas>
+                    <Fila
+                        etiqueta="Token de APIsPERU"
+                        descripcion="Lo obtienes al registrarte en dniruc.apisperu.com. Se guarda cifrado y no se vuelve a mostrar completo."
+                    >
+                        <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
+                            <span
+                                className={
+                                    documentos
+                                        ? 'font-mono text-sm'
+                                        : 'text-sm text-muted-foreground'
+                                }
+                            >
+                                {documentos?.token ?? 'Sin configurar'}
+                            </span>
+                            <Button
+                                variant={documentos ? 'outline' : 'default'}
+                                onClick={() => token.abrir()}
+                            >
+                                {documentos ? 'Cambiar' : 'Agregar token'}
+                            </Button>
+                        </div>
+                    </Fila>
+                    {documentos && (
+                        <Fila
+                            etiqueta="Estado"
+                            descripcion={
+                                tieneRuc
+                                    ? 'Prueba el token con el RUC de tu empresa. Cada prueba gasta una consulta de tu plan.'
+                                    : 'Para probarlo se necesita el RUC de una empresa: regístralo primero en Empresas.'
+                            }
+                        >
+                            <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
+                                <Verificacion
+                                    fecha={documentos.verificada_at}
+                                />
+                                <BotonProbar
+                                    ruta={probarDocumentos()}
+                                    etiqueta="Probar"
+                                    disabled={!tieneRuc}
+                                />
+                            </div>
+                        </Fila>
+                    )}
+                </Filas>
+            </Grupo>
             <Modal
                 abierto={token.abierto}
                 onCerrar={token.cerrar}
@@ -156,5 +172,5 @@ export default function Conexiones({ documentos, tieneRuc }: Props) {
 }
 
 Conexiones.layout = {
-    breadcrumbs: [{ title: 'Configuración', href: index() }],
+    breadcrumbs: [{ title: 'Configuración', href: configuracion() }],
 };

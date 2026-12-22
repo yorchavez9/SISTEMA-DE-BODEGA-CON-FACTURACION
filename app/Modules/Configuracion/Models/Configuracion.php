@@ -34,6 +34,13 @@ class Configuracion extends Model
 
     public const string MENSAJE_COBRO = "Hola, {cliente}. Le saludamos de {negocio}.\nLe recordamos que tiene un saldo pendiente de {deuda}{vencido}.\n\n{detalle}\n\nPuede acercarse a pagar cuando le sea posible. ¡Gracias por su preferencia!";
 
+    /** Lo que rige mientras no se guarde otra cosa; Configuración permite volver a ello. */
+    public const array IMPRESION_PREDETERMINADA = ['ancho_mm' => 80, 'mensaje' => 'Gracias por su compra', 'automatica' => false];
+
+    public const array AVISOS_PREDETERMINADOS = ['dias_fiado' => 30, 'dias_por_vencer' => 30, 'mensaje_cobro' => self::MENSAJE_COBRO];
+
+    public const string DESCUENTO_MAXIMO_PREDETERMINADO = '10';
+
     protected $table = 'configuraciones';
 
     /** @return array{ancho_mm: int, mensaje: string, automatica: bool} */
@@ -42,9 +49,9 @@ class Configuracion extends Model
         $guardado = self::query()->where('clave', self::IMPRESION)->first()->valor ?? [];
 
         return [
-            'ancho_mm' => (int) ($guardado['ancho_mm'] ?? 80),
-            'mensaje' => (string) ($guardado['mensaje'] ?? 'Gracias por su compra'),
-            'automatica' => (bool) ($guardado['automatica'] ?? false),
+            'ancho_mm' => (int) ($guardado['ancho_mm'] ?? self::IMPRESION_PREDETERMINADA['ancho_mm']),
+            'mensaje' => (string) ($guardado['mensaje'] ?? self::IMPRESION_PREDETERMINADA['mensaje']),
+            'automatica' => (bool) ($guardado['automatica'] ?? self::IMPRESION_PREDETERMINADA['automatica']),
         ];
     }
 
@@ -59,10 +66,10 @@ class Configuracion extends Model
 
         return [
             // Vencimiento que se propone al fiar.
-            'dias_fiado' => (int) ($guardado['dias_fiado'] ?? 30),
+            'dias_fiado' => (int) ($guardado['dias_fiado'] ?? self::AVISOS_PREDETERMINADOS['dias_fiado']),
             // Un lote se avisa "por vencer" desde estos días antes de su fecha.
-            'dias_por_vencer' => (int) ($guardado['dias_por_vencer'] ?? 30),
-            'mensaje_cobro' => (string) ($guardado['mensaje_cobro'] ?? self::MENSAJE_COBRO),
+            'dias_por_vencer' => (int) ($guardado['dias_por_vencer'] ?? self::AVISOS_PREDETERMINADOS['dias_por_vencer']),
+            'mensaje_cobro' => (string) ($guardado['mensaje_cobro'] ?? self::AVISOS_PREDETERMINADOS['mensaje_cobro']),
         ];
     }
 
@@ -71,7 +78,7 @@ class Configuracion extends Model
     {
         $guardado = self::query()->where('clave', self::VENTAS)->first()->valor ?? [];
 
-        return (string) ($guardado['descuento_maximo'] ?? '10');
+        return (string) ($guardado['descuento_maximo'] ?? self::DESCUENTO_MAXIMO_PREDETERMINADO);
     }
 
     /**

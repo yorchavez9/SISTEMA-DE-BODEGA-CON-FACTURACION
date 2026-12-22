@@ -2,13 +2,13 @@ import { router, useForm } from '@inertiajs/react';
 import { CloudUpload, FileText, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Campo } from '@/components/shared/campo';
-import { Casilla } from '@/components/shared/casilla';
+import { Interruptor } from '@/components/shared/interruptor';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
-import { Seccion } from '@/components/shared/seccion';
+import { Grupo } from '@/components/ajustes/grupo';
 import { Seleccion } from '@/components/shared/seleccion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -138,11 +138,11 @@ function FormularioSerie({
                     required
                 />
             </Campo>
-            <Casilla
+            <Interruptor
                 id="activa"
                 etiqueta="Serie activa"
-                ayuda="Desactivada, no se usa en ventas nuevas. Si la API ya la conoce, también se desactiva allí."
-                marcada={data.activa}
+                ayuda="Apagada, no se usa en ventas nuevas. Si la API ya la conoce, también se apaga allí."
+                activo={data.activa}
                 onCambiar={(valor) => setData('activa', valor)}
             />
         </Formulario>
@@ -265,9 +265,9 @@ export function PestanaSeries({
     ];
 
     return (
-        <Seccion
+        <Grupo
             titulo="Series"
-            descripcion="Numeración de cada sucursal. No las uses en otro sistema."
+            descripcion="La numeración de los comprobantes de cada sucursal. No las uses en otro sistema."
             acciones={
                 <div className="flex flex-wrap gap-2">
                     {conectada && (
@@ -340,6 +340,6 @@ export function PestanaSeries({
                     onCerrar={modal.cerrar}
                 />
             </Modal>
-        </Seccion>
+        </Grupo>
     );
 }

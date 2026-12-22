@@ -3,7 +3,7 @@ import { Plus, Receipt, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Campo } from '@/components/shared/campo';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
-import { Datos, Seccion } from '@/components/shared/seccion';
+import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
 import { Seleccion } from '@/components/shared/seleccion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -375,6 +375,15 @@ function FormularioImpresos({
     );
 }
 
+/** Un valor guardado en la API, alineado como dato. */
+function Valor({ children }: { children: ReactNode }) {
+    return (
+        <div className="max-w-full text-sm break-words sm:max-w-80 sm:text-right">
+            {children || <span className="text-muted-foreground">—</span>}
+        </div>
+    );
+}
+
 const lista = (valores: string[] | null | undefined) =>
     valores && valores.length > 0 ? valores.join(', ') : 'Ninguno';
 
@@ -391,7 +400,7 @@ function Resumen({
 
     if (!cuenta?.disponible) {
         return (
-            <p className="panel p-4 text-sm text-muted-foreground">
+            <p className="panel p-5 text-sm text-muted-foreground">
                 {cuenta?.error ??
                     'Estos datos viven en la API: podrás verlos y editarlos cuando la empresa esté conectada y verificada.'}
             </p>
@@ -400,37 +409,69 @@ function Resumen({
 
     return (
         <>
-            <Datos
-                filas={[
-                    ['Teléfonos', lista(cuenta.telefonos)],
-                    ['Correos', lista(cuenta.emails)],
-                    [
-                        'Cuentas bancarias',
-                        (cuenta.cuentas_bancarias ?? []).length > 0
-                            ? (cuenta.cuentas_bancarias ?? [])
-                                  .map(
-                                      (fila) =>
-                                          `${fila.banco} ${fila.moneda} ${fila.numero}`,
-                                  )
-                                  .join(' · ')
-                            : 'Ninguna',
-                    ],
-                    [
-                        'Billeteras',
-                        (cuenta.billeteras_digitales ?? []).length > 0
-                            ? (cuenta.billeteras_digitales ?? [])
-                                  .map((fila) => `${fila.tipo} ${fila.numero}`)
-                                  .join(' · ')
-                            : 'Ninguna',
-                    ],
-                    ['Agradecimiento', cuenta.mensaje_agradecimiento],
-                    ['Promoción', cuenta.mensaje_promocional],
-                    ['Webhook', cuenta.tiene_webhook ? 'Configurado' : 'No'],
-                ]}
-            />
+            <Filas>
+                <Fila etiqueta="Teléfonos">
+                    <Valor>{lista(cuenta.telefonos)}</Valor>
+                </Fila>
+                <Fila etiqueta="Correos">
+                    <Valor>{lista(cuenta.emails)}</Valor>
+                </Fila>
+                <Fila
+                    etiqueta="Cuentas bancarias"
+                    descripcion="Para que el cliente te pague por transferencia."
+                >
+                    <Valor>
+                        {(cuenta.cuentas_bancarias ?? []).length > 0
+                            ? (cuenta.cuentas_bancarias ?? []).map((fila) => (
+                                  <span key={fila.numero} className="block">
+                                      {fila.banco} {fila.moneda}{' '}
+                                      <span className="tabular-nums">
+                                          {fila.numero}
+                                      </span>
+                                  </span>
+                              ))
+                            : 'Ninguna'}
+                    </Valor>
+                </Fila>
+                <Fila etiqueta="Billeteras digitales">
+                    <Valor>
+                        {(cuenta.billeteras_digitales ?? []).length > 0
+                            ? (cuenta.billeteras_digitales ?? []).map(
+                                  (fila) => (
+                                      <span
+                                          key={fila.numero}
+                                          className="block capitalize"
+                                      >
+                                          {fila.tipo}{' '}
+                                          <span className="tabular-nums">
+                                              {fila.numero}
+                                          </span>
+                                      </span>
+                                  ),
+                              )
+                            : 'Ninguna'}
+                    </Valor>
+                </Fila>
+                <Fila etiqueta="Mensaje de agradecimiento">
+                    <Valor>{cuenta.mensaje_agradecimiento}</Valor>
+                </Fila>
+                <Fila etiqueta="Mensaje promocional">
+                    <Valor>{cuenta.mensaje_promocional}</Valor>
+                </Fila>
+                <Fila
+                    etiqueta="Webhook"
+                    descripcion="La dirección a la que la API avisa cuando SUNAT responde."
+                >
+                    <Valor>
+                        {cuenta.tiene_webhook
+                            ? 'Configurado'
+                            : 'Sin configurar'}
+                    </Valor>
+                </Fila>
+            </Filas>
             {puedeConexion && (
-                <div>
-                    <Button onClick={() => modal.abrir()}>
+                <div className="flex justify-end">
+                    <Button variant="outline" onClick={() => modal.abrir()}>
                         Editar datos impresos
                     </Button>
                 </div>
@@ -465,20 +506,17 @@ export function PestanaImpresos({
     conectada: boolean;
 }) {
     return (
-        <Seccion
+        <Grupo
             titulo="Datos en sus comprobantes"
-            descripcion="Contacto, cuentas de pago y mensajes que la API imprime en el PDF"
+            descripcion="Contacto, cuentas de pago y mensajes que la API imprime en el PDF de cada comprobante."
         >
             {conectada ? (
                 <Deferred
                     data="cuenta"
                     fallback={
-                        <div
-                            className="grid gap-4 panel p-5 sm:grid-cols-3"
-                            aria-busy="true"
-                        >
-                            {Array.from({ length: 6 }, (_, indice) => (
-                                <Skeleton key={indice} className="h-10" />
+                        <div className="space-y-4 panel p-5" aria-busy="true">
+                            {Array.from({ length: 4 }, (_, indice) => (
+                                <Skeleton key={indice} className="h-8" />
                             ))}
                             <span className="sr-only">Consultando la API…</span>
                         </div>
@@ -497,6 +535,6 @@ export function PestanaImpresos({
                     puedeConexion={puedeConexion}
                 />
             )}
-        </Seccion>
+        </Grupo>
     );
 }

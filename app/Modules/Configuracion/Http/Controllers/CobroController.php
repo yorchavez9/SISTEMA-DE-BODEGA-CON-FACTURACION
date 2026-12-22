@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Métodos de pago e impresión del ticket. */
+/** Cobro y caja, impresión del ticket, y fiados y vencimientos: cada uno en su página. */
 class CobroController extends Controller
 {
     public function index(): Response
@@ -31,9 +31,8 @@ class CobroController extends Controller
                     'tipo_nombre' => $metodo->tipo->etiqueta(),
                 ]),
             'tipos' => Opciones::de(TipoMetodoPago::class),
-            'impresion' => Configuracion::impresion(),
             'descuento_maximo' => Configuracion::descuentoMaximo(),
-            'avisos' => Configuracion::avisos(),
+            'descuento_predeterminado' => Configuracion::DESCUENTO_MAXIMO_PREDETERMINADO,
             'sucursales' => Sucursal::query()->where('activa', true)->orderBy('id')->get()
                 ->map(fn (Sucursal $sucursal): array => ['valor' => (string) $sucursal->id, 'etiqueta' => $sucursal->nombre]),
             'cajas' => Caja::query()->with('sucursal')->orderBy('sucursal_id')->orderBy('id')->get()
@@ -41,6 +40,22 @@ class CobroController extends Controller
                     ...$caja->only(['id', 'nombre', 'activa']),
                     'sucursal' => $caja->sucursal->nombre,
                 ]),
+        ]);
+    }
+
+    public function tickets(): Response
+    {
+        return Inertia::render('configuracion/tickets', [
+            'impresion' => Configuracion::impresion(),
+            'predeterminada' => Configuracion::IMPRESION_PREDETERMINADA,
+        ]);
+    }
+
+    public function fiados(): Response
+    {
+        return Inertia::render('configuracion/fiados', [
+            'avisos' => Configuracion::avisos(),
+            'predeterminados' => Configuracion::AVISOS_PREDETERMINADOS,
         ]);
     }
 

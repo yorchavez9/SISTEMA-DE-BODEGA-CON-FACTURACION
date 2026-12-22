@@ -2,25 +2,20 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowLeftRight,
     Boxes,
-    Building2,
     CalendarClock,
     ChartColumn,
     CircleDollarSign,
     ClipboardCheck,
     Contact,
-    CreditCard,
-    Palette,
     FileCheck2,
     HandCoins,
     History,
     LayoutGrid,
     Package,
-    Plug,
     ReceiptText,
     Settings,
     ShieldCheck,
     ShoppingBasket,
-    Store,
     Tags,
     Truck,
     Users,
@@ -40,18 +35,13 @@ import {
     SidebarRail,
 } from '@/components/ui/sidebar';
 import { usePermisos } from '@/hooks/use-permisos';
-import { dashboard } from '@/routes';
+import { configuracion, dashboard } from '@/routes';
 import { index as actividad } from '@/routes/actividad';
 import { index as caja } from '@/routes/caja';
 import { index as categorias } from '@/routes/categorias';
 import { index as clientes } from '@/routes/clientes';
 import { index as compras } from '@/routes/compras';
 import { index as comprobantes } from '@/routes/comprobantes';
-import { index as conexiones } from '@/routes/conexiones';
-import { index as apariencia } from '@/routes/configuracion/apariencia';
-import { index as cobro } from '@/routes/configuracion/cobro';
-import { index as empresas } from '@/routes/configuracion/empresas';
-import { index as sucursales } from '@/routes/configuracion/sucursales';
 import { index as conteos } from '@/routes/conteos';
 import { index as fiados } from '@/routes/fiados';
 import { index as inventario } from '@/routes/inventario';
@@ -65,7 +55,8 @@ import { index as usuarios } from '@/routes/usuarios';
 import { index as vencimientos } from '@/routes/vencimientos';
 import { index as ventas } from '@/routes/ventas';
 
-type Permitido = Enlace & { permiso?: string };
+/** Con varios permisos, basta tener uno. */
+type Permitido = Enlace & { permiso?: string | string[] };
 
 type Menu = {
     titulo: string;
@@ -230,40 +221,12 @@ const menu: Menu[] = [
                 ],
             },
             {
+                // Su menú interno ordena las secciones por propósito.
                 titulo: 'Configuración',
+                href: configuracion(),
                 icono: Settings,
-                enlaces: [
-                    {
-                        titulo: 'Empresas',
-                        href: empresas(),
-                        icono: Building2,
-                        permiso: 'configuracion.gestionar',
-                    },
-                    {
-                        titulo: 'Sucursales',
-                        href: sucursales(),
-                        icono: Store,
-                        permiso: 'configuracion.gestionar',
-                    },
-                    {
-                        titulo: 'Cobro e impresión',
-                        href: cobro(),
-                        icono: CreditCard,
-                        permiso: 'configuracion.gestionar',
-                    },
-                    {
-                        titulo: 'Apariencia',
-                        href: apariencia(),
-                        icono: Palette,
-                        permiso: 'configuracion.gestionar',
-                    },
-                    {
-                        titulo: 'Conexiones',
-                        href: conexiones(),
-                        icono: Plug,
-                        permiso: 'conexiones.gestionar',
-                    },
-                ],
+                prefijo: '/configuracion',
+                permiso: ['configuracion.gestionar', 'conexiones.gestionar'],
             },
         ],
     },
@@ -274,7 +237,8 @@ const menu: Menu[] = [
  * permitido se muestra directo, sin submenú de una sola opción.
  */
 function permitidas(puede: (permiso: string) => boolean): Seccion[] {
-    const deja = ({ permiso }: Permitido) => !permiso || puede(permiso);
+    const deja = ({ permiso }: Permitido) =>
+        !permiso || [permiso].flat().some((uno) => puede(uno));
 
     return menu
         .map(({ titulo, entradas }) => ({

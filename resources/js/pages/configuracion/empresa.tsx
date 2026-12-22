@@ -2,23 +2,32 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
     Building2,
+    ChevronRight,
     CloudDownload,
+    Hash,
     ImagePlus,
     Info,
+    Landmark,
+    PlugZap,
     Power,
+    Receipt,
     Store,
     Trash2,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { PendientesDePestana } from '@/components/ajustes/cambios-pendientes';
+import { FormularioAjustes } from '@/components/ajustes/formulario-ajustes';
+import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
 import {
     EstadoDeConexion,
     PestanaFacturacion,
 } from '@/components/empresas/facturacion';
 import {
-    camposEmpresa,
-    clavesEmpresa,
-    FormularioEmpresa,
+    CamposEmpresa,
+    valoresEmpresa,
 } from '@/components/empresas/formulario-empresa';
+import type { ValoresEmpresa } from '@/components/empresas/formulario-empresa';
 import { PestanaImpresos } from '@/components/empresas/impresos';
 import { PestanaSeries } from '@/components/empresas/series';
 import type {
@@ -36,26 +45,28 @@ import { Campo } from '@/components/shared/campo';
 import { Confirmar } from '@/components/shared/confirmar';
 import { Estado } from '@/components/shared/estado';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
-import { Datos, Seccion } from '@/components/shared/seccion';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { cn } from '@/lib/utils';
+import { configuracion } from '@/routes';
 import {
     destroy,
     estado,
     index,
     logo as guardarLogo,
+    update,
 } from '@/routes/configuracion/empresas';
 import { index as sucursalesIndex } from '@/routes/configuracion/sucursales';
 import { importar } from '@/routes/facturacion-empresa';
 
 const pestanas = [
-    { clave: 'datos', titulo: 'Datos' },
-    { clave: 'facturacion', titulo: 'Facturación electrónica' },
-    { clave: 'tributacion', titulo: 'Régimen y boletas' },
-    { clave: 'series', titulo: 'Series' },
-    { clave: 'impresos', titulo: 'Datos impresos' },
+    { clave: 'datos', titulo: 'Datos', icono: Building2 },
+    { clave: 'facturacion', titulo: 'Facturación electrónica', icono: PlugZap },
+    { clave: 'tributacion', titulo: 'Régimen y boletas', icono: Landmark },
+    { clave: 'series', titulo: 'Series', icono: Hash },
+    { clave: 'impresos', titulo: 'Datos impresos', icono: Receipt },
 ] as const;
 
 type ClavePestana = (typeof pestanas)[number]['clave'];
@@ -169,6 +180,42 @@ function TraerDeApi({
     );
 }
 
+/** Los datos fiscales y de contacto, editables en la misma pestaña. */
+function DatosFiscales({
+    empresa,
+    conectada,
+}: {
+    empresa: DatosEmpresa;
+    conectada: boolean;
+}) {
+    const formulario = useForm<ValoresEmpresa>(valoresEmpresa(empresa));
+
+    return (
+        <FormularioAjustes
+            titulo="los datos de la empresa"
+            formulario={formulario}
+            ruta={update(empresa.id)}
+        >
+            <div className="panel p-5 sm:p-6">
+                <CamposEmpresa
+                    datos={formulario.data}
+                    onCambiar={(clave, valor) =>
+                        formulario.setData(clave, valor)
+                    }
+                    errores={formulario.errors}
+                    rucFijo={empresa.emitio}
+                />
+            </div>
+            {conectada && (
+                <p className="px-1 text-sm text-muted-foreground">
+                    Al guardar, los datos fiscales también se actualizan en la
+                    API de facturación.
+                </p>
+            )}
+        </FormularioAjustes>
+    );
+}
+
 function PestanaDatos({
     empresa,
     sucursales,
@@ -182,81 +229,88 @@ function PestanaDatos({
     puedeConexion: boolean;
     onIrAFacturacion: () => void;
 }) {
-    const datos = useModal();
     const imagen = useModal();
     const vacia = !empresa.ruc && !empresa.razon_social;
 
     return (
         <>
             {vacia && (
-                <div className="flex flex-col gap-3 panel p-5 sm:flex-row sm:items-center">
-                    <Info
-                        className="size-5 shrink-0 text-primary-texto"
-                        aria-hidden="true"
-                    />
-                    <p className="flex-1 text-sm">
-                        {conexion && puedeConexion
-                            ? 'Esta empresa aún no tiene datos. Tráelos de su cuenta en la API con «Traer de la API», o escríbelos con «Editar».'
-                            : puedeConexion
-                              ? 'Esta empresa aún no tiene datos. Escríbelos con «Editar», o conéctala a la API y tráelos desde allí.'
-                              : 'Esta empresa aún no tiene datos. Escríbelos con «Editar».'}
-                    </p>
-                    {!conexion && puedeConexion && (
-                        <Button variant="outline" onClick={onIrAFacturacion}>
-                            Conectar a la API
-                        </Button>
-                    )}
-                </div>
-            )}
-            <Seccion
-                titulo="Datos fiscales y de contacto"
-                descripcion="Deben coincidir con su ficha RUC. Si ya está conectada, los fiscales se actualizan también en la API."
-                acciones={
-                    <div className="flex flex-wrap gap-2">
-                        {conexion && puedeConexion && (
-                            <TraerDeApi
-                                empresa={empresa.id}
-                                reemplaza={!vacia}
-                            />
+                <Alert>
+                    <Info />
+                    <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <span>
+                            {conexion && puedeConexion
+                                ? 'Esta empresa aún no tiene datos. Tráelos de su cuenta en la API, o escríbelos abajo.'
+                                : puedeConexion
+                                  ? 'Esta empresa aún no tiene datos. Escríbelos abajo, o conéctala a la API y tráelos desde allí.'
+                                  : 'Esta empresa aún no tiene datos. Escríbelos abajo.'}
+                        </span>
+                        {!conexion && puedeConexion && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={onIrAFacturacion}
+                            >
+                                Conectar a la API
+                            </Button>
                         )}
-                        <Button onClick={() => datos.abrir()}>Editar</Button>
-                    </div>
-                }
-            >
-                <Datos
-                    filas={clavesEmpresa.map((clave) => [
-                        camposEmpresa[clave],
-                        empresa[clave],
-                    ])}
-                />
-            </Seccion>
-            <Seccion
-                titulo="Logo"
-                descripcion="Se imprime en los tickets de sus sucursales"
+                    </AlertDescription>
+                </Alert>
+            )}
+            <Grupo
+                titulo="Datos fiscales y de contacto"
+                descripcion="Escríbelos como figuran en su ficha RUC: salen en cada comprobante."
                 acciones={
-                    <Button variant="outline" onClick={() => imagen.abrir()}>
-                        {empresa.logo ? 'Cambiar logo' : 'Subir logo'}
-                    </Button>
+                    conexion &&
+                    puedeConexion && (
+                        <TraerDeApi empresa={empresa.id} reemplaza={!vacia} />
+                    )
                 }
             >
-                <div className="flex h-36 w-full max-w-xs items-center justify-center rounded-xl bg-white p-4">
-                    {empresa.logo ? (
-                        <img
-                            src={empresa.logo}
-                            alt={`Logo de ${empresa.nombre}`}
-                            className="max-h-full max-w-full object-contain"
-                        />
-                    ) : (
-                        <Store
-                            className="size-10 text-muted-foreground/50"
-                            aria-label="Sin logo"
-                        />
-                    )}
-                </div>
-            </Seccion>
-            <Seccion
+                <DatosFiscales
+                    key={JSON.stringify(valoresEmpresa(empresa))}
+                    empresa={empresa}
+                    conectada={conexion?.estado === 'verificada'}
+                />
+            </Grupo>
+            <Grupo
+                titulo="Logo"
+                descripcion="Se imprime en los tickets de sus sucursales."
+            >
+                <Filas>
+                    <Fila
+                        etiqueta="Logo de los tickets"
+                        descripcion="PNG o JPG de hasta 1 MB. Si está conectada, también sale en sus PDF."
+                    >
+                        <div className="flex w-full items-center gap-3 sm:w-auto">
+                            <span className="mr-auto flex h-14 w-24 items-center justify-center rounded-lg bg-white p-1.5 sm:mr-0">
+                                {empresa.logo ? (
+                                    <img
+                                        src={empresa.logo}
+                                        alt={`Logo de ${empresa.nombre}`}
+                                        className="max-h-full max-w-full object-contain"
+                                    />
+                                ) : (
+                                    <Store
+                                        className="size-6 text-neutral-400"
+                                        aria-label="Sin logo"
+                                    />
+                                )}
+                            </span>
+                            <Button
+                                variant="outline"
+                                onClick={() => imagen.abrir()}
+                            >
+                                <ImagePlus />
+                                {empresa.logo ? 'Cambiar' : 'Subir logo'}
+                            </Button>
+                        </div>
+                    </Fila>
+                </Filas>
+            </Grupo>
+            <Grupo
                 titulo="Sucursales"
-                descripcion="Sus establecimientos: emiten con este RUC"
+                descripcion="Sus locales: emiten con este RUC."
                 acciones={
                     <Button variant="outline" asChild>
                         <Link
@@ -264,18 +318,18 @@ function PestanaDatos({
                                 query: { empresa: empresa.id },
                             })}
                         >
-                            Gestionar sucursales
+                            Gestionar sucursales <ChevronRight />
                         </Link>
                     </Button>
                 }
             >
                 {sucursales.length === 0 ? (
-                    <p className="panel p-4 text-sm text-muted-foreground">
+                    <p className="panel p-5 text-sm text-muted-foreground">
                         Aún no tiene sucursales. Sin una no puede vender ni
                         emitir.
                     </p>
                 ) : (
-                    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {sucursales.map((sucursal) => (
                             <li
                                 key={sucursal.id}
@@ -298,17 +352,7 @@ function PestanaDatos({
                         ))}
                     </ul>
                 )}
-            </Seccion>
-            <Modal
-                abierto={datos.abierto}
-                onCerrar={datos.cerrar}
-                icono={Building2}
-                titulo="Datos de la empresa"
-                descripcion="Escríbelos como figuran en su ficha RUC"
-                amplio
-            >
-                <FormularioEmpresa empresa={empresa} onCerrar={datos.cerrar} />
-            </Modal>
+            </Grupo>
             <Modal
                 abierto={imagen.abierto}
                 onCerrar={imagen.cerrar}
@@ -346,6 +390,9 @@ export default function PaginaEmpresa({
     opciones,
 }: Props) {
     const [pestana, setPestana] = usePestana();
+    const [sinGuardar, setSinGuardar] = useState<
+        Partial<Record<ClavePestana, boolean>>
+    >({});
     const conectada =
         conexion?.estado === 'verificada' || conexion?.estado === 'pausada';
     const completa = Boolean(
@@ -358,15 +405,65 @@ export default function PaginaEmpresa({
     const eliminable =
         sucursales.length === 0 && series.length === 0 && !empresa.emitio;
 
+    const contenido: Record<ClavePestana, ReactNode> = {
+        datos: (
+            <PestanaDatos
+                empresa={empresa}
+                sucursales={sucursales}
+                conexion={conexion}
+                puedeConexion={puedeConexion}
+                onIrAFacturacion={() => setPestana('facturacion')}
+            />
+        ),
+        facturacion: (
+            <PestanaFacturacion
+                empresa={empresa.id}
+                conexion={conexion}
+                cuenta={cuenta}
+                opciones={opciones}
+                puedeConexion={puedeConexion}
+                completa={completa}
+            />
+        ),
+        tributacion: (
+            <PestanaTributacion
+                empresa={empresa.id}
+                tributacion={tributacion}
+                boletas={boletas}
+                opciones={opciones}
+                conectada={conectada}
+            />
+        ),
+        series: (
+            <PestanaSeries
+                empresa={empresa.id}
+                series={series}
+                sucursales={sucursales}
+                opciones={opciones}
+                entorno={conexion?.entorno ?? 'beta'}
+                conectada={conectada}
+            />
+        ),
+        impresos: (
+            <PestanaImpresos
+                empresa={empresa.id}
+                cuenta={cuenta}
+                puedeConexion={puedeConexion}
+                conectada={conectada}
+            />
+        ),
+    };
+
     return (
         <>
             <Head title={empresa.nombre} />
             <div className="space-y-6">
                 <Link
                     href={index()}
-                    className="inline-flex items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:foco"
+                    className="inline-flex items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:foco"
                 >
-                    <ArrowLeft className="size-4" aria-hidden="true" /> Empresas
+                    <ArrowLeft className="size-4" aria-hidden="true" /> Todas
+                    las empresas
                 </Link>
                 <header className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex min-w-0 items-center gap-4">
@@ -379,12 +476,12 @@ export default function PaginaEmpresa({
                                 />
                             ) : (
                                 <Building2
-                                    className="size-6 text-muted-foreground/60"
+                                    className="size-6 text-neutral-400"
                                     aria-hidden="true"
                                 />
                             )}
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0 space-y-1">
                             <h2 className="truncate text-lg font-semibold tracking-tight">
                                 {empresa.nombre}
                             </h2>
@@ -456,7 +553,7 @@ export default function PaginaEmpresa({
                     aria-label={`Configuración de ${empresa.nombre}`}
                     className="scrollbar-none flex max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1 sm:w-fit"
                 >
-                    {pestanas.map(({ clave, titulo }) => (
+                    {pestanas.map(({ clave, titulo, icono: Icono }) => (
                         <button
                             key={clave}
                             type="button"
@@ -492,73 +589,61 @@ export default function PaginaEmpresa({
                                 }
                             }}
                             className={cn(
-                                'rounded-lg px-3.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:foco-interno',
+                                'flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:foco-interno',
                                 pestana === clave &&
                                     'bg-background font-medium text-foreground',
                             )}
                         >
+                            <Icono
+                                className={cn(
+                                    'size-4 shrink-0',
+                                    pestana === clave && 'text-primary',
+                                )}
+                                aria-hidden="true"
+                            />
                             {titulo}
+                            {sinGuardar[clave] && (
+                                <>
+                                    <span
+                                        className="size-1.5 rounded-full bg-primary"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="sr-only">
+                                        (cambios sin guardar)
+                                    </span>
+                                </>
+                            )}
                         </button>
                     ))}
                 </div>
-                <div
-                    role="tabpanel"
-                    id={`panel-${pestana}`}
-                    aria-labelledby={`pestana-${pestana}`}
-                    className="space-y-10"
-                >
-                    {pestana === 'datos' && (
-                        <PestanaDatos
-                            empresa={empresa}
-                            sucursales={sucursales}
-                            conexion={conexion}
-                            puedeConexion={puedeConexion}
-                            onIrAFacturacion={() => setPestana('facturacion')}
-                        />
-                    )}
-                    {pestana === 'facturacion' && (
-                        <PestanaFacturacion
-                            empresa={empresa.id}
-                            conexion={conexion}
-                            cuenta={cuenta}
-                            opciones={opciones}
-                            puedeConexion={puedeConexion}
-                            completa={completa}
-                        />
-                    )}
-                    {pestana === 'tributacion' && (
-                        <PestanaTributacion
-                            empresa={empresa.id}
-                            tributacion={tributacion}
-                            boletas={boletas}
-                            opciones={opciones}
-                            conectada={conectada}
-                        />
-                    )}
-                    {pestana === 'series' && (
-                        <PestanaSeries
-                            empresa={empresa.id}
-                            series={series}
-                            sucursales={sucursales}
-                            opciones={opciones}
-                            entorno={conexion?.entorno ?? 'beta'}
-                            conectada={conectada}
-                        />
-                    )}
-                    {pestana === 'impresos' && (
-                        <PestanaImpresos
-                            empresa={empresa.id}
-                            cuenta={cuenta}
-                            puedeConexion={puedeConexion}
-                            conectada={conectada}
-                        />
-                    )}
-                </div>
+                {pestanas.map(({ clave }) => (
+                    // Todas siguen montadas: cambiar de pestaña no pierde lo escrito.
+                    <div
+                        key={clave}
+                        role="tabpanel"
+                        id={`panel-${clave}`}
+                        aria-labelledby={`pestana-${clave}`}
+                        hidden={pestana !== clave}
+                        className="animate-in space-y-10 duration-200 fade-in-0"
+                    >
+                        <PendientesDePestana
+                            onCambio={(sucio) =>
+                                setSinGuardar((actual) =>
+                                    actual[clave] === sucio
+                                        ? actual
+                                        : { ...actual, [clave]: sucio },
+                                )
+                            }
+                        >
+                            {contenido[clave]}
+                        </PendientesDePestana>
+                    </div>
+                ))}
             </div>
         </>
     );
 }
 
 PaginaEmpresa.layout = {
-    breadcrumbs: [{ title: 'Configuración', href: index() }],
+    breadcrumbs: [{ title: 'Configuración', href: configuracion() }],
 };

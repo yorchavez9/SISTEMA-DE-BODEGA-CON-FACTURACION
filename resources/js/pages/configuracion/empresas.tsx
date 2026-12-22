@@ -10,11 +10,11 @@ import type { Columna } from '@/components/shared/data-table';
 import { Estado } from '@/components/shared/estado';
 import { Filtro } from '@/components/shared/filtros';
 import { Modal } from '@/components/shared/modal';
-import { Seccion } from '@/components/shared/seccion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
-import { destroy, index, show } from '@/routes/configuracion/empresas';
+import { configuracion } from '@/routes';
+import { destroy, show } from '@/routes/configuracion/empresas';
 
 type Fila = {
     id: number;
@@ -169,15 +169,7 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
     return (
         <>
             <Head title="Empresas" />
-            <Seccion
-                titulo="Empresas"
-                descripcion="Cada RUC emite con sus propios datos, régimen, series y cuenta en la API. El catálogo, los clientes y los usuarios son comunes."
-                acciones={
-                    <Button onClick={() => alta.abrir()}>
-                        <Plus /> Nueva empresa
-                    </Button>
-                }
-            >
+            <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="relative w-full sm:w-72">
                         <Search
@@ -203,6 +195,9 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
                         ]}
                         onCambiar={setEstado}
                     />
+                    <Button className="ml-auto" onClick={() => alta.abrir()}>
+                        <Plus /> Nueva empresa
+                    </Button>
                 </div>
                 <DataTable
                     columnas={columnas}
@@ -214,7 +209,11 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
                             : 'Todavía no hay empresas.'
                     }
                 />
-            </Seccion>
+                <p className="text-sm text-muted-foreground">
+                    El catálogo, los clientes y los usuarios son comunes a todas
+                    las empresas. Cada una emite con su propio RUC.
+                </p>
+            </div>
             <Modal
                 abierto={alta.abierto}
                 onCerrar={alta.cerrar}
@@ -223,12 +222,12 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
                 descripcion="Escribe sus datos como figuran en su ficha RUC"
                 amplio
             >
-                <FormularioEmpresa empresa={null} onCerrar={alta.cerrar} />
+                <FormularioEmpresa onCerrar={alta.cerrar} />
             </Modal>
         </>
     );
 }
 
 Empresas.layout = {
-    breadcrumbs: [{ title: 'Configuración', href: index() }],
+    breadcrumbs: [{ title: 'Configuración', href: configuracion() }],
 };
