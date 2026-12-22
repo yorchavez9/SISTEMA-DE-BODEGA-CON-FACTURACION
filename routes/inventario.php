@@ -6,6 +6,7 @@ use App\Modules\Catalogo\Http\Controllers\EtiquetaController;
 use App\Modules\Catalogo\Http\Controllers\PrecioSucursalController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
+use App\Modules\Facturacion\Http\Controllers\GuiaRemisionController;
 use App\Modules\Inventario\Http\Controllers\ConteoController;
 use App\Modules\Inventario\Http\Controllers\InventarioController;
 use App\Modules\Inventario\Http\Controllers\TransferenciaController;
@@ -60,5 +61,10 @@ Route::middleware('auth')->group(function () {
         Route::post('transferencias', [TransferenciaController::class, 'store'])->name('transferencias.store');
         Route::post('transferencias/{transferencia}/recibir', [TransferenciaController::class, 'recibir'])->name('transferencias.recibir');
         Route::post('transferencias/{transferencia}/anular', [TransferenciaController::class, 'anular'])->name('transferencias.anular');
+        Route::get('transferencias/{transferencia}/guia', [GuiaRemisionController::class, 'ver'])->name('transferencias.guia');
+        Route::post('transferencias/{transferencia}/guia', [GuiaRemisionController::class, 'emitir'])->middleware('throttle:20,1')->name('transferencias.guia.emitir');
+        Route::put('guias/{guia}', [GuiaRemisionController::class, 'corregir'])->middleware('throttle:20,1')->name('guias.corregir');
+        Route::post('guias/{guia}/consultar', [GuiaRemisionController::class, 'consultar'])->middleware('throttle:30,1')->name('guias.consultar');
+        Route::get('guias/{guia}/pdf', [GuiaRemisionController::class, 'pdf'])->middleware('throttle:30,1')->name('guias.pdf');
     });
 });

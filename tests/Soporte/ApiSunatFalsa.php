@@ -58,6 +58,18 @@ class ApiSunatFalsa
     /** @var list<array<string, mixed>> Consultas CPE recibidas. */
     public array $consultasCpe = [];
 
+    /** @var array<int, array<string, mixed>> Guías de remisión creadas, por id. */
+    public array $guias = [];
+
+    /**
+     * Qué responde SUNAT al consultar una guía: aceptado, rechazado,
+     * sin_ticket (202, la cola de la API no la envió) o fallo_inicial (409).
+     */
+    public string $guiaAlConsultar = 'aceptado';
+
+    /** @var list<int> Guías reenviadas con POST /guias-remision/{id}/enviar. */
+    public array $guiasReenviadas = [];
+
     public static function activar(): self
     {
         $api = new self;
@@ -175,6 +187,8 @@ class ApiSunatFalsa
             $ruta === '/resumenes' => $this->resumir($datos),
             $ruta === '/anulaciones' => $this->baja($datos),
             $ruta === '/consultar-cpe' && $peticion->method() === 'GET' => $this->consultarCpe($datos),
+            $ruta === '/guias-remision' && $peticion->method() === 'POST' => $this->crearGuia($datos),
+            preg_match('#^/guias-remision/(\d+)/(estado|enviar|pdf)$#', $ruta, $partes) === 1 => $this->guia((int) $partes[1], $partes[2]),
             preg_match('#^/(?:resumenes|anulaciones)/(\d+)/estado$#', $ruta, $partes) === 1 => $this->estadoTramite((int) $partes[1]),
             default => [['estado' => 'error', 'mensaje' => "Ruta no simulada: {$ruta}"], 404],
         };
@@ -358,6 +372,62 @@ class ApiSunatFalsa
         $respondida = in_array($documento['sunat']['estado'] ?? null, ['aceptado', 'rechazado'], true) && ! ($documento['solicitud']['solo_registro'] ?? false);
 
         return [...$documento, 'archivos' => ['xml' => "{$base}/xml", 'cdr' => $respondida ? "{$base}/cdr" : null, 'pdf' => "{$base}/pdf"]];
+    }
+
+    /**
+     * Con las reglas de StoreDispatchGuideRequest que tocan a una guía
+     * remitente por traslado entre establecimientos con vehículo propio.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function crearGuia(array $datos): array
+    {
+        $errores = array_filter([
+            'serie' => preg_match('/^T[A-Z0-9]{3}$/', (string) ($datos['serie'] ?? '')) === 1 ? null : 'Aún no tienes ninguna serie registrada para guías de remisión.',
+            'destinatario.num_doc' => ($datos['cod_traslado'] ?? null) === '04' && data_get($datos, 'destinatario.num_doc') !== Empresa::principal()->ruc ? 'Para el motivo 04 el destinatario debe ser el mismo emisor.' : null,
+            'vehiculo' => ($datos['mod_traslado'] ?? null) === '02' && preg_match('/^[A-Z0-9]{6,8}$/', (string) data_get($datos, 'vehiculo.placa')) !== 1 ? 'El vehículo es requerido para transporte privado.' : null,
+            'conductor' => ($datos['mod_traslado'] ?? null) === '02' && blank(data_get($datos, 'conductor.licencia')) ? 'Al menos un conductor es requerido para transporte privado.' : null,
+            'peso_total' => is_numeric($datos['peso_total'] ?? null) && $datos['peso_total'] > 0 ? null : 'El peso es obligatorio.',
+            'items' => is_array($datos['items'] ?? null) && $datos['items'] !== [] ? null : 'Faltan los ítems.',
+            'partida_ubigeo' => strlen((string) ($datos['partida_ubigeo'] ?? '')) === 6 && strlen((string) ($datos['llegada_ubigeo'] ?? '')) === 6 ? null : 'El ubigeo tiene 6 dígitos.',
+        ]);
+
+        if ($errores !== []) {
+            return [['estado' => 'error', 'mensaje' => 'Error de validación', 'errores' => array_map(fn (string $error): array => [$error], $errores)], 422];
+        }
+
+        $id = count($this->guias) + 1;
+        $this->guias[$id] = ['id' => $id, 'serie' => $datos['serie'], 'correlativo' => $datos['correlativo'], 'solicitud' => $datos, 'sunat' => ['estado' => 'enviado', 'codigo' => null, 'descripcion' => null]];
+
+        return [['estado' => 'exito', 'mensaje' => 'Guía de remisión creada y encolada para envío a SUNAT.', 'datos' => $this->guias[$id]], 201];
+    }
+
+    /** @return array{array<string, mixed>|string, int} */
+    private function guia(int $id, string $accion): array
+    {
+        if (! isset($this->guias[$id])) {
+            return [['estado' => 'error', 'mensaje' => 'No existe'], 404];
+        }
+
+        if ($accion === 'pdf') {
+            return ['%PDF-1.4 guia', 200];
+        }
+
+        if ($accion === 'enviar') {
+            $this->guiasReenviadas[] = $id;
+            $this->guiaAlConsultar = 'aceptado';
+
+            return $this->exito($this->guias[$id]);
+        }
+
+        return match ($this->guiaAlConsultar) {
+            'sin_ticket' => [['estado' => 'pendiente', 'mensaje' => 'La guía todavía no tiene ticket SUNAT.'], 202],
+            'fallo_inicial' => [['estado' => 'error', 'mensaje' => 'La guía no tiene ticket SUNAT porque el envío inicial falló antes de recibir ticket.'], 409],
+            default => $this->exito($this->guias[$id] = [...$this->guias[$id], 'sunat' => $this->guiaAlConsultar === 'aceptado'
+                ? ['estado' => 'aceptado', 'codigo' => '0', 'descripcion' => 'La Guía de Remisión ha sido aceptada']
+                : ['estado' => 'rechazado', 'codigo' => '2554', 'descripcion' => 'El destinatario no corresponde al motivo de traslado']]),
+        };
     }
 
     /**

@@ -108,7 +108,7 @@ function FormularioSerie({
                     id="serie"
                     etiqueta="Serie"
                     error={errors.serie}
-                    ayuda="F001 factura, B001 boleta; notas: FC01 o BC01."
+                    ayuda="F001 factura, B001 boleta, notas FC01 o BC01, guías T001."
                 >
                     <Input
                         id="serie"

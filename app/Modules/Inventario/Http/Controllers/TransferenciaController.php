@@ -5,6 +5,7 @@ namespace App\Modules\Inventario\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\SucursalActiva;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Inventario\Actions\GestionarTransferencia;
 use App\Modules\Inventario\Models\Transferencia;
 use App\Modules\Inventario\Models\TransferenciaDetalle;
@@ -31,7 +32,7 @@ class TransferenciaController extends Controller
             'destinos' => Sucursal::query()->where('activa', true)->whereKeyNot($sucursal->id)->orderBy('nombre')->get()
                 ->map(fn (Sucursal $destino): array => ['valor' => (string) $destino->id, 'etiqueta' => $destino->nombre]),
             'transferencias' => Transferencia::query()
-                ->with(['origen', 'destino', 'envia', 'detalles.producto.unidad'])
+                ->with(['origen', 'destino', 'envia', 'detalles.producto.unidad', 'guias'])
                 ->whereAny(['sucursal_origen_id', 'sucursal_destino_id'], $sucursal->id)
                 ->latest('id')
                 ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['fecha' => 'id']))
@@ -46,6 +47,12 @@ class TransferenciaController extends Controller
                     'estado_nombre' => $transferencia->estado->etiqueta(),
                     'envia' => $transferencia->envia->name,
                     'saliente' => $transferencia->sucursal_origen_id === $sucursal->id,
+                    // La última guía de remisión, si tiene.
+                    'guia' => $transferencia->guias->sortByDesc('id')->map(fn (GuiaRemision $guia): array => [
+                        'nombre' => $guia->nombre(),
+                        'estado' => $guia->estado->value,
+                        'estado_nombre' => $guia->estado->etiqueta(),
+                    ])->first(),
                     'detalles' => $transferencia->detalles->map(fn (TransferenciaDetalle $detalle): array => [
                         ...$detalle->only(['id', 'cantidad_enviada', 'cantidad_recibida', 'motivo_diferencia']),
                         'producto' => $detalle->producto->nombre,

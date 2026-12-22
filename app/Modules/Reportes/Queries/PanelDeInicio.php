@@ -301,7 +301,7 @@ class PanelDeInicio
             'por_tipo' => array_map(fn (TipoComprobante $tipo): array => [
                 'nombre' => $tipo->etiqueta(),
                 'cantidad' => (int) $grupos->where('tipo', $tipo->value)->sum('cantidad'),
-            ], TipoComprobante::cases()),
+            ], array_values(array_filter(TipoComprobante::cases(), fn (TipoComprobante $tipo): bool => $tipo->esDePago()))),
             'beta' => ConexionFacturacion::enPruebas($sucursales),
             'no_aplica' => $documento === DocumentoVenta::Nota->value,
         ];

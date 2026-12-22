@@ -6,7 +6,13 @@ import {
     PackageCheck,
     PackageOpen,
     Plus,
+    Truck,
 } from 'lucide-react';
+import {
+    GuiaRemision,
+    TONOS_GUIA,
+} from '@/components/inventario/guia-remision';
+import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -74,6 +80,7 @@ export default function Transferencias({ transferencias, destinos }: Props) {
     const envio = useModal();
     const recepcion = useModal<Transferencia>();
     const detalle = useModal<Transferencia>();
+    const guia = useModal<Transferencia>();
 
     const columnas: Columna<Transferencia>[] = [
         {
@@ -105,9 +112,21 @@ export default function Transferencias({ transferencias, destinos }: Props) {
             clave: 'estado',
             titulo: 'Estado',
             celda: (fila) => (
-                <Badge variant={VARIANTES[fila.estado]}>
-                    {fila.estado_nombre}
-                </Badge>
+                <>
+                    <Badge variant={VARIANTES[fila.estado]}>
+                        {fila.estado_nombre}
+                    </Badge>
+                    {fila.guia && (
+                        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                            {fila.guia.nombre}
+                            <EstadoComprobante
+                                estado={fila.guia.estado}
+                                nombre={fila.guia.estado_nombre}
+                                tono={TONOS_GUIA[fila.guia.estado]}
+                            />
+                        </span>
+                    )}
+                </>
             ),
         },
         {
@@ -143,6 +162,15 @@ export default function Transferencias({ transferencias, destinos }: Props) {
                                 aria-label={`Anular transferencia ${fila.id}`}
                             />
                         </Confirmar>
+                    )}
+                    {(fila.guia !== null ||
+                        (fila.estado === 'enviada' && fila.saliente)) && (
+                        <AccionFila
+                            etiqueta="Guía de remisión"
+                            icono={Truck}
+                            aria-label={`Guía de remisión de la transferencia ${fila.id}`}
+                            onClick={() => guia.abrir(fila)}
+                        />
                     )}
                     <AccionFila
                         etiqueta="Ver detalle"
@@ -203,6 +231,23 @@ export default function Transferencias({ transferencias, destinos }: Props) {
                     <FormularioRecepcion
                         transferencia={recepcion.registro}
                         onCerrar={recepcion.cerrar}
+                    />
+                </Modal>
+            )}
+            {guia.registro && (
+                <Modal
+                    abierto={guia.abierto}
+                    onCerrar={guia.cerrar}
+                    icono={Truck}
+                    amplio
+                    titulo="Guía de remisión"
+                    descripcion={`Transferencia N.º ${guia.registro.id}: ${guia.registro.origen} → ${guia.registro.destino}`}
+                >
+                    <GuiaRemision
+                        key={guia.registro.id}
+                        transferencia={guia.registro.id}
+                        origen={guia.registro.origen}
+                        onCerrar={guia.cerrar}
                     />
                 </Modal>
             )}

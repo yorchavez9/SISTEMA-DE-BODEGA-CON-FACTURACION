@@ -4,6 +4,7 @@ namespace App\Modules\Inventario\Models;
 
 use App\Models\User;
 use App\Modules\Configuracion\Models\Sucursal;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Inventario\Enums\EstadoTransferencia;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -46,6 +47,12 @@ class Transferencia extends Model
     public function envia(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_envia_id');
+    }
+
+    /** @return HasMany<GuiaRemision, $this> */
+    public function guias(): HasMany
+    {
+        return $this->hasMany(GuiaRemision::class);
     }
 
     /** @return HasMany<TransferenciaDetalle, $this> */

@@ -1,5 +1,6 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { X } from 'lucide-react';
+import type { EstadoGuia } from '@/components/inventario/guia-remision';
 import { BuscadorProducto } from '@/components/buscador-producto';
 import type { ProductoEncontrado } from '@/components/buscador-producto';
 import InputError from '@/components/input-error';
@@ -33,6 +34,8 @@ export type Transferencia = {
     estado_nombre: string;
     envia: string;
     saliente: boolean;
+    /** La última guía de remisión del traslado. */
+    guia: { nombre: string; estado: EstadoGuia; estado_nombre: string } | null;
     detalles: Detalle[];
 };
 

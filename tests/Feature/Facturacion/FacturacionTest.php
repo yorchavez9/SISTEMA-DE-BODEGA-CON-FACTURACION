@@ -566,13 +566,14 @@ class FacturacionTest extends TestCase
         $url = '/configuracion/empresas/'.Empresa::principal()->id.'/series/importar';
 
         $this->post($url)->assertInertiaFlash('toast.type', 'warning')
-            ->assertInertiaFlash('toast.message', 'Se trajeron 2 series de la API: B001, F001. La serie B005 es del local 0099 de la API, que no corresponde a ninguna sucursal de esta empresa.');
+            // La de guías (T001) también se trae: el sistema emite guías de remisión.
+            ->assertInertiaFlash('toast.message', 'Se trajeron 3 series de la API: B001, F001, T001. La serie B005 es del local 0099 de la API, que no corresponde a ninguna sucursal de esta empresa.');
         $boleta = Serie::query()->where('serie', 'B001')->firstOrFail();
         $this->assertSame([25, $this->principal()->id, true], [$boleta->ultimo_correlativo, $boleta->sucursal_id, $boleta->sincronizada_at !== null]);
-        $this->assertSame(['B001', 'F001'], Serie::query()->orderBy('serie')->pluck('serie')->all());
+        $this->assertSame(['B001', 'F001', 'T001'], Serie::query()->orderBy('serie')->pluck('serie')->all());
 
         $this->post($url)->assertInertiaFlash('toast.message', 'No había series nuevas en la API para este entorno. La serie B005 es del local 0099 de la API, que no corresponde a ninguna sucursal de esta empresa.');
-        $this->assertSame(2, Serie::query()->count());
+        $this->assertSame(3, Serie::query()->count());
         $this->assertSame(0, $cambios);
     }
 

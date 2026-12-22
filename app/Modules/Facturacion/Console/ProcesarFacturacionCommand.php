@@ -2,16 +2,19 @@
 
 namespace App\Modules\Facturacion\Console;
 
+use App\Modules\Facturacion\Enums\EstadoGuia;
 use App\Modules\Facturacion\Enums\EstadoTramite;
 use App\Modules\Facturacion\Enums\TramiteDevolucion;
 use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
 use App\Modules\Facturacion\Jobs\ProcesarAnulacion;
 use App\Modules\Facturacion\Jobs\ProcesarComprobante;
+use App\Modules\Facturacion\Jobs\ProcesarGuia;
 use App\Modules\Facturacion\Jobs\ProcesarResumen;
 use App\Modules\Facturacion\Jobs\TramitarDevolucion;
 use App\Modules\Facturacion\Models\AnulacionElectronica;
 use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ConexionFacturacion;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Facturacion\Models\ResumenDiario;
 use App\Modules\Facturacion\Services\Tramites;
 use App\Modules\Ventas\Models\Devolucion;
@@ -59,6 +62,10 @@ class ProcesarFacturacionCommand extends Command
             ProcesarResumen::class => ResumenDiario::query()->deConexion($conexion)->porProcesar(),
             ProcesarAnulacion::class => AnulacionElectronica::query()->porProcesar()
                 ->whereHas('comprobante', fn ($comprobante) => $comprobante->deConexion($conexion)),
+            ProcesarGuia::class => GuiaRemision::query()
+                ->where('empresa_id', $conexion->empresa_id)->where('entorno', $conexion->entorno)
+                ->whereIn('estado', [EstadoGuia::PorEmitir, EstadoGuia::Enviada])
+                ->where('proximo_intento_at', '<=', now())->orderBy('proximo_intento_at'),
             TramitarDevolucion::class => Devolucion::query()->where('tramite', TramiteDevolucion::Pendiente)
                 ->whereHas('venta.comprobante', fn ($comprobante) => $comprobante->deConexion($conexion)->where('estado', 'aceptado')),
         ] as $trabajo => $consulta) {

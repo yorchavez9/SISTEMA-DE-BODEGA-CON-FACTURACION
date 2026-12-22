@@ -63,6 +63,8 @@ enum AccionAuditada: string
     case ComprobanteEnviado = 'comprobante.enviado';
     case ComprobanteAlCorreo = 'comprobante.correo';
     case CotizacionAnulada = 'cotizacion.anulada';
+    case GuiaEmitida = 'guia.emitida';
+    case GuiaCorregida = 'guia.corregida';
     case ResumenGenerado = 'resumen.generado';
     case SeriesSincronizadas = 'serie.sincronizada';
     case SeriesImportadas = 'serie.importada';
@@ -128,6 +130,8 @@ enum AccionAuditada: string
             self::ComprobanteReintentado => 'Comprobante corregido o reintentado',
             self::ComprobanteEnviado => 'Boleta enviada sin esperar el resumen',
             self::ComprobanteAlCorreo => 'Comprobante enviado al correo del cliente',
+            self::GuiaEmitida => 'Guía de remisión emitida',
+            self::GuiaCorregida => 'Guía de remisión corregida y reenviada',
             self::CotizacionAnulada => 'Cotización anulada',
             self::ResumenGenerado => 'Resumen diario generado',
             self::SeriesSincronizadas => 'Series enviadas a la API',

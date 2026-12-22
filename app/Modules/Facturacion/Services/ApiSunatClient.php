@@ -11,6 +11,7 @@ use App\Modules\Facturacion\Models\AnulacionElectronica;
 use App\Modules\Facturacion\Models\ApiLog;
 use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ConexionFacturacion;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Facturacion\Models\ResumenDiario;
 use App\Modules\Facturacion\Rules\UrlDeApi;
 use Illuminate\Http\Client\ConnectionException;
@@ -139,6 +140,7 @@ class ApiSunatClient
                 TipoComprobante::Factura => 'factura',
                 TipoComprobante::Boleta => 'boleta',
                 TipoComprobante::NotaCredito => 'nota_credito',
+                TipoComprobante::GuiaRemision => 'guia_remision',
             },
             'serie' => $serie->serie,
             'sucursal_id' => $sucursalApi,
@@ -190,6 +192,51 @@ class ApiSunatClient
     public function consultarCpe(ConexionFacturacion $conexion, array $comprobante): array
     {
         return $this->enviar($conexion, 'GET', 'consultar-cpe?'.Arr::query($comprobante));
+    }
+
+    /**
+     * Crea la guía de remisión remitente. La API la envía sola a SUNAT.
+     *
+     * @return array<string, mixed>
+     */
+    public function crearGuia(ConexionFacturacion $conexion, GuiaRemision $guia): array
+    {
+        return $this->enviar($conexion, 'POST', '/guias-remision', $guia->payload, clave: $guia->clave);
+    }
+
+    /**
+     * Consulta a SUNAT, por medio de la API, cómo quedó la guía.
+     *
+     * @return array<string, mixed>|null Nulo si todavía no tiene ticket: SUNAT no la recibió aún.
+     *
+     * @throws FallaDeFacturacion Con http 409 si el envío inicial falló antes del ticket.
+     */
+    public function estadoGuia(ConexionFacturacion $conexion, int $id): ?array
+    {
+        try {
+            return $this->enviar($conexion, 'GET', "/guias-remision/{$id}/estado");
+        } catch (FallaDeFacturacion $falla) {
+            // 202: la API todavía no la envió (su cola la tiene).
+            if ($falla->http === 202) {
+                return null;
+            }
+
+            throw $falla;
+        }
+    }
+
+    /** Vuelve a enviarla a SUNAT, cuando el primer envío falló antes del ticket. */
+    public function reenviarGuia(ConexionFacturacion $conexion, int $id): void
+    {
+        $this->enviar($conexion, 'POST', "/guias-remision/{$id}/enviar");
+    }
+
+    /** @return string El PDF de la guía. */
+    public function pdfGuia(ConexionFacturacion $conexion, int $id): string
+    {
+        $contenido = $this->pedir($conexion, 'GET', "/guias-remision/{$id}/pdf", binario: true)->body();
+
+        return str_starts_with($contenido, '%PDF') ? $contenido : throw new FallaDeFacturacion('La API de facturación entregó un archivo que no es válido.');
     }
 
     /** @return array<string, mixed> */
@@ -282,6 +329,7 @@ class ApiSunatClient
             TipoComprobante::Factura => '/facturas',
             TipoComprobante::Boleta => '/boletas',
             TipoComprobante::NotaCredito => '/notas-credito',
+            TipoComprobante::GuiaRemision => throw new \LogicException('Una guía de remisión no es un comprobante de pago.'),
         };
     }
 
@@ -388,14 +436,14 @@ class ApiSunatClient
             : "La API de facturación devolvió un error ({$estado}).";
 
         return match (true) {
-            $estado === 401 => new FallaDeFacturacion('La API de facturación rechazó las credenciales.', TipoFalla::Acceso),
-            $estado === 403 => new FallaDeFacturacion($detalle === '' ? 'La API de facturación rechazó las credenciales.' : $texto, TipoFalla::Acceso),
-            $estado === 404 => new FallaDeFacturacion($texto, TipoFalla::NoExiste),
-            $estado === 400, $estado === 422 => new FallaDeFacturacion($texto, TipoFalla::Datos, array_values(array_filter(array_keys($errores), is_string(...)))),
-            $estado === 429 => new FallaDeFacturacion($texto, TipoFalla::Limite, espera: min(3600, max(10, (int) $respuesta->header('Retry-After')))),
+            $estado === 401 => new FallaDeFacturacion('La API de facturación rechazó las credenciales.', TipoFalla::Acceso, http: $estado),
+            $estado === 403 => new FallaDeFacturacion($detalle === '' ? 'La API de facturación rechazó las credenciales.' : $texto, TipoFalla::Acceso, http: $estado),
+            $estado === 404 => new FallaDeFacturacion($texto, TipoFalla::NoExiste, http: $estado),
+            $estado === 400, $estado === 422 => new FallaDeFacturacion($texto, TipoFalla::Datos, array_values(array_filter(array_keys($errores), is_string(...))), http: $estado),
+            $estado === 429 => new FallaDeFacturacion($texto, TipoFalla::Limite, espera: min(3600, max(10, (int) $respuesta->header('Retry-After'))), http: $estado),
             // Un 2xx que no confirma el éxito tampoco permite saber qué pasó.
-            $respuesta->successful(), $respuesta->serverError(), in_array($estado, [408, 409, 425], true) => new FallaDeFacturacion($texto, TipoFalla::Incierta),
-            default => new FallaDeFacturacion($texto),
+            $respuesta->successful(), $respuesta->serverError(), in_array($estado, [408, 409, 425], true) => new FallaDeFacturacion($texto, TipoFalla::Incierta, http: $estado),
+            default => new FallaDeFacturacion($texto, http: $estado),
         };
     }
 }
