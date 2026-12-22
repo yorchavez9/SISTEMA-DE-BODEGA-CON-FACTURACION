@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Building2,
@@ -389,6 +389,7 @@ export default function PaginaEmpresa({
     puedeConexion,
     opciones,
 }: Props) {
+    const { multiempresa } = usePage().props;
     const [pestana, setPestana] = usePestana();
     const [sinGuardar, setSinGuardar] = useState<
         Partial<Record<ClavePestana, boolean>>
@@ -458,13 +459,15 @@ export default function PaginaEmpresa({
         <>
             <Head title={empresa.nombre} />
             <div className="space-y-6">
-                <Link
-                    href={index()}
-                    className="inline-flex items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:foco"
-                >
-                    <ArrowLeft className="size-4" aria-hidden="true" /> Todas
-                    las empresas
-                </Link>
+                {multiempresa && (
+                    <Link
+                        href={index()}
+                        className="inline-flex items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:foco"
+                    >
+                        <ArrowLeft className="size-4" aria-hidden="true" />{' '}
+                        Todas las empresas
+                    </Link>
+                )}
                 <header className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex min-w-0 items-center gap-4">
                         <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5">
@@ -503,31 +506,36 @@ export default function PaginaEmpresa({
                         </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Confirmar
-                            titulo={
-                                empresa.activa
-                                    ? `¿Desactivar ${empresa.nombre}?`
-                                    : `¿Activar ${empresa.nombre}?`
-                            }
-                            detalle={
-                                empresa.activa
-                                    ? 'Sus sucursales también se desactivan y nadie podrá vender ni emitir en ellas. Lo emitido se conserva y los envíos pendientes terminan.'
-                                    : 'Podrá volver a emitir. Sus sucursales siguen desactivadas: actívalas en Sucursales.'
-                            }
-                            accion={empresa.activa ? 'Desactivar' : 'Activar'}
-                            onConfirmar={() =>
-                                router.put(
-                                    estado(empresa.id),
-                                    { activa: !empresa.activa },
-                                    { preserveScroll: true },
-                                )
-                            }
-                        >
-                            <Button variant="outline">
-                                <Power />{' '}
-                                {empresa.activa ? 'Desactivar' : 'Activar'}
-                            </Button>
-                        </Confirmar>
+                        {/* La única empresa no se desactiva: nadie podría vender. */}
+                        {(multiempresa || !empresa.activa) && (
+                            <Confirmar
+                                titulo={
+                                    empresa.activa
+                                        ? `¿Desactivar ${empresa.nombre}?`
+                                        : `¿Activar ${empresa.nombre}?`
+                                }
+                                detalle={
+                                    empresa.activa
+                                        ? 'Sus sucursales también se desactivan y nadie podrá vender ni emitir en ellas. Lo emitido se conserva y los envíos pendientes terminan.'
+                                        : 'Podrá volver a emitir. Sus sucursales siguen desactivadas: actívalas en Sucursales.'
+                                }
+                                accion={
+                                    empresa.activa ? 'Desactivar' : 'Activar'
+                                }
+                                onConfirmar={() =>
+                                    router.put(
+                                        estado(empresa.id),
+                                        { activa: !empresa.activa },
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <Button variant="outline">
+                                    <Power />{' '}
+                                    {empresa.activa ? 'Desactivar' : 'Activar'}
+                                </Button>
+                            </Confirmar>
+                        )}
                         {eliminable && (
                             <Confirmar
                                 titulo={`¿Eliminar ${empresa.nombre}?`}

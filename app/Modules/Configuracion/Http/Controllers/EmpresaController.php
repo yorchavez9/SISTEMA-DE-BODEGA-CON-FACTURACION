@@ -37,8 +37,15 @@ class EmpresaController extends Controller
         'mensaje_agradecimiento', 'mensaje_promocional', 'tax_regime', 'tasa_igv_vigente', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo',
     ];
 
-    public function index(): Response
+    public function index(): Response|RedirectResponse
     {
+        // Con una sola empresa no hay lista que elegir: se va directo a ella.
+        $unica = config('bodega.multiempresa') ? null : Empresa::query()->orderByDesc('activa')->orderBy('id')->first();
+
+        if ($unica !== null) {
+            return to_route('configuracion.empresas.show', $unica);
+        }
+
         $empresas = Empresa::query()->with(['conexion', 'sucursales:id,empresa_id,activa'])
             ->orderByDesc('activa')->orderBy('id')
             ->get();
@@ -61,6 +68,8 @@ class EmpresaController extends Controller
 
     public function store(Request $request, GestionarEmpresa $accion): RedirectResponse
     {
+        abort_if(! config('bodega.multiempresa') && Empresa::query()->exists(), 403, 'Este sistema trabaja con una sola empresa.');
+
         $datos = $this->validar($request, null);
         $crearSucursal = $request->boolean('crear_sucursal');
         $sucursal = $request->validate([
@@ -153,6 +162,8 @@ class EmpresaController extends Controller
     public function estado(Request $request, Empresa $empresa, GestionarEmpresa $accion): RedirectResponse
     {
         $activa = $request->validate(['activa' => ['required', 'boolean']])['activa'];
+        // La única empresa no se desactiva: ninguna sucursal podría vender.
+        abort_if(! config('bodega.multiempresa') && ! $activa, 403, 'La empresa del sistema no se puede desactivar.');
 
         $accion->cambiarEstado($request->user(), $empresa, (bool) $activa);
 

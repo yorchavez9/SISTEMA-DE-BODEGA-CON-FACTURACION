@@ -1,5 +1,5 @@
 import type { InertiaLinkProps } from '@inertiajs/react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     Building2,
@@ -116,8 +116,16 @@ const GRUPOS: { titulo: string; secciones: SeccionConfiguracion[] }[] = [
     },
 ];
 
+/** Con una sola empresa, la sección habla de «la empresa», no de una lista. */
+const UNA_EMPRESA = {
+    titulo: 'Empresa',
+    descripcion:
+        'Datos fiscales, facturación electrónica, régimen y series de tu RUC.',
+};
+
 function useSecciones() {
     const puede = usePermisos();
+    const { multiempresa } = usePage().props;
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     const grupos = GRUPOS.map(({ titulo, secciones }) => ({
         titulo,
@@ -125,6 +133,9 @@ function useSecciones() {
             .filter(({ permiso }) => puede(permiso))
             .map((seccion) => ({
                 ...seccion,
+                ...(!multiempresa && seccion.titulo === 'Empresas'
+                    ? UNA_EMPRESA
+                    : {}),
                 actual: seccion.prefijo
                     ? isCurrentOrParentUrl(seccion.href)
                     : isCurrentUrl(seccion.href),

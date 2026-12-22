@@ -35,7 +35,24 @@ class EmpresasTest extends TestCase
         parent::setUp();
 
         Http::preventStrayRequests();
+        // Estas pruebas cubren el modo de varias empresas.
+        config(['bodega.multiempresa' => true]);
         $this->actingAs($this->usuarioConRol(RolBase::Administrador));
+    }
+
+    public function test_con_una_sola_empresa_se_va_directo_a_ella_y_no_se_crea_ni_desactiva_otra(): void
+    {
+        config(['bodega.multiempresa' => false]);
+        $principal = Empresa::principal();
+
+        $this->get('/configuracion/empresas')->assertRedirect("/configuracion/empresas/{$principal->id}");
+        $this->get("/configuracion/empresas/{$principal->id}")
+            ->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('multiempresa', false));
+        $this->post('/configuracion/empresas', [...$this->datos(self::RUC_B), 'crear_sucursal' => false])->assertForbidden();
+        $this->put("/configuracion/empresas/{$principal->id}/estado", ['activa' => false])->assertForbidden();
+
+        $this->assertDatabaseCount('empresas', 1);
+        $this->assertTrue($principal->fresh()->activa);
     }
 
     public function test_registra_empresas_con_su_sucursal_principal_y_un_ruc_unico(): void

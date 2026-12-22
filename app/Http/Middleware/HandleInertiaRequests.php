@@ -49,6 +49,7 @@ class HandleInertiaRequests extends Middleware
                 'rol' => $request->user()?->rol(),
                 'permisos' => $request->user() ? $this->permisos($request->user()) : [],
             ],
+            'multiempresa' => (bool) config('bodega.multiempresa'),
             'acceso_sucursales' => $request->user() ? $this->sucursales($request->user()) : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

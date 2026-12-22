@@ -81,7 +81,8 @@ class AccesoTest extends TestCase
         $this->get($ruta)->assertRedirect('/login');
         $this->actingAs($this->usuarioConRol(RolBase::Cajero))->get($ruta)->assertForbidden();
         $this->actingAs($this->usuarioConRol(RolBase::Vendedor))->get($ruta)->assertForbidden();
-        $this->actingAs($this->usuarioConRol(RolBase::Administrador))->get($ruta)->assertOk();
+        // Con una sola empresa, la lista de empresas lleva directo a ella.
+        $this->actingAs($this->usuarioConRol(RolBase::Administrador))->followingRedirects()->get($ruta)->assertOk();
     }
 
     public function test_el_estado_del_sistema_solo_se_muestra_con_permiso(): void

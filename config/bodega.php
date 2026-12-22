@@ -2,6 +2,13 @@
 
 return [
     /*
+     * Varias empresas (varios RUC) en un mismo sistema. Apagado, el sistema es
+     * de una sola empresa con todas las sucursales que quiera: Configuración
+     * lleva directo a esa empresa y no se crea una segunda.
+     */
+    'multiempresa' => (bool) env('MULTIEMPRESA', false),
+
+    /*
      * Tasas de IGV que se pueden elegir en Configuración. Con Nuevo RUS la tasa
      * es siempre 0 y no se elige. Se agregan aquí si cambia la ley.
      */

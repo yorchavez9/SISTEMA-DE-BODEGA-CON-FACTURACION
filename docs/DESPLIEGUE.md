@@ -45,6 +45,7 @@ Edita `.env`:
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
+MULTIEMPRESA=false                    # una empresa con varias sucursales
 APP_URL=https://bodega.ejemplo.pe     # o http://192.168.1.10 en la red de la bodega
 LOG_LEVEL=warning
 DB_DATABASE=sistema_bodega
@@ -94,7 +95,8 @@ Para actualizar: `bash deploy/linux/actualizar.sh`. Pone el sistema en mantenimi
 ## El día de salida
 
 Primero en beta, después en producción. Todo se configura en
-**Configuración › Empresas**, abriendo la empresa:
+**Configuración › Empresa** (en una instalación nueva, primero se registra la
+empresa; después ese menú lleva directo a ella):
 
 1. **Pestaña «Datos»:** RUC, razón social, dirección y ubigeo. **«Régimen y
    boletas»:** régimen, IGV y si las boletas salen una por una o por resumen

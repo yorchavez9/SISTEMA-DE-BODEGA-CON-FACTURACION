@@ -164,7 +164,7 @@ class ConexionesTest extends TestCase
     {
         $this->actingAs($this->usuarioConPermisos(Permiso::ConfiguracionGestionar));
 
-        $this->get('/configuracion/empresas')->assertOk();
+        $this->followingRedirects()->get('/configuracion/empresas')->assertOk();
         $this->get('/configuracion/conexiones')->assertForbidden();
         $this->guardar()->assertForbidden();
     }

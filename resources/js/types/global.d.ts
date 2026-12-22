@@ -12,6 +12,8 @@ declare module '@inertiajs/core' {
             name: string;
             marca: { logo: string | null; icono: string | null };
             auth: Auth;
+            /** Varias empresas (RUC) en el sistema, o una sola con sus sucursales. */
+            multiempresa: boolean;
             acceso_sucursales: SucursalesCompartidas | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
