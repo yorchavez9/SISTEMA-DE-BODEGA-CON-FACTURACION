@@ -10,7 +10,7 @@ enum ModoEnvioBoletas: string
     public function etiqueta(): string
     {
         return match ($this) {
-            self::Individual => 'Una por una',
+            self::Individual => 'Envío individual',
             self::Resumen => 'Resumen diario',
         };
     }

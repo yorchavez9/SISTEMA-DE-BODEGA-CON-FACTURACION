@@ -122,6 +122,7 @@ export default function Comprobantes({
                 <EstadoComprobante
                     estado={fila.estado}
                     nombre={fila.estado_nombre}
+                    tono={fila.tono}
                 />
             ),
         },

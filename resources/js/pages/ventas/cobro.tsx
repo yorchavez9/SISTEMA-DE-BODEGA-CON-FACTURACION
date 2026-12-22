@@ -1,6 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import {
     Banknote,
+    CalendarClock,
+    Send,
     Check,
     CreditCard,
     Landmark,
@@ -9,7 +11,6 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Segmentado } from '@/components/ajustes/segmentado';
 import { Campo } from '@/components/shared/campo';
 import { Interruptor } from '@/components/shared/interruptor';
 import { Formulario } from '@/components/shared/modal';
@@ -20,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { formatearSoles } from '@/lib/formato';
 import { cn } from '@/lib/utils';
+import type { TonoEstado } from '@/components/shared/estado-comprobante';
 import { ErrorHttp, pedir } from '@/lib/http';
 import { store } from '@/routes/ventas';
 import { aCentimos, paraEnviar, totalCarrito } from './carrito';
@@ -61,9 +63,24 @@ export type OpcionesCobro = {
 
 export type ComprobanteVenta = {
     nombre: string;
+    numero: string;
     estado: string;
+    /** Estado ante SUNAT, distinto del de la venta. */
     estado_nombre: string;
+    situacion: string;
+    tono: TonoEstado;
+    mensaje: string | null;
+    codigo: string | null;
+    observaciones: string[];
+    modo_envio: string | null;
+    entorno: string;
     pdf: boolean;
+    xml: boolean;
+    cdr: boolean;
+    /** Por qué todavía no hay CDR. */
+    sin_cdr: string | null;
+    consultable: boolean;
+    en_curso: boolean;
 };
 
 export type VentaHecha = {
@@ -527,24 +544,21 @@ export function FormularioCobro({
                     <span className="font-medium">{nombreDocumento}</span>
                 </p>
                 {documento === BOLETA && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <span className="text-muted-foreground">
-                            Envío a SUNAT
-                        </span>
-                        <Segmentado
-                            etiqueta="Envío de la boleta"
-                            valor={modoEnvio}
-                            opciones={modos_envio}
-                            onCambiar={setModoEnvio}
-                        />
-                    </div>
+                    <ModalidadEnvio
+                        valor={modoEnvio}
+                        opciones={modos_envio}
+                        predeterminada={preferencias.modo_envio}
+                        onCambiar={setModoEnvio}
+                    />
                 )}
                 <p className="text-xs text-muted-foreground">
                     {documento === NOTA
                         ? documentos.length === 1
                             ? 'Control interno. Para emitir boletas y facturas, completa la conexión, el régimen y las series en Configuración.'
                             : 'Control interno. No reemplaza a la boleta.'
-                        : 'Se envía a SUNAT al terminar la venta. El estado se ve al instante.'}
+                        : documento === BOLETA && modoEnvio === 'resumen'
+                          ? 'Se registra al terminar la venta y verás su PDF al instante. SUNAT la recibe con el resumen del día.'
+                          : 'Se envía a SUNAT al terminar la venta. Verás el PDF y la respuesta de SUNAT al instante.'}
                 </p>
             </div>
             {error && (
@@ -553,5 +567,99 @@ export function FormularioCobro({
                 </Alert>
             )}
         </Formulario>
+    );
+}
+
+const MODALIDADES: Record<
+    string,
+    { icono: LucideIcon; titulo: string; detalle: string }
+> = {
+    individual: {
+        icono: Send,
+        titulo: 'Envío individual',
+        detalle: 'Va a SUNAT ahora y su respuesta llega en segundos.',
+    },
+    resumen: {
+        icono: CalendarClock,
+        titulo: 'Resumen diario',
+        detalle: 'Se registra ahora y va a SUNAT con las boletas del día.',
+    },
+};
+
+/** Cómo llega la boleta a SUNAT. Parte de lo que eligió la empresa. */
+function ModalidadEnvio({
+    valor,
+    opciones,
+    predeterminada,
+    onCambiar,
+}: {
+    valor: string;
+    opciones: Opcion[];
+    predeterminada: string;
+    onCambiar: (valor: string) => void;
+}) {
+    return (
+        <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm text-muted-foreground">
+                Envío a SUNAT
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+                {opciones.map(({ valor: opcion, etiqueta }) => {
+                    const modalidad = MODALIDADES[opcion];
+                    const Icono = modalidad?.icono ?? Send;
+                    const elegida = valor === opcion;
+
+                    return (
+                        <label
+                            key={opcion}
+                            className={cn(
+                                'relative flex cursor-pointer items-start gap-3 rounded-xl p-3 transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                                elegida
+                                    ? 'bg-primary/10'
+                                    : 'bg-background hover:bg-background/70',
+                            )}
+                        >
+                            <input
+                                type="radio"
+                                name="modo_envio"
+                                value={opcion}
+                                checked={elegida}
+                                onChange={() => onCambiar(opcion)}
+                                className="sr-only"
+                            />
+                            <span
+                                className={cn(
+                                    'flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors',
+                                    elegida
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted text-muted-foreground',
+                                )}
+                            >
+                                <Icono className="size-4" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0 space-y-0.5">
+                                <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                                    {modalidad?.titulo ?? etiqueta}
+                                    {opcion === predeterminada && (
+                                        <span className="text-xs font-normal text-muted-foreground">
+                                            Predeterminada
+                                        </span>
+                                    )}
+                                </span>
+                                <span className="block text-xs text-muted-foreground">
+                                    {modalidad?.detalle}
+                                </span>
+                            </span>
+                            {elegida && (
+                                <Check
+                                    className="absolute top-3 right-3 size-4 text-primary-texto"
+                                    aria-hidden="true"
+                                />
+                            )}
+                        </label>
+                    );
+                })}
+            </div>
+        </fieldset>
     );
 }

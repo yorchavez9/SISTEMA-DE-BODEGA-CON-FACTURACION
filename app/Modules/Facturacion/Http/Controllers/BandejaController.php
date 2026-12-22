@@ -240,6 +240,7 @@ class BandejaController extends Controller
     private function fila(Comprobante $comprobante): array
     {
         $espera = $comprobante->esperaResumen();
+        $situacion = $comprobante->situacion();
 
         return [
             ...$comprobante->only(['id', 'venta_id', 'total', 'total_api', 'codigo_sunat', 'mensaje']),
@@ -248,7 +249,9 @@ class BandejaController extends Controller
             'fecha' => $comprobante->created_at->toIso8601String(),
             'cliente' => $comprobante->payload['cliente'],
             'estado' => $comprobante->estado->value,
-            'estado_nombre' => $espera ? 'Espera el resumen' : $comprobante->estado->etiqueta(),
+            'estado_nombre' => $situacion['etiqueta'],
+            'tono' => $situacion['tono'],
+            'observaciones' => $comprobante->observacionesSunat(),
             'modo_envio' => $comprobante->modo_envio?->etiqueta(),
             'resumen' => $comprobante->resumen?->identificador,
             'afectado' => $comprobante->afectado?->nombre(),
@@ -259,7 +262,8 @@ class BandejaController extends Controller
                 'enviar' => $espera,
                 'consultar' => ! $espera && in_array($comprobante->estado, [EstadoComprobante::PorEmitir, EstadoComprobante::Incierto, EstadoComprobante::Pendiente, EstadoComprobante::Enviado], true),
                 'pdf' => $comprobante->tienePdf(),
-                'archivos' => $comprobante->estado === EstadoComprobante::Aceptado,
+                'xml' => $comprobante->tieneArchivo('xml'),
+                'cdr' => $comprobante->tieneArchivo('cdr'),
             ],
             'eventos' => $comprobante->eventos->map(fn (ComprobanteEvento $evento): array => [
                 'id' => $evento->id,

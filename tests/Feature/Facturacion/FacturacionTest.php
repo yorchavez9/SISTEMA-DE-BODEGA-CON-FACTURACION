@@ -80,6 +80,51 @@ class FacturacionTest extends TestCase
         $this->get("/ventas/{$primera->venta_id}/ticket")->assertSee('Aceptada por SUNAT')->assertSee('no es el comprobante de pago');
     }
 
+    public function test_el_pos_muestra_las_observaciones_de_sunat_y_entrega_sus_archivos(): void
+    {
+        $this->api->notas = ['4287 - El precio unitario no coincide con el valor de venta.'];
+        $this->boleta();
+        $venta = $this->ultimo()->venta_id;
+
+        $this->getJson("/ventas/{$venta}/comprobante")->assertOk()->assertJson([
+            'situacion' => 'observado', 'estado_nombre' => 'Aceptado con observaciones', 'tono' => 'aviso',
+            'observaciones' => ['4287 - El precio unitario no coincide con el valor de venta.'],
+            'pdf' => true, 'xml' => true, 'cdr' => true, 'sin_cdr' => null, 'consultable' => false, 'en_curso' => false,
+        ]);
+        $this->get("/ventas/{$venta}/archivos/xml")->assertOk()->assertDownload('03-B001-1.xml');
+        $this->get("/ventas/{$venta}/archivos/cdr")->assertOk()->assertDownload('R-03-B001-1.zip');
+        $pdf = $this->get("/ventas/{$venta}/pdf?formato=a4&descargar=1")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('attachment;', (string) $pdf->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('a4', (string) $pdf->getContent());
+        $this->postJson("/ventas/{$venta}/comprobante/consultar")->assertStatus(422);
+    }
+
+    public function test_la_boleta_del_resumen_sigue_pendiente_y_sin_cdr_propio(): void
+    {
+        $this->boleta('resumen');
+        $venta = $this->ultimo()->venta_id;
+
+        $this->getJson("/ventas/{$venta}/comprobante")->assertOk()->assertJson([
+            'situacion' => 'resumen', 'estado_nombre' => 'Pendiente de resumen diario',
+            'pdf' => true, 'xml' => true, 'cdr' => false, 'consultable' => false, 'en_curso' => false,
+        ])->assertJsonPath('sin_cdr', fn (string $motivo) => str_contains($motivo, 'resumen'));
+        $this->getJson("/ventas/{$venta}/archivos/cdr")->assertStatus(422);
+        $this->postJson("/ventas/{$venta}/comprobante/consultar")->assertStatus(422);
+    }
+
+    public function test_desde_el_pos_se_consulta_a_sunat_sin_esperar(): void
+    {
+        $this->api->alEnviar = 'enviado';
+        $this->boleta();
+        $venta = $this->ultimo()->venta_id;
+
+        $this->getJson("/ventas/{$venta}/comprobante")->assertJson(['situacion' => 'procesando', 'en_curso' => true, 'consultable' => true, 'cdr' => false]);
+        $this->getJson("/ventas/{$venta}/archivos/cdr")->assertStatus(422);
+
+        $this->api->responderSunat(101, ['estado' => 'aceptado']);
+        $this->postJson("/ventas/{$venta}/comprobante/consultar")->assertOk()->assertJson(['situacion' => 'aceptado', 'tono' => 'exito', 'cdr' => true]);
+    }
+
     public function test_los_totales_coinciden_con_descuento_bolsa_exonerado_e_ivap(): void
     {
         $bolsa = $this->producto('Bolsa', datos: ['precio_venta' => '0.70', 'afecto_icbper' => true, 'es_servicio' => true]);

@@ -65,10 +65,15 @@ class EmisorElectronico
 
         $sunat = is_array($datos['sunat'] ?? null) ? $datos['sunat'] : [];
         $total = $datos['totales']['total'] ?? null;
+        $notas = is_array($sunat['notas'] ?? null) ? array_values(array_filter($sunat['notas'], fn (mixed $nota): bool => is_string($nota) && trim($nota) !== '')) : [];
+        $archivos = is_array($datos['archivos'] ?? null) ? $datos['archivos'] : null;
 
         $this->registrarEstado($comprobante, EstadoComprobante::deApi($sunat['estado'] ?? null), $sunat['codigo'] ?? null, $sunat['descripcion'] ?? null, [
             'api_id' => $id,
             'total_api' => is_numeric($total) ? (string) Dinero::redondear((string) $total) : $comprobante->total_api,
+            'observaciones' => $notas === [] ? null : $notas,
+            // La API da la dirección de cada archivo solo cuando lo tiene.
+            'archivos' => $archivos === null ? $comprobante->archivos : ['xml' => filled($archivos['xml'] ?? null), 'cdr' => filled($archivos['cdr'] ?? null)],
         ]);
     }
 

@@ -44,6 +44,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property EstadoComprobante $estado
  * @property string|null $codigo_sunat
  * @property string|null $mensaje
+ * @property list<string>|null $observaciones Notas del CDR: SUNAT aceptó con observaciones.
+ * @property array{xml?: bool, cdr?: bool}|null $archivos Los que la API ya tiene. Nulo si no lo informó.
  * @property CarbonImmutable|null $aceptado_at
  * @property string|null $xml_path
  * @property string|null $cdr_path
@@ -57,7 +59,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'empresa_id', 'sucursal_id', 'venta_id', 'devolucion_id', 'comprobante_afectado_id', 'resumen_id', 'serie_id', 'tipo', 'modo_envio',
     'entorno', 'serie', 'correlativo', 'fecha_emision', 'total', 'total_api', 'payload', 'clave', 'api_id', 'estado',
-    'codigo_sunat', 'mensaje', 'intentos', 'proximo_intento_at', 'aceptado_at', 'xml_path', 'cdr_path',
+    'codigo_sunat', 'mensaje', 'observaciones', 'archivos', 'intentos', 'proximo_intento_at', 'aceptado_at', 'xml_path', 'cdr_path',
 ])]
 class Comprobante extends Model
 {
@@ -150,6 +152,52 @@ class Comprobante extends Model
             && in_array($this->estado, [EstadoComprobante::Pendiente, EstadoComprobante::Enviado, EstadoComprobante::Aceptado], true);
     }
 
+    /**
+     * El XML existe desde que la API lo registra; el CDR, cuando SUNAT responde.
+     * Sin el dato de la API solo se ofrecen los de un comprobante aceptado.
+     *
+     * @param  'xml'|'cdr'  $tipo
+     */
+    public function tieneArchivo(string $tipo): bool
+    {
+        if ($this->api_id === null) {
+            return false;
+        }
+
+        return $this->archivos === null ? $this->estado === EstadoComprobante::Aceptado : ($this->archivos[$tipo] ?? false) === true;
+    }
+
+    /** @return list<string> */
+    public function observacionesSunat(): array
+    {
+        return $this->estado === EstadoComprobante::Aceptado ? ($this->observaciones ?? []) : [];
+    }
+
+    /**
+     * Estado ante SUNAT tal como lo entiende quien vende. Solo dice aceptado con la respuesta de SUNAT.
+     *
+     * @return array{clave: string, etiqueta: string, tono: 'exito'|'aviso'|'peligro'|'info'|'neutro'}
+     */
+    public function situacion(): array
+    {
+        [$clave, $etiqueta, $tono] = match (true) {
+            $this->estado === EstadoComprobante::Aceptado && $this->observacionesSunat() !== [] => ['observado', 'Aceptado con observaciones', 'aviso'],
+            $this->estado === EstadoComprobante::Aceptado => ['aceptado', 'Aceptado', 'exito'],
+            $this->esperaResumen() => ['resumen', 'Pendiente de resumen diario', 'neutro'],
+            $this->modo_envio === ModoEnvioBoletas::Resumen && $this->estado === EstadoComprobante::Pendiente => ['procesando', 'En el resumen diario', 'info'],
+            $this->estado === EstadoComprobante::Incierto,
+            $this->estado === EstadoComprobante::PorEmitir && $this->mensaje !== null => ['comunicacion', 'Error de comunicación', 'aviso'],
+            in_array($this->estado, [EstadoComprobante::PorEmitir, EstadoComprobante::Pendiente], true) => ['pendiente', 'Pendiente de envío', 'neutro'],
+            in_array($this->estado, [EstadoComprobante::Emitiendo, EstadoComprobante::Enviado], true) => ['procesando', 'En procesamiento', 'info'],
+            $this->estado === EstadoComprobante::Rechazado => ['rechazado', 'Rechazado', 'peligro'],
+            $this->estado === EstadoComprobante::ErrorDatos => ['datos', 'Datos por corregir', 'peligro'],
+            $this->estado === EstadoComprobante::Anulando => ['procesando', 'Anulándose', 'info'],
+            default => ['anulado', 'Anulado', 'neutro'],
+        };
+
+        return ['clave' => $clave, 'etiqueta' => $etiqueta, 'tono' => $tono];
+    }
+
     public function totalDistinto(): bool
     {
         return $this->total_api !== null && ! Dinero::de($this->total_api)->esIgualA(Dinero::de($this->total));
@@ -182,6 +230,8 @@ class Comprobante extends Model
             'total' => 'decimal:2',
             'total_api' => 'decimal:2',
             'payload' => 'array',
+            'observaciones' => 'array',
+            'archivos' => 'array',
             'estado' => EstadoComprobante::class,
             'proximo_intento_at' => 'immutable_datetime',
             'aceptado_at' => 'immutable_datetime',

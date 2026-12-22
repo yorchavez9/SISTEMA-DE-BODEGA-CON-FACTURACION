@@ -1,16 +1,7 @@
-import {
-    Check,
-    FileText,
-    Plus,
-    Printer,
-    ShoppingCart,
-    Trash2,
-    UserX,
-} from 'lucide-react';
+import { Plus, ShoppingCart, Trash2, UserX } from 'lucide-react';
 import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 import { useEffect, useState } from 'react';
 import { Campo } from '@/components/shared/campo';
-import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import { Formulario } from '@/components/shared/modal';
 import { Seleccion } from '@/components/shared/seleccion';
 import { Button } from '@/components/ui/button';
@@ -23,18 +14,10 @@ import {
 } from '@/lib/formato';
 import { ErrorHttp, pedir } from '@/lib/http';
 import { clientes as buscarClientes } from '@/routes/pos';
-import { comprobante as consultarComprobante, pdf } from '@/routes/ventas';
 import { ImagenProducto } from '@/components/productos/imagen-producto';
 import { cn } from '@/lib/utils';
-import {
-    aCentimos,
-    brutoDe,
-    precioDe,
-    presentacionDe,
-    totalDe,
-} from './carrito';
+import { brutoDe, precioDe, presentacionDe, totalDe } from './carrito';
 import type { ClientePos, Linea } from './carrito';
-import type { ComprobanteVenta, VentaHecha } from './cobro';
 
 const UNIDAD = '0';
 
@@ -398,122 +381,5 @@ export function FormularioEspera({
                 />
             </Campo>
         </Formulario>
-    );
-}
-
-const CONSULTAS = 15;
-const CADA_MS = 2000;
-
-/** Sigue el comprobante medio minuto; después continúa solo en segundo plano. */
-function useComprobante(venta: VentaHecha): ComprobanteVenta | null {
-    const [actual, setActual] = useState(venta.comprobante);
-    const [consultas, setConsultas] = useState(0);
-    const enCurso =
-        actual !== null &&
-        ['por_emitir', 'emitiendo', 'incierto', 'enviado'].includes(
-            actual.estado,
-        ) &&
-        consultas < CONSULTAS;
-
-    useEffect(() => {
-        if (!enCurso) {
-            return;
-        }
-
-        const espera = setTimeout(() => {
-            pedir<ComprobanteVenta>(consultarComprobante(venta.id))
-                .then(setActual)
-                .catch(() => undefined)
-                .finally(() => setConsultas((hechas) => hechas + 1));
-        }, CADA_MS);
-
-        return () => clearTimeout(espera);
-    }, [enCurso, consultas, venta.id]);
-
-    return actual;
-}
-
-export function VentaLista({
-    venta,
-    onImprimir,
-    onCerrar,
-}: {
-    venta: VentaHecha;
-    onImprimir: () => void;
-    onCerrar: () => void;
-}) {
-    const fiada = Number(venta.saldo) > 0;
-    const comprobante = useComprobante(venta);
-
-    return (
-        <div className="space-y-5 overflow-y-auto px-6 pt-2 pb-6">
-            {venta.repetida && (
-                <p className="rounded-xl bg-muted/70 p-3 text-sm">
-                    Esta venta ya se había registrado en el primer intento. No
-                    se cobró dos veces.
-                </p>
-            )}
-            <div className="flex flex-col items-center gap-1 rounded-2xl bg-primary/8 px-4 py-6 text-center">
-                <span className="mb-2 flex size-12 animate-in items-center justify-center rounded-full bg-primary text-primary-foreground duration-300 zoom-in-50">
-                    <Check
-                        className="size-6"
-                        strokeWidth={2.5}
-                        aria-hidden="true"
-                    />
-                </span>
-                <p className="text-sm text-muted-foreground">
-                    {fiada ? 'Queda debiendo' : 'Vuelto'}
-                </p>
-                <p className="text-5xl font-semibold tracking-tight tabular-nums">
-                    {formatearSoles(fiada ? venta.saldo : venta.vuelto)}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    Total {formatearSoles(venta.total)}
-                    {aCentimos(venta.redondeo) > 0 &&
-                        ` · redondeo ${formatearSoles(venta.redondeo)}`}
-                </p>
-            </div>
-            {comprobante && (
-                <div
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/70 p-4"
-                    aria-live="polite"
-                >
-                    <div className="min-w-0 space-y-1">
-                        <p className="font-medium">{comprobante.nombre}</p>
-                        <EstadoComprobante
-                            estado={comprobante.estado}
-                            nombre={comprobante.estado_nombre}
-                        />
-                    </div>
-                    {comprobante.pdf && (
-                        <Button variant="secondary" size="sm" asChild>
-                            <a
-                                href={pdf.url(venta.id)}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <FileText /> Ver PDF
-                            </a>
-                        </Button>
-                    )}
-                </div>
-            )}
-            <div className="grid gap-2 sm:grid-cols-2">
-                <Button
-                    variant="secondary"
-                    size="lg"
-                    className="h-12"
-                    onClick={onImprimir}
-                >
-                    <Printer /> Imprimir ticket
-                </Button>
-                <Button size="lg" className="h-12" onClick={onCerrar} autoFocus>
-                    <Plus /> Nueva venta
-                    <kbd className="ml-1 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 font-sans text-xs">
-                        Enter
-                    </kbd>
-                </Button>
-            </div>
-        </div>
     );
 }

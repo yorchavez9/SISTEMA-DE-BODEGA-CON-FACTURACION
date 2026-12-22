@@ -1,7 +1,10 @@
 import { router, useForm } from '@inertiajs/react';
 import { Download, Info, RefreshCw, Send, TriangleAlert } from 'lucide-react';
 import { Campo } from '@/components/shared/campo';
-import { EstadoComprobante } from '@/components/shared/estado-comprobante';
+import {
+    EstadoComprobante,
+    type TonoEstado,
+} from '@/components/shared/estado-comprobante';
 import { alGuardar, Formulario } from '@/components/shared/modal';
 import { Datos } from '@/components/shared/seccion';
 import { Seleccion } from '@/components/shared/seleccion';
@@ -32,6 +35,8 @@ export type Comprobante = {
     total_distinto: boolean;
     estado: string;
     estado_nombre: string;
+    tono: TonoEstado;
+    observaciones: string[];
     codigo_sunat: string | null;
     mensaje: string | null;
     modo_envio: string | null;
@@ -43,7 +48,8 @@ export type Comprobante = {
         enviar: boolean;
         consultar: boolean;
         pdf: boolean;
-        archivos: boolean;
+        xml: boolean;
+        cdr: boolean;
     };
     eventos: {
         id: number;
@@ -77,6 +83,21 @@ export function DetalleComprobante({
                     <AlertDescription>{comprobante.mensaje}</AlertDescription>
                 </Alert>
             )}
+            {comprobante.observaciones.length > 0 && (
+                <Alert>
+                    <Info />
+                    <AlertDescription>
+                        <p className="font-medium text-foreground">
+                            Observaciones de SUNAT
+                        </p>
+                        <ul className="list-disc pl-4">
+                            {comprobante.observaciones.map((nota) => (
+                                <li key={nota}>{nota}</li>
+                            ))}
+                        </ul>
+                    </AlertDescription>
+                </Alert>
+            )}
             {comprobante.total_distinto && (
                 <Alert variant="destructive">
                     <TriangleAlert />
@@ -96,6 +117,7 @@ export function DetalleComprobante({
                             key="estado"
                             estado={comprobante.estado}
                             nombre={comprobante.estado_nombre}
+                            tono={comprobante.tono}
                         />,
                     ],
                     ['Total', formatearSoles(comprobante.total)],
@@ -135,9 +157,7 @@ export function DetalleComprobante({
                     </Button>
                 )}
                 {(['pdf', 'xml', 'cdr'] as const)
-                    .filter((tipo) =>
-                        tipo === 'pdf' ? acciones.pdf : acciones.archivos,
-                    )
+                    .filter((tipo) => acciones[tipo])
                     .map((tipo) => (
                         <Button key={tipo} variant="outline" asChild>
                             <a

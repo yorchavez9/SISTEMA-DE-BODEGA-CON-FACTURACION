@@ -102,6 +102,7 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                         <EstadoComprobante
                             estado={fila.comprobante.estado}
                             nombre={fila.comprobante.estado_nombre}
+                            tono={fila.comprobante.tono}
                         />
                     )}
                 </div>

@@ -77,3 +77,46 @@ export async function pedir<Respuesta>(
 
     return (await respuesta.json()) as Respuesta;
 }
+
+/** Trae un archivo sin salir de la página. Un fallo del servidor llega con su mensaje. */
+export async function pedirArchivo(
+    url: string,
+    signal?: AbortSignal,
+): Promise<{ archivo: Blob; nombre: string | null }> {
+    let respuesta: Response;
+
+    try {
+        respuesta = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            signal,
+        });
+    } catch (error) {
+        if (signal?.aborted) {
+            throw error;
+        }
+
+        throw new ErrorHttp('No hay conexión con el sistema.', null);
+    }
+
+    if (!respuesta.ok) {
+        throw new ErrorHttp(await mensajeDe(respuesta), respuesta.status);
+    }
+
+    const nombre = /filename="?([^";]+)"?/i.exec(
+        respuesta.headers.get('Content-Disposition') ?? '',
+    )?.[1];
+
+    return { archivo: await respuesta.blob(), nombre: nombre ?? null };
+}
+
+/** Guarda en el equipo un archivo ya descargado. */
+export function guardarArchivo(archivo: Blob, nombre: string): void {
+    const url = URL.createObjectURL(archivo);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombre;
+    document.body.append(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

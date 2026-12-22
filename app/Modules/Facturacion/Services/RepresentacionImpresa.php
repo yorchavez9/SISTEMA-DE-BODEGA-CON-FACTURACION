@@ -13,7 +13,7 @@ class RepresentacionImpresa
     public function __construct(private readonly ApiSunatClient $api) {}
 
     /** @param  'a4'|'ticket-80'|'ticket-58'  $formato */
-    public function respuesta(Comprobante $comprobante, string $formato): Response
+    public function respuesta(Comprobante $comprobante, string $formato, bool $descargar = false): Response
     {
         $conexion = ConexionFacturacion::deEmpresa($comprobante->empresa_id);
 
@@ -23,7 +23,7 @@ class RepresentacionImpresa
 
         return response($this->api->archivo($conexion, $comprobante, 'pdf', $formato), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => "inline; filename=\"{$comprobante->numero()}.pdf\"",
+            'Content-Disposition' => ($descargar ? 'attachment' : 'inline')."; filename=\"{$comprobante->numero()}.pdf\"",
             'Cache-Control' => 'private, no-store',
         ]);
     }

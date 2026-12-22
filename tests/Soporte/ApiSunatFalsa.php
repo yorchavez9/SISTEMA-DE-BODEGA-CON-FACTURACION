@@ -35,6 +35,9 @@ class ApiSunatFalsa
     /** Estado con el que nace un comprobante enviado a SUNAT. */
     public string $alEnviar = 'aceptado';
 
+    /** @var list<string> Observaciones del CDR de los próximos comprobantes aceptados. */
+    public array $notas = [];
+
     /** @var list<string> Fallas de las próximas peticiones que crean algo: timeout_antes, timeout_despues, o un código HTTP. */
     public array $fallas = [];
 
@@ -141,7 +144,7 @@ class ApiSunatFalsa
             $id = (int) $partes[1];
 
             return match ($partes[2] ?? '') {
-                '' => $peticion->method() === 'PUT' ? $this->corregir($id, $datos) : $this->exito($this->documentos[$id]),
+                '' => $peticion->method() === 'PUT' ? $this->corregir($id, $datos) : $this->exito($this->conArchivos($this->documentos[$id])),
                 'enviar' => $this->reenviar($id),
                 'xml' => ['<?xml version="1.0"?><Invoice/>', 200],
                 'cdr' => ["PK\x03\x04cdr", 200],
@@ -207,11 +210,11 @@ class ApiSunatFalsa
         $this->documentos[$id] = [
             'id' => $id, 'tipo' => $tipo, 'serie' => $datos['serie'], 'correlativo' => $datos['correlativo'],
             'fecha_emision' => $datos['fecha_emision'], 'cliente' => $datos['cliente'], 'totales' => ['total' => round($total, 2)],
-            'sunat' => ['estado' => ($datos['solo_registro'] ?? false) ? 'pendiente' : $this->alEnviar, 'codigo' => null, 'descripcion' => null],
+            'sunat' => ['estado' => ($datos['solo_registro'] ?? false) ? 'pendiente' : $this->alEnviar, 'codigo' => null, 'descripcion' => null, 'notas' => ($datos['solo_registro'] ?? false) ? [] : $this->notas],
             'solicitud' => $datos,
         ];
 
-        return $this->exito($this->documentos[$id], 201);
+        return $this->exito($this->conArchivos($this->documentos[$id]), 201);
     }
 
     /**
@@ -247,7 +250,7 @@ class ApiSunatFalsa
 
         $this->responderSunat($id, ['estado' => $this->alEnviar]);
 
-        return $this->exito([...$this->documentos[$id], 'sunat' => ['estado' => 'enviado']]);
+        return $this->exito([...$this->conArchivos($this->documentos[$id]), 'sunat' => ['estado' => 'enviado']]);
     }
 
     /**
@@ -325,6 +328,21 @@ class ApiSunatFalsa
             'estado_sunat' => $this->tramites[$id]['estado'], 'codigo_sunat' => null, 'descripcion_sunat' => $this->tramites[$id]['descripcion'],
             'documentos' => array_map(fn (int $documento): array => ['id' => $documento, 'estado_sunat' => $this->documentos[$documento]['sunat']['estado']], $this->tramites[$id]['ids']),
         ]);
+    }
+
+    /**
+     * Como la API: la dirección de cada archivo solo cuando lo tiene. Las boletas
+     * del resumen no tienen CDR propio: SUNAT responde al resumen.
+     *
+     * @param  array<string, mixed>  $documento
+     * @return array<string, mixed>
+     */
+    private function conArchivos(array $documento): array
+    {
+        $base = "https://93.184.216.34/api/v1/{$documento['tipo']}/{$documento['id']}";
+        $respondida = in_array($documento['sunat']['estado'] ?? null, ['aceptado', 'rechazado'], true) && ! ($documento['solicitud']['solo_registro'] ?? false);
+
+        return [...$documento, 'archivos' => ['xml' => "{$base}/xml", 'cdr' => $respondida ? "{$base}/cdr" : null, 'pdf' => "{$base}/pdf"]];
     }
 
     /**

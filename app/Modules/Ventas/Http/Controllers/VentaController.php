@@ -3,9 +3,14 @@
 namespace App\Modules\Ventas\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\SucursalActiva;
+use App\Modules\Facturacion\Actions\AtenderComprobante;
+use App\Modules\Facturacion\Enums\EstadoComprobante;
+use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
+use App\Modules\Facturacion\Services\EmisorElectronico;
 use App\Modules\Facturacion\Services\RepresentacionImpresa;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Ventas\Actions\AnularDeudaAnterior;
@@ -25,10 +30,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Ventas de la sucursal activa. Sin permiso para ver todas, solo las propias. */
 class VentaController extends Controller
@@ -114,12 +121,45 @@ class VentaController extends Controller
         return response()->json($this->comprobante($venta));
     }
 
+    /** El PDF de la API: en ticket, del ancho de la impresora, o en A4. */
     public function pdf(Request $request, Venta $venta, RepresentacionImpresa $pdf): HttpResponse
     {
         $this->exigirVisible($request, $venta);
         abort_if($venta->comprobante === null, 404);
+        $formato = $request->query('formato') === 'a4' ? 'a4' : (Configuracion::impresion()['ancho_mm'] === 58 ? 'ticket-58' : 'ticket-80');
 
-        return $pdf->respuesta($venta->comprobante, Configuracion::impresion()['ancho_mm'] === 58 ? 'ticket-58' : 'ticket-80');
+        return $pdf->respuesta($venta->comprobante, $formato, $request->boolean('descargar'));
+    }
+
+    /** XML firmado o CDR de SUNAT, tal como los entrega la API. */
+    public function archivo(Request $request, Venta $venta, string $tipo, EmisorElectronico $emisor): StreamedResponse
+    {
+        $this->exigirVisible($request, $venta);
+        $comprobante = $venta->comprobante;
+        abort_if($comprobante === null, 404);
+
+        if (! $comprobante->tieneArchivo($tipo === 'xml' ? 'xml' : 'cdr')) {
+            throw new FallaDeFacturacion('Este archivo todavía no está disponible.');
+        }
+
+        $ruta = $emisor->archivo($comprobante, $tipo);
+
+        return Storage::disk('local')->download($ruta, ($tipo === 'cdr' ? 'R-' : '').basename($ruta));
+    }
+
+    /** Pide a la API el estado ante SUNAT sin esperar la siguiente consulta automática. */
+    public function consultar(Request $request, Venta $venta, AtenderComprobante $accion): JsonResponse
+    {
+        $this->exigirVisible($request, $venta);
+        abort_if($venta->comprobante === null, 404);
+
+        if ($venta->comprobante->esperaResumen()) {
+            throw new FallaDeFacturacion('Esta boleta va a SUNAT en el resumen diario: su estado llega con él.');
+        }
+
+        $accion->adelantar($venta->comprobante);
+
+        return response()->json($this->comprobante($venta->refresh()));
     }
 
     public function devolver(Request $request, Venta $venta, DevolverVenta $accion): RedirectResponse
@@ -168,11 +208,38 @@ class VentaController extends Controller
     {
         $comprobante = $venta->comprobante;
 
-        return $comprobante === null ? null : [
+        if ($comprobante === null) {
+            return null;
+        }
+
+        $situacion = $comprobante->situacion();
+        $espera = $comprobante->esperaResumen();
+        $resumen = $comprobante->modo_envio === ModoEnvioBoletas::Resumen;
+
+        return [
             'nombre' => $comprobante->nombre(),
+            'numero' => $comprobante->numero(),
             'estado' => $comprobante->estado->value,
-            'estado_nombre' => $comprobante->esperaResumen() ? 'Espera el resumen' : $comprobante->estado->etiqueta(),
+            'estado_nombre' => $situacion['etiqueta'],
+            'situacion' => $situacion['clave'],
+            'tono' => $situacion['tono'],
+            // Lo que dijo SUNAT o la API; el de un aceptado sin observaciones no aporta.
+            'mensaje' => $situacion['clave'] === 'aceptado' ? null : $comprobante->mensaje,
+            'codigo' => $comprobante->codigo_sunat,
+            'observaciones' => $comprobante->observacionesSunat(),
+            'modo_envio' => $comprobante->modo_envio?->etiqueta(),
+            'entorno' => $comprobante->entorno->etiqueta(),
             'pdf' => $comprobante->tienePdf(),
+            'xml' => $comprobante->tieneArchivo('xml'),
+            'cdr' => $comprobante->tieneArchivo('cdr'),
+            'sin_cdr' => match (true) {
+                $comprobante->tieneArchivo('cdr') => null,
+                $resumen => 'SUNAT responde a las boletas del resumen diario con un solo CDR, el del resumen. Está en Comprobantes.',
+                $comprobante->estado === EstadoComprobante::Aceptado => 'La API todavía no entrega el CDR. Actualiza en unos segundos.',
+                default => 'El CDR llega cuando SUNAT responde.',
+            },
+            'consultable' => ! $espera && in_array($comprobante->estado, [EstadoComprobante::PorEmitir, EstadoComprobante::Incierto, EstadoComprobante::Pendiente, EstadoComprobante::Enviado], true),
+            'en_curso' => ! $espera && in_array($comprobante->estado, EstadoComprobante::enProceso(), true),
         ];
     }
 

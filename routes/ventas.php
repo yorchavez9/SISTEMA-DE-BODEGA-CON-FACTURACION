@@ -34,6 +34,8 @@ Route::middleware('auth')->group(function () {
         Route::get('ventas/{venta}/ticket', [VentaController::class, 'ticket'])->middleware(ConservarAvisos::class)->name('ventas.ticket');
         Route::get('ventas/{venta}/comprobante', [VentaController::class, 'estado'])->middleware(ConservarAvisos::class)->name('ventas.comprobante');
         Route::get('ventas/{venta}/pdf', [VentaController::class, 'pdf'])->middleware(ConservarAvisos::class)->name('ventas.pdf');
+        Route::get('ventas/{venta}/archivos/{tipo}', [VentaController::class, 'archivo'])->whereIn('tipo', ['xml', 'cdr'])->middleware(ConservarAvisos::class)->name('ventas.archivo');
+        Route::post('ventas/{venta}/comprobante/consultar', [VentaController::class, 'consultar'])->middleware('throttle:20,1')->name('ventas.consultar');
         Route::get('fiados', [FiadoController::class, 'index'])->name('fiados.index');
         Route::post('fiados/{cliente}/abonos', [FiadoController::class, 'abonar'])->name('fiados.abonar');
         Route::post('fiados/{cliente}/recordatorios', [FiadoController::class, 'recordar'])->middleware(ConservarAvisos::class)->name('fiados.recordar');
