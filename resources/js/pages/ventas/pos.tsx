@@ -179,6 +179,7 @@ function PantallaDeVenta({
         () => true,
     );
     const entrada = useRef<HTMLInputElement>(null);
+    const volverACobro = useRef(false);
 
     const hayModal = ventana !== null || editada !== null;
     const resultado = ventana === 'cobro' ? null : hecha;
@@ -187,7 +188,10 @@ function PantallaDeVenta({
         lineas.length > 0 && problema === null && cobra && !sin_regimen;
     const total = totalCarrito(lineas);
     const enCarrito = useMemo(() => unidadesEnCarrito(lineas), [lineas]);
-    const cerrar = () => setVentana(null);
+    const cerrar = () => {
+        volverACobro.current = false;
+        setVentana(null);
+    };
     const setLineas = useCallback(
         (cambio: (lineas: Linea[]) => Linea[]) =>
             setCarrito((actual) => ({
@@ -389,14 +393,25 @@ function PantallaDeVenta({
 
     const elegirCliente = (elegido: ClientePos | null) => {
         setCarrito((actual) => ({ ...actual, cliente: elegido }));
+
+        // Si se pidió desde el cobro, se vuelve a él.
+        if (volverACobro.current && elegido?.tipo_doc === RUC) {
+            volverACobro.current = false;
+            setVentana('cobro');
+
+            return;
+        }
+
+        volverACobro.current = false;
         cerrar();
     };
 
-    const elegirDocumento = (elegido: string) => {
+    const elegirDocumento = (elegido: string, desdeCobro = false) => {
         setDocumento(elegido);
 
         // La factura exige un cliente con RUC: se pide de una vez.
         if (elegido === FACTURA && cliente?.tipo_doc !== RUC) {
+            volverACobro.current = desdeCobro;
             setVentana('cliente');
         }
     };
@@ -683,6 +698,9 @@ function PantallaDeVenta({
                         carrito={carrito}
                         documento={documento}
                         onCobrada={alCobrar}
+                        onDocumento={(elegido) =>
+                            elegirDocumento(elegido, true)
+                        }
                         onRechazada={() => {
                             cargar(paraEnviar(lineas)).catch(avisar);
                             setVersion((actual) => actual + 1);

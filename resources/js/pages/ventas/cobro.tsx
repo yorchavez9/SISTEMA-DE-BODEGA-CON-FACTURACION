@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Segmentado } from '@/components/ajustes/segmentado';
 import { Campo } from '@/components/shared/campo';
 import { Interruptor } from '@/components/shared/interruptor';
 import { Formulario } from '@/components/shared/modal';
@@ -154,6 +155,8 @@ type FormularioCobroProps = OpcionesCobro & {
     /** Elegido en el carrito. */
     documento: string;
     onCobrada: (venta: VentaHecha) => void;
+    /** Cambia el comprobante también en el carrito. */
+    onDocumento: (documento: string) => void;
     /** El servidor rechazó el carrito: conviene volver a leer precios y stock. */
     onRechazada: () => void;
 };
@@ -166,6 +169,7 @@ export function FormularioCobro({
     modos_envio,
     preferencias,
     onCobrada,
+    onDocumento,
     onRechazada,
 }: FormularioCobroProps) {
     const sucursal = usePage().props.acceso_sucursales?.activa ?? 0;
@@ -539,10 +543,36 @@ export function FormularioCobro({
             )}
 
             <div className="space-y-3 rounded-xl bg-muted/40 p-4">
-                <p className="flex items-center justify-between gap-4 text-sm">
-                    <span className="text-muted-foreground">Comprobante</span>
-                    <span className="font-medium">{nombreDocumento}</span>
-                </p>
+                {documentos.length > 1 ? (
+                    <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">
+                            Comprobante
+                        </p>
+                        <Segmentado
+                            etiqueta="Comprobante"
+                            valor={documento}
+                            opciones={documentos.map((opcion) => ({
+                                ...opcion,
+                                etiqueta: opcion.etiqueta.replace(
+                                    ' (interna)',
+                                    '',
+                                ),
+                            }))}
+                            onCambiar={(elegido) => {
+                                setError('');
+                                onDocumento(elegido);
+                            }}
+                            lleno
+                        />
+                    </div>
+                ) : (
+                    <p className="flex items-center justify-between gap-4 text-sm">
+                        <span className="text-muted-foreground">
+                            Comprobante
+                        </span>
+                        <span className="font-medium">{nombreDocumento}</span>
+                    </p>
+                )}
                 {documento === BOLETA && (
                     <ModalidadEnvio
                         valor={modoEnvio}
