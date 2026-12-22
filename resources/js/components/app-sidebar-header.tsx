@@ -1,4 +1,6 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { PantallaCompleta } from '@/components/header/pantalla-completa';
+import { SelectorTema } from '@/components/header/selector-tema';
 import { NavUser } from '@/components/nav-user';
 import { SelectorSucursal } from '@/components/selector-sucursal';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -15,8 +17,12 @@ export function AppSidebarHeader({
                 <SidebarTrigger className="-ml-1" />
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
-            <div className="ml-auto flex min-w-0 items-center gap-2">
+            <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
                 <SelectorSucursal />
+                <div className="flex items-center">
+                    <PantallaCompleta />
+                    <SelectorTema />
+                </div>
                 <NavUser />
             </div>
         </header>
