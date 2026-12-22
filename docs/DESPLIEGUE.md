@@ -93,18 +93,36 @@ Para actualizar: `bash deploy/linux/actualizar.sh`. Pone el sistema en mantenimi
 
 ## El día de salida
 
-Primero en beta, después en producción:
+Primero en beta, después en producción. Todo se configura en
+**Configuración › Empresas**, abriendo la empresa:
 
-1. **Configuración, Empresa:** RUC, razón social, dirección, ubigeo, régimen. Confírmalos con tu contador.
-2. **Configuración, Conexiones:** credenciales **beta** de la API y *Probar conexión*.
-3. **Configuración, Comprobantes:** series de boleta y factura de cada sucursal, y sincronízalas.
-4. Haz ventas de prueba con boleta y factura, una devolución y un resumen diario. Revisa que la Bandeja las muestre aceptadas.
-5. Cambia a las credenciales de **producción**. Crea las series de producción con el **último número que ya emitiste** en ellas: si antes emitías desde otro sistema, el siguiente debe continuar sin repetir.
-6. Carga productos, stock y deudas desde Excel (Productos y Clientes, *Cargar desde Excel*). Empieza con 5 o 10 filas.
-7. Activa la verificación en dos pasos de los administradores (perfil, Seguridad).
-8. `php artisan sistema:revisar` sin nada por corregir.
-9. Prueba la impresora de tickets y el lector de códigos en cada caja.
-10. Abre caja, vende, emite la primera boleta real, comprueba que fue aceptada y cierra la caja.
+1. **Pestaña «Datos»:** RUC, razón social, dirección y ubigeo. **«Régimen y
+   boletas»:** régimen, IGV y si las boletas salen una por una o por resumen
+   diario. Confírmalos con tu contador.
+2. **Pestaña «Facturación electrónica»:** API key y secret, entorno «Pruebas
+   (beta)», y *Probar conexión* hasta que diga «Verificada».
+3. **Pestaña «Series»:** *Traer de la API* trae las series que ya tienes, con
+   su último número. Si falta alguna (también la de notas de crédito de
+   boletas, que empieza con B), créala ahí.
+4. **Configuración › Conexiones** (opcional): el token de APIsPERU, para
+   completar los datos de un cliente con su DNI o RUC.
+5. **Pruebas en beta:** sigue `docs/PRUEBAS_BETA.md` de principio a fin y no
+   sigas mientras algo no coincida.
+6. **Pasar a producción:** en «Facturación electrónica», las credenciales de
+   **producción**, entorno «Producción» y la casilla «Quiero emitir
+   comprobantes reales». Prueba la conexión. En «Series», *Traer de la API*
+   otra vez: cada entorno tiene sus series. Si antes emitías desde otro
+   sistema, la serie debe continuar desde el **último número que ya
+   emitiste**, sin repetir.
+7. **Datos iniciales:** productos, stock y deudas desde Excel (Productos y
+   Clientes, *Cargar desde Excel*). Empieza con 5 o 10 filas.
+8. **Seguridad:** verificación en dos pasos de los administradores (perfil,
+   Seguridad).
+9. `php artisan sistema:revisar` sin nada por corregir.
+10. Prueba la impresora de tickets (58 u 80 mm, en Configuración › Tickets) y
+    el lector de códigos en cada caja.
+11. Abre caja, vende, emite la primera boleta real, comprueba en Comprobantes
+    que fue aceptada y cierra la caja.
 
 ## Vigilancia
 
