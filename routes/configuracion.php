@@ -37,6 +37,7 @@ Route::middleware('auth')->group(function () {
 
         Route::post('empresas/{empresa}/series', [SerieController::class, 'store'])->middleware('throttle:30,1')->name('series.store');
         Route::post('empresas/{empresa}/series/sincronizar', [SerieController::class, 'sincronizar'])->middleware('throttle:10,1')->name('series.sincronizar');
+        Route::post('empresas/{empresa}/series/importar', [SerieController::class, 'importar'])->middleware('throttle:10,1')->name('series.importar');
         Route::put('series/{serie}', [SerieController::class, 'update'])->middleware('throttle:30,1')->name('series.update');
         Route::delete('series/{serie}', [SerieController::class, 'destroy'])->middleware('throttle:30,1')->name('series.destroy');
 

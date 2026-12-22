@@ -539,6 +539,36 @@ class FacturacionTest extends TestCase
         $this->assertSame(2, Serie::query()->whereNotNull('sincronizada_at')->count());
     }
 
+    public function test_trae_de_la_api_las_series_que_ya_tiene_sin_cambiar_nada_alli(): void
+    {
+        Serie::query()->delete();
+        $this->app->forgetInstance(Factory::class);
+        Http::clearResolvedInstances();
+        $cambios = 0;
+        Http::fake(function (Request $peticion) use (&$cambios) {
+            $cambios += $peticion->method() === 'GET' ? 0 : 1;
+
+            return Http::response(['estado' => 'exito', 'datos' => [
+                ['id' => 1, 'tipo_documento' => '03', 'serie' => 'B001', 'correlativo' => 25, 'sucursal' => ['cod_local' => '0000'], 'activo' => true],
+                ['id' => 2, 'tipo_documento' => '01', 'serie' => 'F001', 'correlativo' => 3, 'sucursal' => ['cod_local' => '0000'], 'activo' => true],
+                ['id' => 3, 'tipo_documento' => '09', 'serie' => 'T001', 'correlativo' => 1, 'sucursal' => ['cod_local' => '0000'], 'activo' => true],
+                ['id' => 4, 'tipo_documento' => '03', 'serie' => 'B009', 'correlativo' => 0, 'sucursal' => ['cod_local' => '0000'], 'activo' => false],
+                ['id' => 5, 'tipo_documento' => '03', 'serie' => 'B005', 'correlativo' => 0, 'sucursal' => ['cod_local' => '0099'], 'activo' => true],
+            ]]);
+        });
+        $url = '/configuracion/empresas/'.Empresa::principal()->id.'/series/importar';
+
+        $this->post($url)->assertInertiaFlash('toast.type', 'warning')
+            ->assertInertiaFlash('toast.message', 'Se trajeron 2 series de la API: B001, F001. La serie B005 es del local 0099 de la API, que no corresponde a ninguna sucursal de esta empresa.');
+        $boleta = Serie::query()->where('serie', 'B001')->firstOrFail();
+        $this->assertSame([25, $this->principal()->id, true], [$boleta->ultimo_correlativo, $boleta->sucursal_id, $boleta->sincronizada_at !== null]);
+        $this->assertSame(['B001', 'F001'], Serie::query()->orderBy('serie')->pluck('serie')->all());
+
+        $this->post($url)->assertInertiaFlash('toast.message', 'No había series nuevas en la API para este entorno. La serie B005 es del local 0099 de la API, que no corresponde a ninguna sucursal de esta empresa.');
+        $this->assertSame(2, Serie::query()->count());
+        $this->assertSame(0, $cambios);
+    }
+
     public function test_cada_empresa_emite_con_su_ruc_su_cuenta_y_su_propia_numeracion(): void
     {
         $otra = Empresa::query()->create([

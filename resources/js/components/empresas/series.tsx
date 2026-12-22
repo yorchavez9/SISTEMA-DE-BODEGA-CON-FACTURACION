@@ -1,5 +1,12 @@
 import { router, useForm } from '@inertiajs/react';
-import { CloudUpload, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+    CloudDownload,
+    CloudUpload,
+    FileText,
+    Pencil,
+    Plus,
+    Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Campo } from '@/components/shared/campo';
 import { Interruptor } from '@/components/shared/interruptor';
@@ -15,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useModal } from '@/hooks/use-modal';
-import { sincronizar } from '@/routes/configuracion/series';
+import { importar, sincronizar } from '@/routes/configuracion/series';
 import { destroy, store, update } from '@/routes/configuracion/series';
 import type { OpcionesEmpresa, Serie, SucursalDeEmpresa } from './tipos';
 import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
@@ -183,6 +190,7 @@ export function PestanaSeries({
     const modal = useModal<Serie>();
     const [filtro, setFiltro] = useState(entorno);
     const [enviando, setEnviando] = useState(false);
+    const [trayendo, setTrayendo] = useState(false);
     const visibles = series.filter(
         (serie) => filtro === 'todos' || serie.entorno === filtro,
     );
@@ -271,6 +279,23 @@ export function PestanaSeries({
                     {conectada && (
                         <Button
                             variant="outline"
+                            disabled={trayendo}
+                            onClick={() =>
+                                router.visit(importar(empresa), {
+                                    preserveScroll: true,
+                                    preserveState: true,
+                                    onStart: () => setTrayendo(true),
+                                    onFinish: () => setTrayendo(false),
+                                })
+                            }
+                        >
+                            {trayendo ? <Spinner /> : <CloudDownload />}
+                            Traer de la API
+                        </Button>
+                    )}
+                    {conectada && (
+                        <Button
+                            variant="outline"
                             disabled={enviando || pendientes === 0}
                             onClick={() =>
                                 router.visit(sincronizar(empresa), {
@@ -317,7 +342,11 @@ export function PestanaSeries({
                 columnas={columnas}
                 filas={visibles}
                 claveFila={(fila) => fila.id}
-                vacio="Todavía no hay series en este entorno."
+                vacio={
+                    conectada
+                        ? 'Todavía no hay series en este entorno. Si ya las tienes en la API, usa «Traer de la API».'
+                        : 'Todavía no hay series en este entorno.'
+                }
             />
             <Modal
                 abierto={modal.abierto}

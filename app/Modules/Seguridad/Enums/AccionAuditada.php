@@ -63,6 +63,7 @@ enum AccionAuditada: string
     case ComprobanteEnviado = 'comprobante.enviado';
     case ResumenGenerado = 'resumen.generado';
     case SeriesSincronizadas = 'serie.sincronizada';
+    case SeriesImportadas = 'serie.importada';
 
     public function etiqueta(): string
     {
@@ -126,6 +127,7 @@ enum AccionAuditada: string
             self::ComprobanteEnviado => 'Boleta enviada sin esperar el resumen',
             self::ResumenGenerado => 'Resumen diario generado',
             self::SeriesSincronizadas => 'Series enviadas a la API',
+            self::SeriesImportadas => 'Series traídas de la API',
         };
     }
 }
