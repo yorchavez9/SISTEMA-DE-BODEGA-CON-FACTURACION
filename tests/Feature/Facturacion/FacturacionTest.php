@@ -51,7 +51,7 @@ class FacturacionTest extends TestCase
 
         $this->travelTo('2026-12-21 10:00:00');
         Storage::fake('local');
-        Empresa::actual()->update(['regimen' => Regimen::Mype, 'igv_tasa' => '18.00']);
+        Empresa::principal()->update(['regimen' => Regimen::Mype, 'igv_tasa' => '18.00']);
         $this->admin = $this->usuarioConRol(RolBase::Administrador);
         $this->producto = $this->producto('Aceite'); // S/ 5.00
         app(RegistrarMovimiento::class)->entrada($this->admin, $this->principal(), $this->producto, Cantidad::de(100), '3', 'Inicial');
@@ -71,7 +71,7 @@ class FacturacionTest extends TestCase
         $this->assertSame(['B001-00000001', 'B001-00000002'], [$primera->numero(), $segunda->numero()]);
         $this->estado('aceptado', $primera);
         $this->assertSame('10.00', $primera->total_api);
-        Storage::disk('local')->assertExists(['comprobantes/beta/2026/12/03-B001-1.xml', 'comprobantes/beta/2026/12/03-B001-1.zip']);
+        Storage::disk('local')->assertExists(['comprobantes/empresa-'.Empresa::principal()->id.'/beta/2026/12/03-B001-1.xml', 'comprobantes/empresa-'.Empresa::principal()->id.'/beta/2026/12/03-B001-1.zip']);
 
         $solicitud = $this->api->documentos[101]['solicitud'];
         $this->assertSame(['tipo_doc' => '0', 'num_doc' => '99999999', 'razon_social' => 'CONSUMIDOR FINAL'], $solicitud['cliente']);
@@ -120,7 +120,7 @@ class FacturacionTest extends TestCase
 
     public function test_en_nuevo_rus_todo_va_inafecto(): void
     {
-        Empresa::actual()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);
+        Empresa::principal()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);
         $this->boleta();
 
         $item = $this->api->documentos[101]['solicitud']['items'][0];
@@ -292,7 +292,7 @@ class FacturacionTest extends TestCase
         $this->assertCount(1, Http::recorded(fn (Request $peticion): bool => $peticion->method() === 'POST'));
         $this->get('/comprobantes')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('avisos.pausa', 'La API de facturación rechazó las credenciales.'));
 
-        ConexionFacturacion::actual()?->forceFill(['pausada_at' => null])->save();
+        ConexionFacturacion::deEmpresa(Empresa::principal()->id)?->forceFill(['pausada_at' => null])->save();
         $this->artisan('facturacion:procesar');
         $this->assertSame(2, Comprobante::query()->where('estado', 'aceptado')->count());
     }
@@ -427,7 +427,7 @@ class FacturacionTest extends TestCase
         $this->assertDatabaseCount('ventas', 0);
 
         // Sin el régimen confirmado, la API podría aplicar otra tasa.
-        Empresa::actual()->forceFill(['sincronizada_at' => null])->save();
+        Empresa::principal()->forceFill(['sincronizada_at' => null])->save();
         $this->get('/vender')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('documentos', 1));
         $this->assertSame('100.000', $this->existencia($this->producto, $this->principal())->cantidad);
     }
@@ -453,8 +453,8 @@ class FacturacionTest extends TestCase
     {
         $this->api->fallas = ['422'];
         $this->boleta();
-        $this->put('/configuracion/tributacion', ['regimen' => 'general', 'igv_tasa' => '10.50', 'confirmado' => true])->assertInertiaFlash('toast.type', 'error');
-        $this->assertSame('18.00', Empresa::actual()->igv_tasa);
+        $this->put('/configuracion/empresas/'.Empresa::principal()->id.'/tributacion', ['regimen' => 'general', 'igv_tasa' => '10.50', 'confirmado' => true])->assertInertiaFlash('toast.type', 'error');
+        $this->assertSame('18.00', Empresa::principal()->igv_tasa);
 
         $serie = Serie::query()->where('serie', 'B001')->firstOrFail();
         $datos = ['sucursal_id' => $serie->sucursal_id, 'tipo_comprobante' => '03', 'serie' => 'B001', 'ultimo_correlativo' => 1, 'entorno' => 'beta', 'activa' => false];
@@ -484,12 +484,43 @@ class FacturacionTest extends TestCase
                 : [['tipo_documento' => '03', 'serie' => 'B001', 'correlativo' => 0, 'sucursal' => ['cod_local' => '0000']]]]);
         });
 
-        $this->post('/configuracion/series/sincronizar')->assertInertiaFlash('toast.message', 'Completa la dirección y el ubigeo de Norte antes de enviar sus series.');
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/series/sincronizar')->assertInertiaFlash('toast.message', 'Completa la dirección y el ubigeo de Norte antes de enviar sus series.');
         $sucursal->update(['direccion' => 'Av. Norte 1', 'ubigeo' => '150101']);
-        $this->post('/configuracion/series/sincronizar')->assertInertiaFlash('toast.type', 'success');
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/series/sincronizar')->assertInertiaFlash('toast.type', 'success');
 
         $this->assertSame(['0001', 8], [$creados[0]['cod_local'], $creados[1]['series'][0]['sucursal_id']]);
         $this->assertSame(2, Serie::query()->whereNotNull('sincronizada_at')->count());
+    }
+
+    public function test_cada_empresa_emite_con_su_ruc_su_cuenta_y_su_propia_numeracion(): void
+    {
+        $otra = Empresa::query()->create([
+            'ruc' => '20601234565', 'razon_social' => 'OTRA SAC', 'direccion' => 'Av. 2', 'ubigeo' => '150101',
+            'regimen' => Regimen::NuevoRus, 'nrus_categoria' => 1, 'igv_tasa' => '0.00',
+        ]);
+        $otra->forceFill(['sincronizada_at' => now()])->save();
+        (new ConexionFacturacion)->forceFill([
+            'empresa_id' => $otra->id, 'base_url' => 'https://93.184.216.34/api/v1', 'api_key' => 'clave-de-otra', 'api_secret' => 'secreto-de-otra',
+            'entorno' => 'beta', 'verificada_at' => now(),
+        ])->save();
+        $tienda = $otra->sucursales()->create(['nombre' => 'Tienda Otra', 'cod_local' => '0000', 'direccion' => 'Av. 2', 'ubigeo' => '150101']);
+        ApiSunatFalsa::series($tienda);
+        $cajero = $this->usuarioConRol(RolBase::Administrador);
+        app(RegistrarMovimiento::class)->entrada($cajero, $tienda, $this->producto, Cantidad::de(10), '3', 'Inicial');
+        app(CajaService::class)->abrir($cajero, Caja::query()->where('sucursal_id', $tienda->id)->firstOrFail(), Dinero::de(100));
+
+        $this->boleta();
+        $this->actingAs($cajero)->put('/sucursal-activa', ['sucursal' => $tienda->id]);
+        // En el Nuevo RUS de la otra empresa no hay facturas, aunque la principal sí las emita.
+        $this->vender(['sucursal_id' => $tienda->id, 'tipo_documento' => '01', 'cliente_id' => $this->empresa->id], 422);
+        $this->vender(['sucursal_id' => $tienda->id, 'tipo_documento' => '03', 'modo_envio' => 'individual']);
+
+        $propia = $this->ultimo();
+        $this->assertSame([$otra->id, 'B001-00000001', 'aceptado'], [$propia->empresa_id, $propia->numero(), $propia->refresh()->estado->value]);
+        $this->assertSame('B001-00000001', Comprobante::query()->where('empresa_id', Empresa::principal()->id)->firstOrFail()->numero());
+        $this->assertSame(['0.00', '0.00'], [$propia->venta->igv_tasa, $propia->venta->impuestos]);
+        Http::assertSent(fn (Request $peticion) => str_ends_with($peticion->url(), '/boletas') && $peticion->method() === 'POST'
+            && $peticion->header('X-Api-Key') === ['clave-de-otra'] && $peticion['serie'] === 'B001');
     }
 
     private function boleta(string $modo = 'individual'): void

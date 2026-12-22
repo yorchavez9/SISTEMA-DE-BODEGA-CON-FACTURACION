@@ -50,7 +50,7 @@ class SucursalesTest extends TestCase
     {
         $this->actingAs($this->usuarioConRol(RolBase::Administrador));
 
-        foreach (['/usuarios', '/configuracion/sucursales', '/configuracion/comprobantes'] as $ruta) {
+        foreach (['/usuarios', '/configuracion/sucursales', '/configuracion/empresas/'.Empresa::principal()->id] as $ruta) {
             $this->get($ruta)->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('acceso_sucursales.disponibles', 1));
         }
     }
@@ -60,7 +60,7 @@ class SucursalesTest extends TestCase
         $principal = Sucursal::query()->firstOrFail();
 
         $this->actingAs($this->usuarioConRol(RolBase::Administrador))
-            ->put("/configuracion/sucursales/{$principal->id}", ['nombre' => 'Centro', 'cod_local' => '0000', 'direccion' => 'Av. 1', 'ubigeo' => '150101', 'activa' => false])
+            ->put("/configuracion/sucursales/{$principal->id}", ['empresa_id' => $principal->empresa_id, 'nombre' => 'Centro', 'cod_local' => '0000', 'direccion' => 'Av. 1', 'ubigeo' => '150101', 'activa' => false])
             ->assertInertiaFlash('toast.type', 'error');
 
         $this->assertTrue($principal->refresh()->activa);
@@ -87,11 +87,11 @@ class SucursalesTest extends TestCase
         $this->actingAs($this->usuarioConRol(RolBase::Administrador));
         $serie = ['sucursal_id' => $this->norte()->id, 'tipo_comprobante' => '03', 'serie' => 'b001', 'ultimo_correlativo' => 0, 'entorno' => 'beta', 'activa' => true];
 
-        $this->post('/configuracion/series', [...$serie, 'serie' => 'F001'])->assertSessionHasErrors('serie');
-        $this->post('/configuracion/series', $serie)->assertSessionHasNoErrors();
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/series', [...$serie, 'serie' => 'F001'])->assertSessionHasErrors('serie');
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/series', $serie)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('series', ['serie' => 'B001']);
-        $this->post('/configuracion/series', $serie)->assertSessionHasErrors('serie');
-        $this->post('/configuracion/series', [...$serie, 'entorno' => 'production'])->assertSessionHasNoErrors();
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/series', $serie)->assertSessionHasErrors('serie');
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/series', [...$serie, 'entorno' => 'production'])->assertSessionHasNoErrors();
     }
 
     public function test_siempre_queda_un_metodo_de_pago_activo(): void
@@ -112,24 +112,24 @@ class SucursalesTest extends TestCase
         $this->actingAs($this->usuarioConRol(RolBase::Administrador));
         $empresa = ['ruc' => '20100070970', 'razon_social' => 'BODEGA SAC', 'direccion' => 'Av. 1', 'ubigeo' => '150101', 'departamento' => 'Lima', 'provincia' => 'Lima', 'distrito' => 'Lima'];
 
-        $this->put('/configuracion/empresa', [...$empresa, 'ruc' => '20100070971'])->assertSessionHasErrors('ruc');
-        $this->put('/configuracion/empresa', $empresa)->assertSessionHasNoErrors();
-        $this->put('/configuracion/boletas', ['modo_envio_boletas' => 'resumen', 'hora_resumen' => '22:30'])->assertSessionHasNoErrors();
+        $this->put('/configuracion/empresas/'.Empresa::principal()->id, [...$empresa, 'ruc' => '20100070971'])->assertSessionHasErrors('ruc');
+        $this->put('/configuracion/empresas/'.Empresa::principal()->id, $empresa)->assertSessionHasNoErrors();
+        $this->put('/configuracion/empresas/'.Empresa::principal()->id.'/boletas', ['modo_envio_boletas' => 'resumen', 'hora_resumen' => '22:30'])->assertSessionHasNoErrors();
         $this->put('/configuracion/impresion', ['ancho_mm' => 58, 'mensaje' => 'Vuelva pronto', 'automatica' => true])->assertSessionHasNoErrors();
 
-        $this->get('/empresa/logo')->assertNotFound();
-        $this->post('/configuracion/empresa/logo', ['logo' => UploadedFile::fake()->create('logo.svg', 5, 'image/svg+xml')])->assertSessionHasErrors('logo');
-        $this->post('/configuracion/empresa/logo', ['logo' => UploadedFile::fake()->image('a.png')])->assertSessionHasNoErrors();
-        $this->post('/configuracion/empresa/logo', ['logo' => UploadedFile::fake()->image('b.png')])->assertSessionHasNoErrors();
+        $this->get('/configuracion/empresas/'.Empresa::principal()->id.'/logo')->assertNotFound();
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/logo', ['logo' => UploadedFile::fake()->create('logo.svg', 5, 'image/svg+xml')])->assertSessionHasErrors('logo');
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/logo', ['logo' => UploadedFile::fake()->image('a.png')])->assertSessionHasNoErrors();
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/logo', ['logo' => UploadedFile::fake()->image('b.png')])->assertSessionHasNoErrors();
 
-        $this->get('/empresa/logo')->assertOk();
-        $this->assertCount(1, Storage::disk('local')->allFiles('empresa'));
-        $this->assertSame('22:30', Empresa::actual()->hora_resumen);
+        $this->get('/configuracion/empresas/'.Empresa::principal()->id.'/logo')->assertOk();
+        $this->assertCount(1, Storage::disk('local')->allFiles('empresas'));
+        $this->assertSame('22:30', Empresa::principal()->hora_resumen);
         $this->get('/configuracion/cobro')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('impresion.ancho_mm', 58));
     }
 
     private function norte(): Sucursal
     {
-        return Sucursal::query()->create(['nombre' => 'Norte', 'cod_local' => '0001']);
+        return Sucursal::query()->create(['empresa_id' => Empresa::principal()->id, 'nombre' => 'Norte', 'cod_local' => '0001']);
     }
 }

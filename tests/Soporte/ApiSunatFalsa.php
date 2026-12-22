@@ -26,6 +26,12 @@ class ApiSunatFalsa
     /** @var array<int, array<string, mixed>> */
     public array $tramites = [];
 
+    /** @var array<int, string> La cuenta (API key) de cada documento: la API no la devuelve. */
+    private array $cuentas = [];
+
+    /** @var list<array{metodo: string, ruta: string, datos: array<string, mixed>}> Cambios pedidos sobre la cuenta, sus locales y sus series. */
+    public array $cambios = [];
+
     /** Estado con el que nace un comprobante enviado a SUNAT. */
     public string $alEnviar = 'aceptado';
 
@@ -40,10 +46,11 @@ class ApiSunatFalsa
         $api = new self;
         ConexionFacturacion::query()->delete();
         (new ConexionFacturacion)->forceFill([
+            'empresa_id' => Empresa::principal()->id,
             'base_url' => 'https://93.184.216.34/api/v1', 'api_key' => 'clave-privada', 'api_secret' => 'secreto-privado',
             'entorno' => Entorno::Beta, 'verificada_at' => now(),
         ])->save();
-        Empresa::actual()->forceFill(['sincronizada_at' => now()])->save();
+        Empresa::principal()->forceFill(['sincronizada_at' => now()])->save();
         // Los XML y CDR de prueba no deben quedar en la carpeta real.
         Storage::fake('local');
         Http::preventStrayRequests();
@@ -127,7 +134,7 @@ class ApiSunatFalsa
         $datos = $peticion->data();
 
         if (preg_match('#^/(facturas|boletas|notas-credito)$#', $ruta, $partes) === 1) {
-            return $peticion->method() === 'POST' ? $this->crear($partes[1], $datos) : $this->listar($partes[1], $datos);
+            return $peticion->method() === 'POST' ? $this->crear($partes[1], $datos, $peticion->header('X-Api-Key')[0] ?? '') : $this->listar($partes[1], $datos);
         }
 
         if (preg_match('#^/(?:facturas|boletas|notas-credito)/(\d+)(?:/(\w+))?$#', $ruta, $partes) === 1) {
@@ -143,6 +150,10 @@ class ApiSunatFalsa
             };
         }
 
+        if (preg_match('#^/(empresa|sucursales|series)(?:/(\d+))?$#', $ruta, $partes) === 1) {
+            return $this->cuenta($peticion->method(), $partes[1], isset($partes[2]) ? (int) $partes[2] : null, $ruta, $datos);
+        }
+
         return match (true) {
             $ruta === '/resumenes' => $this->resumir($datos),
             $ruta === '/anulaciones' => $this->baja($datos),
@@ -152,19 +163,47 @@ class ApiSunatFalsa
     }
 
     /**
+     * La cuenta, sus locales y sus series, tal como los dejó este sistema.
+     *
      * @param  array<string, mixed>  $datos
      * @return array{array<string, mixed>, int}
      */
-    private function crear(string $tipo, array $datos): array
+    private function cuenta(string $metodo, string $recurso, ?int $id, string $ruta, array $datos): array
     {
-        foreach ($this->documentos as $documento) {
-            if ([$documento['tipo'], $documento['serie'], $documento['correlativo']] === [$tipo, $datos['serie'], $datos['correlativo']]) {
+        if ($metodo !== 'GET') {
+            $this->cambios[] = ['metodo' => $metodo, 'ruta' => $ruta, 'datos' => $datos];
+
+            return $this->exito($metodo === 'POST' && $recurso === 'sucursales' ? ['id' => 900 + count($this->cambios), 'cod_local' => $datos['cod_local'] ?? null] : []);
+        }
+
+        $empresa = Empresa::principal();
+
+        return $this->exito(match ($recurso) {
+            'empresa' => ['ruc' => $empresa->ruc, 'entorno' => 'beta', 'tax_regime' => $empresa->regimen?->value, 'tasa_igv_vigente' => (float) $empresa->igv_tasa],
+            'sucursales' => Sucursal::query()->orderBy('id')->get()->map(fn (Sucursal $sucursal): array => ['id' => $sucursal->id, 'cod_local' => $sucursal->cod_local])->all(),
+            default => Serie::query()->with('sucursal')->whereNotNull('sincronizada_at')->orderBy('id')->get()->map(fn (Serie $serie): array => [
+                'id' => $serie->id, 'tipo_documento' => $serie->tipo_comprobante->value, 'serie' => $serie->serie, 'correlativo' => $serie->ultimo_correlativo,
+                'sucursal' => ['cod_local' => $serie->sucursal->cod_local], 'activo' => $serie->activa,
+            ])->all(),
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function crear(string $tipo, array $datos, string $cuenta): array
+    {
+        // Como la API real, cada cuenta (un RUC) tiene su propia numeración.
+        foreach ($this->documentos as $id => $documento) {
+            if ([$this->cuentas[$id], $documento['tipo'], $documento['serie'], $documento['correlativo']] === [$cuenta, $tipo, $datos['serie'], $datos['correlativo']]) {
                 return [['estado' => 'error', 'mensaje' => 'Datos no válidos', 'errores' => ['correlativo' => ['El número ya existe.']]], 422];
             }
         }
 
         $total = array_sum(array_map(fn (array $item): float => $item['mto_valor_venta'] + $item['igv'] + ($item['icbper'] ?? 0), $datos['items']));
         $id = count($this->documentos) + 101;
+        $this->cuentas[$id] = $cuenta;
         $this->documentos[$id] = [
             'id' => $id, 'tipo' => $tipo, 'serie' => $datos['serie'], 'correlativo' => $datos['correlativo'],
             'fecha_emision' => $datos['fecha_emision'], 'cliente' => $datos['cliente'], 'totales' => ['total' => round($total, 2)],

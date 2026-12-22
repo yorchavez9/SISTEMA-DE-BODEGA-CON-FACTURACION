@@ -3,6 +3,7 @@
 namespace App\Modules\Facturacion\Services;
 
 use App\Models\User;
+use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Facturacion\Actions\ReservarComprobante;
 use App\Modules\Facturacion\Enums\EstadoComprobante;
 use App\Modules\Facturacion\Enums\EstadoTramite;
@@ -35,25 +36,26 @@ class Tramites
         private readonly ReservarComprobante $reservar,
     ) {}
 
-    /** Agrupa todas las boletas de ese día que esperan resumen, sin importar la sucursal. */
-    public function generarResumen(CarbonImmutable $fecha, ?User $usuario = null): ResumenDiario
+    /** Agrupa las boletas de ese día de una empresa que esperan resumen, sin importar la sucursal. */
+    public function generarResumen(Empresa $empresa, CarbonImmutable $fecha, ?User $usuario = null): ResumenDiario
     {
-        $conexion = ConexionFacturacion::actual();
+        $conexion = $empresa->conexion;
 
         if (! $conexion?->puedeEnviar()) {
-            throw new FallaDeFacturacion('La conexión con la API de facturación no está lista. Revísala en Configuración.');
+            throw new FallaDeFacturacion('La conexión de la empresa con la API de facturación no está lista. Revísala en Configuración, Empresas.');
         }
 
-        if (ResumenDiario::query()->where('entorno', $conexion->entorno)->whereDate('fecha_resumen', $fecha)->whereIn('estado', [EstadoTramite::PorEnviar, EstadoTramite::Enviando])->exists()) {
+        if (ResumenDiario::query()->deConexion($conexion)->whereDate('fecha_resumen', $fecha)->whereIn('estado', [EstadoTramite::PorEnviar, EstadoTramite::Enviando])->exists()) {
             throw new FallaDeFacturacion('Ya se está enviando un resumen de ese día. Espera a que termine.');
         }
 
-        if (! Comprobante::query()->esperanResumen()->where('entorno', $conexion->entorno)->whereDate('fecha_emision', $fecha)->exists()) {
+        if (! Comprobante::query()->esperanResumen()->deConexion($conexion)->whereDate('fecha_emision', $fecha)->exists()) {
             throw new FallaDeFacturacion('No hay boletas de ese día esperando un resumen.');
         }
 
         $resumen = ResumenDiario::create([
             'user_id' => $usuario?->id,
+            'empresa_id' => $empresa->id,
             'entorno' => $conexion->entorno,
             'fecha_resumen' => $fecha,
             'clave' => (string) Str::uuid(),
@@ -67,8 +69,8 @@ class Tramites
 
     public function resumen(int $id): void
     {
-        $conexion = ConexionFacturacion::actual();
         $resumen = ResumenDiario::query()->find($id);
+        $conexion = $resumen === null ? null : ConexionFacturacion::deEmpresa($resumen->empresa_id);
 
         if ($resumen === null || ! $conexion?->puedeEnviar() || $resumen->entorno !== $conexion->entorno) {
             return;
@@ -88,7 +90,7 @@ class Tramites
             if ($falla->tipo === TipoFalla::Datos && $porEnviar) {
                 $resumen->update(['estado' => EstadoTramite::Error, 'mensaje' => $falla->getMessage(), 'proximo_intento_at' => null]);
                 // Quizá un intento anterior sí llegó: cada boleta dice en qué quedó.
-                $this->consultarBoletas(Comprobante::query()->esperanResumen()->where('entorno', $resumen->entorno)->whereDate('fecha_emision', $resumen->fecha_resumen)->pluck('id')->all());
+                $this->consultarBoletas(Comprobante::query()->esperanResumen()->where('empresa_id', $resumen->empresa_id)->where('entorno', $resumen->entorno)->whereDate('fecha_emision', $resumen->fecha_resumen)->pluck('id')->all());
             } else {
                 $this->posponer($conexion, $resumen, $falla);
             }
@@ -155,8 +157,8 @@ class Tramites
 
     public function anulacion(int $id): void
     {
-        $conexion = ConexionFacturacion::actual();
         $anulacion = AnulacionElectronica::query()->with(['comprobante', 'devolucion'])->find($id);
+        $conexion = $anulacion === null ? null : ConexionFacturacion::deEmpresa($anulacion->comprobante->empresa_id);
 
         if ($anulacion === null || ! $conexion?->puedeEnviar() || $anulacion->comprobante->entorno !== $conexion->entorno) {
             return;
@@ -194,6 +196,7 @@ class Tramites
 
         $documentos = is_array($datos['documentos'] ?? null) ? $datos['documentos'] : [];
         $boletas = Comprobante::query()
+            ->where('empresa_id', $resumen->empresa_id)
             ->where('entorno', $resumen->entorno)
             ->where('tipo', TipoComprobante::Boleta)
             ->whereIn('api_id', array_column($documentos, 'id'))
@@ -205,7 +208,7 @@ class Tramites
 
         // Un resumen lleva hasta 500 boletas; las demás van en otro.
         if ((int) ($datos['restantes'] ?? 0) > 0) {
-            $this->generarResumen($resumen->fecha_resumen, $resumen->usuario);
+            $this->generarResumen($resumen->empresa, $resumen->fecha_resumen, $resumen->usuario);
         }
     }
 

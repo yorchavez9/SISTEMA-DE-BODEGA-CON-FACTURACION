@@ -6,8 +6,8 @@ use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Configuracion;
-use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Cliente;
@@ -61,13 +61,16 @@ class RegistrarVentaRequest extends FormRequest
         ];
     }
 
-    /** Aplica las reglas del negocio y toma los precios de la base de datos. */
-    public function datos(): DatosVenta
+    /**
+     * Aplica las reglas del negocio y toma los precios de la base de datos. El
+     * régimen y el IGV son los de la empresa de la sucursal donde se vende.
+     */
+    public function datos(Sucursal $sucursal): DatosVenta
     {
-        $empresa = Empresa::actual();
+        $empresa = $sucursal->empresa;
 
         if ($empresa->regimen === null) {
-            throw new OperacionDeVentaInvalida('Falta elegir el régimen tributario en Configuración, Comprobantes.');
+            throw new OperacionDeVentaInvalida("Falta elegir el régimen tributario de {$empresa->nombre()} en Configuración, Empresas.");
         }
 
         $documento = DocumentoVenta::from($this->string('tipo_documento')->toString());

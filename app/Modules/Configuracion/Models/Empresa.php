@@ -4,14 +4,19 @@ namespace App\Modules\Configuracion\Models;
 
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Enums\Regimen;
+use App\Modules\Facturacion\Models\ConexionFacturacion;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Tabla de una sola fila, creada por la migración.
+ * Un RUC. Cada sucursal emite con el de su empresa, y cada empresa tiene su
+ * propia cuenta en la API de facturación.
  *
  * @property int $id
+ * @property bool $activa
  * @property string|null $ruc
  * @property string|null $razon_social
  * @property string|null $nombre_comercial
@@ -29,24 +34,48 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $sincronizada_at Cuándo confirmó la API el régimen y el IGV.
  * @property ModoEnvioBoletas $modo_envio_boletas
  * @property string $hora_resumen
+ * @property-read ConexionFacturacion|null $conexion
  */
 #[Fillable([
     'ruc', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo', 'departamento', 'provincia', 'distrito',
-    'telefono', 'email', 'logo_path', 'regimen', 'nrus_categoria', 'igv_tasa', 'modo_envio_boletas', 'hora_resumen',
+    'telefono', 'email', 'logo_path', 'regimen', 'nrus_categoria', 'igv_tasa', 'modo_envio_boletas', 'hora_resumen', 'activa',
 ])]
 class Empresa extends Model
 {
-    protected $table = 'empresa';
+    protected $table = 'empresas';
 
-    public static function actual(): self
+    /** @var array<string, mixed> */
+    protected $attributes = ['activa' => true];
+
+    /** La primera empresa registrada: la que creó la instalación. */
+    public static function principal(): self
     {
-        return self::query()->firstOrFail();
+        return self::query()->orderBy('id')->firstOrFail();
+    }
+
+    /** Cómo se la reconoce en pantalla. */
+    public function nombre(): string
+    {
+        return $this->nombre_comercial ?: ($this->razon_social ?: ($this->ruc ?? "Empresa {$this->id}"));
+    }
+
+    /** @return HasMany<Sucursal, $this> */
+    public function sucursales(): HasMany
+    {
+        return $this->hasMany(Sucursal::class);
+    }
+
+    /** @return HasOne<ConexionFacturacion, $this> */
+    public function conexion(): HasOne
+    {
+        return $this->hasOne(ConexionFacturacion::class);
     }
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
+            'activa' => 'boolean',
             'regimen' => Regimen::class,
             'igv_tasa' => 'decimal:2',
             'sincronizada_at' => 'immutable_datetime',

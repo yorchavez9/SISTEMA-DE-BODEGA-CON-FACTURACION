@@ -273,7 +273,8 @@ class PanelDeInicio
     }
 
     /**
-     * Comprobantes electrónicos del período según SUNAT, en el entorno conectado.
+     * Comprobantes electrónicos del período según SUNAT, en el entorno en que
+     * trabaja hoy la empresa de cada sucursal.
      * Las notas de venta no se envían: con ese filtro no hay nada que contar.
      *
      * @param  list<int>  $sucursales
@@ -281,11 +282,9 @@ class PanelDeInicio
      */
     private function sunat(array $sucursales, Periodo $periodo, ?string $documento): array
     {
-        $entorno = ConexionFacturacion::actual()?->entorno;
-        $grupos = DB::table('comprobantes')
+        $grupos = ConexionFacturacion::vigentes(DB::table('comprobantes'))
             ->whereIn('sucursal_id', $sucursales)
             ->whereBetween('fecha_emision', [$periodo->desde->toDateString(), $periodo->hasta->toDateString()])
-            ->when($entorno, fn (Builder $consulta) => $consulta->where('entorno', $entorno))
             ->when($documento === DocumentoVenta::Nota->value, fn (Builder $consulta) => $consulta->whereRaw('1 = 0'))
             ->when(in_array($documento, [DocumentoVenta::Boleta->value, DocumentoVenta::Factura->value], true), fn (Builder $consulta) => $consulta->where('tipo', $documento))
             ->selectRaw('tipo, estado, COUNT(*) AS cantidad')
@@ -303,7 +302,7 @@ class PanelDeInicio
                 'nombre' => $tipo->etiqueta(),
                 'cantidad' => (int) $grupos->where('tipo', $tipo->value)->sum('cantidad'),
             ], TipoComprobante::cases()),
-            'beta' => $entorno?->value === 'beta',
+            'beta' => ConexionFacturacion::enPruebas($sucursales),
             'no_aplica' => $documento === DocumentoVenta::Nota->value,
         ];
     }

@@ -15,7 +15,6 @@ use App\Modules\Compras\Models\CompraDetalle;
 use App\Modules\Compras\Models\PagoProveedor;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Enums\TipoMetodoPago;
-use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\ReglasDePago;
 use App\Modules\Configuracion\Services\SucursalActiva;
@@ -80,7 +79,7 @@ class CompraController extends Controller
                         'efectivo' => $metodo->tipo === TipoMetodoPago::Efectivo,
                     ]),
                 'caja' => $this->cajas->abierta($request->user(), $sucursal)?->caja->nombre,
-                'nuevoRus' => Empresa::actual()->regimen === Regimen::NuevoRus,
+                'nuevoRus' => $sucursal->empresa->regimen === Regimen::NuevoRus,
                 'hoy' => $hoy,
             ],
         ]);
@@ -90,7 +89,7 @@ class CompraController extends Controller
     {
         $sucursal = $this->activa->exigir($request->user(), $request->integer('sucursal_id'));
 
-        $accion->ejecutar($request->user(), $sucursal, $request->cabecera(), $request->lineas(), $request->pago($this->cajas, $sucursal));
+        $accion->ejecutar($request->user(), $sucursal, $request->cabecera($sucursal), $request->lineas(), $request->pago($this->cajas, $sucursal));
 
         return $this->listo('Compra registrada. El stock ya está actualizado.');
     }

@@ -63,7 +63,7 @@ class ComprasTest extends TestCase
         $this->post('/compras', $this->datos(['tipo_comprobante' => '03', 'serie' => 'B001']))->assertSessionHasNoErrors();
         $this->assertSame('5.900000', $this->existencia($this->producto, $this->principal())->costo_promedio);
 
-        Empresa::actual()->update(['regimen' => Regimen::NuevoRus]);
+        Empresa::principal()->update(['regimen' => Regimen::NuevoRus]);
         $this->post('/compras', $this->datos())->assertSessionHasNoErrors();
         $this->assertSame('5.900000', $this->existencia($this->producto, $this->principal())->costo_promedio);
         $this->assertSame(0, Compra::query()->where('credito_fiscal', true)->count());

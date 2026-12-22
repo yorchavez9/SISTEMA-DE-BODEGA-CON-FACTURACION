@@ -45,7 +45,7 @@ class VentasTest extends TestCase
     {
         parent::setUp();
 
-        Empresa::actual()->update(['regimen' => Regimen::Mype]);
+        Empresa::principal()->update(['regimen' => Regimen::Mype]);
         $this->admin = $this->usuarioConRol(RolBase::Administrador);
         $this->cajero = $this->usuarioConRol(RolBase::Cajero);
         $this->producto = $this->producto('Aceite'); // S/ 5.00
@@ -106,9 +106,9 @@ class VentasTest extends TestCase
         $this->rechaza('Los precios cambiaron: el total ahora es S/ 12.00');
         $this->producto->update(['precio_venta' => '5']);
 
-        Empresa::actual()->update(['regimen' => null]);
+        Empresa::principal()->update(['regimen' => null]);
         $this->rechaza('régimen');
-        Empresa::actual()->update(['regimen' => Regimen::Mype]);
+        Empresa::principal()->update(['regimen' => Regimen::Mype]);
 
         $this->sesion->forceFill(['cerrada_at' => now()])->save();
         $this->rechaza('Abre tu caja');
@@ -135,7 +135,7 @@ class VentasTest extends TestCase
         $this->rechaza('necesita un cliente con documento', $lineas, $cambios);
         $this->vender($lineas, [...$cambios, 'cliente_id' => $empresa->id])->assertOk();
 
-        Empresa::actual()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);
+        Empresa::principal()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);
         $this->rechaza('Nuevo RUS', cambios: [...$factura, 'cliente_id' => $empresa->id]);
         $this->vender()->assertOk();
         $this->assertSame('0.00', Venta::query()->latest('id')->firstOrFail()->impuestos);

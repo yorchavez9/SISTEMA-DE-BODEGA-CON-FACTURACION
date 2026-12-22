@@ -34,7 +34,7 @@ class PreciosCantidadTest extends TestCase
     {
         parent::setUp();
 
-        Empresa::actual()->update(['regimen' => Regimen::Mype]);
+        Empresa::principal()->update(['regimen' => Regimen::Mype]);
         $this->admin = $this->usuarioConRol(RolBase::Administrador);
         $this->actingAs($this->admin);
         $this->gaseosa = $this->producto('Gaseosa', datos: ['precio_venta' => '2.50']);

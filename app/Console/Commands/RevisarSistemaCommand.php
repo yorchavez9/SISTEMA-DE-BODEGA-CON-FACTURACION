@@ -6,10 +6,8 @@ use App\Models\User;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\Serie;
-use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Facturacion\Enums\Entorno;
 use App\Modules\Facturacion\Enums\TipoComprobante;
-use App\Modules\Facturacion\Models\ConexionFacturacion;
 use App\Modules\Seguridad\Enums\RolBase;
 use App\Support\EstadoCola;
 use App\Support\Respaldo\Respaldo;
@@ -92,23 +90,29 @@ class RevisarSistemaCommand extends Command
 
     private function facturacion(): void
     {
-        $this->titulo('Empresa y facturación');
-        $empresa = Empresa::actual();
+        foreach (Empresa::query()->where('activa', true)->with('conexion')->orderBy('id')->get() as $empresa) {
+            $this->empresa($empresa);
+        }
+    }
+
+    private function empresa(Empresa $empresa): void
+    {
+        $this->titulo("Empresa {$empresa->nombre()}");
         $faltan = array_keys(array_filter([
             'RUC' => $empresa->ruc, 'razón social' => $empresa->razon_social, 'régimen' => $empresa->regimen,
             'dirección' => $empresa->direccion, 'ubigeo' => $empresa->ubigeo,
         ], blank(...)));
-        $this->comprobar($faltan === [], 'Datos de la empresa completos', 'Faltan datos de la empresa: '.implode(', ', $faltan).'. Complétalos en Configuración, Empresa.');
+        $this->comprobar($faltan === [], 'Datos de la empresa completos', 'Faltan datos de la empresa: '.implode(', ', $faltan).'. Complétalos en Configuración, Empresas.');
 
-        $conexion = ConexionFacturacion::actual();
+        $conexion = $empresa->conexion;
 
         if ($conexion === null) {
-            $this->comprobar(false, '', 'No hay conexión con la API de facturación. Configúrala en Configuración, Conexiones.');
+            $this->comprobar(false, '', 'No está conectada a la API de facturación. Conéctala en Configuración, Empresas.');
 
             return;
         }
 
-        $this->comprobar($conexion->verificada_at !== null, 'La conexión con la API respondió con tu RUC', 'La conexión nunca respondió con el RUC de la empresa. Pruébala en Configuración, Conexiones.');
+        $this->comprobar($conexion->verificada_at !== null, 'La conexión con la API respondió con su RUC', 'La conexión nunca respondió con el RUC de la empresa. Pruébala en Configuración, Empresas.');
 
         if ($conexion->verificada_at !== null) {
             $this->comprobar($conexion->puedeEnviar(), 'La API acepta envíos', "La API rechazó el acceso: {$conexion->pausa_motivo}");
@@ -117,9 +121,9 @@ class RevisarSistemaCommand extends Command
         $this->comprobar($conexion->entorno === Entorno::Produccion, 'Conectada a producción', 'La conexión está en beta: los comprobantes no tienen validez ante SUNAT.');
 
         $tipos = $empresa->regimen === Regimen::NuevoRus ? [TipoComprobante::Boleta] : [TipoComprobante::Boleta, TipoComprobante::Factura];
-        $series = Serie::query()->where('activa', true)->where('entorno', $conexion->entorno)->get();
+        $series = Serie::query()->where('empresa_id', $empresa->id)->where('activa', true)->where('entorno', $conexion->entorno)->get();
 
-        foreach (Sucursal::query()->where('activa', true)->orderBy('id')->get() as $sucursal) {
+        foreach ($empresa->sucursales()->where('activa', true)->orderBy('id')->get() as $sucursal) {
             $propias = $series->where('sucursal_id', $sucursal->id);
             $faltan = array_map(fn (TipoComprobante $tipo): string => $tipo->name, array_filter($tipos, fn (TipoComprobante $tipo): bool => $propias->where('tipo_comprobante', $tipo)->isEmpty()));
             $sinSincronizar = $propias->whereNull('sincronizada_at')->pluck('serie')->all();
@@ -129,7 +133,7 @@ class RevisarSistemaCommand extends Command
                 "Series de {$sucursal->nombre}: ".$propias->pluck('serie')->implode(', '),
                 match (true) {
                     $faltan !== [] => "{$sucursal->nombre} no tiene serie de ".Str::lower(implode(' ni de ', $faltan))." en {$conexion->entorno->value}.",
-                    default => "{$sucursal->nombre}: la API aún no conoce las series ".implode(', ', $sinSincronizar).'. Sincronízalas en Configuración, Comprobantes.',
+                    default => "{$sucursal->nombre}: la API aún no conoce las series ".implode(', ', $sinSincronizar).'. Sincronízalas en Configuración, Empresas.',
                 },
             );
         }

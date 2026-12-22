@@ -34,7 +34,7 @@ class RecordatoriosTest extends TestCase
     {
         parent::setUp();
 
-        Empresa::actual()->update(['regimen' => Regimen::Mype, 'nombre_comercial' => 'Bodega Rosita']);
+        Empresa::principal()->update(['regimen' => Regimen::Mype, 'nombre_comercial' => 'Bodega Rosita']);
         $admin = $this->usuarioConRol(RolBase::Administrador);
         $this->cajero = $this->usuarioConRol(RolBase::Cajero);
         $this->arroz = $this->producto('Arroz'); // S/ 5.00

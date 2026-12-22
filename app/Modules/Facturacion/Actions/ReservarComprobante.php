@@ -36,7 +36,7 @@ class ReservarComprobante
 
         $tipo = TipoComprobante::from($venta->tipo_documento->value);
         $serie = $this->emision->serie($venta->sucursal, $tipo)
-            ?? throw new OperacionDeVentaInvalida("Esta sucursal todavía no puede emitir {$tipo->etiqueta()}. Revisa la conexión, el régimen y las series en Configuración.");
+            ?? throw new OperacionDeVentaInvalida("Esta sucursal todavía no puede emitir {$tipo->etiqueta()}. Revisa la conexión, el régimen y las series de su empresa en Configuración, Empresas.");
         $venta->load(['cliente', 'detalles.producto', 'pagos']);
 
         return $this->guardar($serie, fn (int $numero): array => [
@@ -83,6 +83,7 @@ class ReservarComprobante
             'serie_id' => $serie->id,
             'serie' => $serie->serie,
             'correlativo' => $numero,
+            'empresa_id' => $serie->empresa_id,
             'entorno' => $serie->entorno,
             'clave' => (string) Str::uuid(),
             'proximo_intento_at' => now(),

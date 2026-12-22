@@ -11,7 +11,6 @@ use App\Modules\Facturacion\Enums\TipoComprobante;
 use App\Modules\Facturacion\Enums\TramiteDevolucion;
 use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ComprobanteEvento;
-use App\Modules\Facturacion\Models\ConexionFacturacion;
 use App\Modules\Facturacion\Models\ResumenDiario;
 use App\Modules\Facturacion\Services\EmisorElectronico;
 use App\Modules\Facturacion\Services\RepresentacionImpresa;
@@ -56,7 +55,7 @@ class BandejaController extends Controller
         $filtro = in_array($datos['filtro'] ?? '', self::FILTROS, true) ? $datos['filtro'] : 'todos';
         $fecha = $datos['fecha'] ?? '';
         $deSucursal = fn (): Builder => Comprobante::query()->where('sucursal_id', $sucursal->id);
-        $conexion = ConexionFacturacion::actual();
+        $conexion = $sucursal->empresa->conexion;
 
         return Inertia::render('comprobantes/index', [
             'filtros' => ['buscar' => $buscar, 'filtro' => $filtro, 'fecha' => $fecha],
@@ -87,6 +86,7 @@ class BandejaController extends Controller
                     'puede_emitir' => $devolucion->tramite === TramiteDevolucion::Fallido,
                 ]),
             'por_resumir' => Comprobante::query()->esperanResumen()
+                ->where('empresa_id', $sucursal->empresa_id)
                 ->when($conexion, fn ($consulta) => $consulta->where('entorno', $conexion?->entorno))
                 ->selectRaw('fecha_emision, count(*) as boletas')
                 ->groupBy('fecha_emision')
@@ -98,7 +98,7 @@ class BandejaController extends Controller
                     'boletas' => (int) $dia->boletas,
                     'dias' => Tramites::DIAS_DE_PLAZO - (int) CarbonImmutable::parse($dia->fecha_emision)->diffInDays(today()),
                 ]),
-            'resumenes' => ResumenDiario::query()->with('usuario')->withCount('comprobantes')->latest('id')->limit(10)->get()
+            'resumenes' => ResumenDiario::query()->where('empresa_id', $sucursal->empresa_id)->with('usuario')->withCount('comprobantes')->latest('id')->limit(10)->get()
                 ->map(fn (ResumenDiario $resumen): array => [
                     ...$resumen->only(['id', 'identificador', 'mensaje']),
                     'fecha' => $resumen->fecha_resumen->toDateString(),
@@ -184,7 +184,8 @@ class BandejaController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:'.today()->subDays(Tramites::DIAS_DE_PLAZO)->toDateString()],
         ], ['fecha.after_or_equal' => 'SUNAT acepta el resumen hasta 7 días después de la emisión.']);
 
-        $resumen = $tramites->generarResumen(CarbonImmutable::parse($datos['fecha']), $request->user());
+        $empresa = $this->activa->exigir($request->user())->empresa;
+        $resumen = $tramites->generarResumen($empresa, CarbonImmutable::parse($datos['fecha']), $request->user());
         $auditor->registrar(AccionAuditada::ResumenGenerado, $request->user(), $resumen, "Resumen del {$resumen->fecha_resumen->format('d/m/Y')}");
 
         return $this->listo('El resumen se está enviando a SUNAT.');

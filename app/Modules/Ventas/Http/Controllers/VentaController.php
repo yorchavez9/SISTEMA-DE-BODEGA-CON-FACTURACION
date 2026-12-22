@@ -4,7 +4,6 @@ namespace App\Modules\Ventas\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Configuracion\Models\Configuracion;
-use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Facturacion\Services\RepresentacionImpresa;
@@ -79,7 +78,7 @@ class VentaController extends Controller
         if ($anterior === null) {
             $formulario = app(RegistrarVentaRequest::class);
             $sucursal = $this->activa->exigir($request->user(), $formulario->integer('sucursal_id'));
-            $venta = $accion->ejecutar($request->user(), $sucursal, $formulario->datos());
+            $venta = $accion->ejecutar($request->user(), $sucursal, $formulario->datos($sucursal));
         }
 
         $venta ??= $anterior;
@@ -102,7 +101,7 @@ class VentaController extends Controller
 
         return view('ventas.ticket', [
             'venta' => $venta->load(['cliente', 'usuario', 'sucursal', 'sesion.caja', 'detalles', 'pagos.metodo', 'comprobante']),
-            'empresa' => Empresa::actual(),
+            'empresa' => $venta->sucursal->empresa,
             'impresion' => Configuracion::impresion(),
         ]);
     }

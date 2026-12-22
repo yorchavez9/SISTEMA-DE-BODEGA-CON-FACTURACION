@@ -37,7 +37,7 @@ class LotesTest extends TestCase
     {
         parent::setUp();
 
-        Empresa::actual()->update(['regimen' => Regimen::Mype]);
+        Empresa::principal()->update(['regimen' => Regimen::Mype]);
         $this->admin = $this->usuarioConRol(RolBase::Administrador);
         $this->actingAs($this->admin);
         $this->yogur = $this->producto('Yogur', datos: ['controla_vencimiento' => true, 'precio_venta' => '3.00']);

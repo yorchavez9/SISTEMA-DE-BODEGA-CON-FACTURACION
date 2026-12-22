@@ -1,7 +1,6 @@
 import { Link } from '@inertiajs/react';
 import {
     ArrowLeftRight,
-    BadgeCheck,
     Boxes,
     Building2,
     CalendarClock,
@@ -51,8 +50,7 @@ import { index as compras } from '@/routes/compras';
 import { index as comprobantes } from '@/routes/comprobantes';
 import { index as conexiones } from '@/routes/conexiones';
 import { index as cobro } from '@/routes/configuracion/cobro';
-import { index as ajustesComprobantes } from '@/routes/configuracion/comprobantes';
-import { edit as empresa } from '@/routes/configuracion/empresa';
+import { index as empresas } from '@/routes/configuracion/empresas';
 import { index as sucursales } from '@/routes/configuracion/sucursales';
 import { index as conteos } from '@/routes/conteos';
 import { index as fiados } from '@/routes/fiados';
@@ -236,8 +234,8 @@ const menu: Menu[] = [
                 icono: Settings,
                 enlaces: [
                     {
-                        titulo: 'Empresa',
-                        href: empresa(),
+                        titulo: 'Empresas',
+                        href: empresas(),
                         icono: Building2,
                         permiso: 'configuracion.gestionar',
                     },
@@ -245,12 +243,6 @@ const menu: Menu[] = [
                         titulo: 'Sucursales',
                         href: sucursales(),
                         icono: Store,
-                        permiso: 'configuracion.gestionar',
-                    },
-                    {
-                        titulo: 'Comprobantes',
-                        href: ajustesComprobantes(),
-                        icono: BadgeCheck,
                         permiso: 'configuracion.gestionar',
                     },
                     {

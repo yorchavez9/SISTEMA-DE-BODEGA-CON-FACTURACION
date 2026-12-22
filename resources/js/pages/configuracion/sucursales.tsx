@@ -1,19 +1,30 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Plus, Store } from 'lucide-react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { Plus, Store, Trash2 } from 'lucide-react';
 import { Campo } from '@/components/shared/campo';
 import { Casilla } from '@/components/shared/casilla';
+import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Estado } from '@/components/shared/estado';
+import { Filtro } from '@/components/shared/filtros';
 import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
 import { Seccion } from '@/components/shared/seccion';
+import { Seleccion } from '@/components/shared/seleccion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
-import { index, store, update } from '@/routes/configuracion/sucursales';
+import {
+    destroy,
+    index,
+    store,
+    update,
+} from '@/routes/configuracion/sucursales';
 
 type Sucursal = {
     id: number;
+    empresa_id: number;
+    empresa: string;
+    empresa_activa: boolean;
     nombre: string;
     cod_local: string;
     direccion: string | null;
@@ -21,12 +32,39 @@ type Sucursal = {
     telefono: string | null;
     activa: boolean;
     principal: boolean;
+    /** Tiene series: no cambia de empresa ni de código. */
+    usada: boolean;
 };
 
-type FormularioProps = { sucursal: Sucursal | null; onCerrar: () => void };
+type EmpresaOpcion = {
+    id: number;
+    nombre: string;
+    ruc: string | null;
+    activa: boolean;
+};
 
-function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
+type FormularioProps = {
+    sucursal: Sucursal | null;
+    empresas: EmpresaOpcion[];
+    empresaInicial: number | null;
+    onCerrar: () => void;
+};
+
+function FormularioSucursal({
+    sucursal,
+    empresas,
+    empresaInicial,
+    onCerrar,
+}: FormularioProps) {
+    const disponibles = empresas.filter(
+        (empresa) => empresa.activa || empresa.id === sucursal?.empresa_id,
+    );
     const { data, setData, submit, processing, errors } = useForm({
+        empresa_id: String(
+            sucursal?.empresa_id ??
+                empresaInicial ??
+                (disponibles.length === 1 ? disponibles[0].id : ''),
+        ),
         nombre: sucursal?.nombre ?? '',
         cod_local: sucursal?.cod_local ?? '',
         direccion: sucursal?.direccion ?? '',
@@ -34,6 +72,7 @@ function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
         telefono: sucursal?.telefono ?? '',
         activa: sucursal?.activa ?? true,
     });
+    const fija = sucursal?.usada ?? false;
 
     return (
         <Formulario
@@ -46,6 +85,25 @@ function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
                 })
             }
         >
+            <Seleccion
+                id="empresa_id"
+                etiqueta="Empresa"
+                valor={data.empresa_id}
+                opciones={disponibles.map((empresa) => ({
+                    valor: String(empresa.id),
+                    etiqueta: empresa.ruc
+                        ? `${empresa.nombre} · ${empresa.ruc}`
+                        : empresa.nombre,
+                }))}
+                onCambiar={(valor) => setData('empresa_id', valor)}
+                error={errors.empresa_id}
+                ayuda={
+                    fija
+                        ? 'Ya tiene series con el RUC de su empresa: no puede pasar a otra.'
+                        : 'Emitirá comprobantes con el RUC de esta empresa.'
+                }
+                disabled={fija}
+            />
             <Campo id="nombre" etiqueta="Nombre" error={errors.nombre}>
                 <Input
                     id="nombre"
@@ -62,7 +120,9 @@ function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
                 ayuda={
                     sucursal?.principal
                         ? 'El domicilio fiscal siempre usa 0000.'
-                        : 'Los 4 dígitos que SUNAT asignó a este local anexo.'
+                        : fija
+                          ? 'Ya tiene series con este código: no se puede cambiar.'
+                          : 'Los 4 dígitos que SUNAT asignó a este local; 0000 es el domicilio fiscal.'
                 }
             >
                 <Input
@@ -71,7 +131,7 @@ function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
                     onChange={(e) => setData('cod_local', e.target.value)}
                     inputMode="numeric"
                     maxLength={4}
-                    readOnly={sucursal?.principal}
+                    readOnly={sucursal?.principal || fija}
                     required
                 />
             </Campo>
@@ -80,6 +140,7 @@ function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
                     id="direccion"
                     value={data.direccion}
                     onChange={(e) => setData('direccion', e.target.value)}
+                    maxLength={255}
                     required
                 />
             </Campo>
@@ -112,7 +173,11 @@ function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
                     />
                 </Campo>
             </div>
-            {!sucursal?.principal && (
+            {!(
+                sucursal?.principal &&
+                sucursal.empresa_activa &&
+                sucursal.activa
+            ) && (
                 <Casilla
                     id="activa"
                     etiqueta="Sucursal activa"
@@ -125,8 +190,15 @@ function FormularioSucursal({ sucursal, onCerrar }: FormularioProps) {
     );
 }
 
-export default function Sucursales({ sucursales }: { sucursales: Sucursal[] }) {
+type Props = {
+    sucursales: Sucursal[];
+    empresas: EmpresaOpcion[];
+    filtros: { empresa: number | null };
+};
+
+export default function Sucursales({ sucursales, empresas, filtros }: Props) {
     const modal = useModal<Sucursal>();
+    const variasEmpresas = empresas.length > 1;
 
     const columnas: Columna<Sucursal>[] = [
         {
@@ -134,7 +206,7 @@ export default function Sucursales({ sucursales }: { sucursales: Sucursal[] }) {
             titulo: 'Sucursal',
             celda: (fila) => (
                 <>
-                    {fila.nombre}
+                    <span className="font-medium">{fila.nombre}</span>
                     {fila.principal && (
                         <span className="text-muted-foreground">
                             {' '}
@@ -144,6 +216,16 @@ export default function Sucursales({ sucursales }: { sucursales: Sucursal[] }) {
                 </>
             ),
         },
+        ...(variasEmpresas
+            ? [
+                  {
+                      clave: 'empresa',
+                      titulo: 'Empresa',
+                      celda: (fila: Sucursal) => fila.empresa,
+                      secundaria: true,
+                  },
+              ]
+            : []),
         {
             clave: 'codigo',
             titulo: 'Código',
@@ -168,14 +250,36 @@ export default function Sucursales({ sucursales }: { sucursales: Sucursal[] }) {
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => modal.abrir(fila)}
-                    aria-label={`Editar ${fila.nombre}`}
-                >
-                    Editar
-                </Button>
+                <div className="flex justify-end gap-1">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => modal.abrir(fila)}
+                        aria-label={`Editar ${fila.nombre}`}
+                    >
+                        Editar
+                    </Button>
+                    {!fila.usada && (
+                        <Confirmar
+                            titulo={`¿Eliminar ${fila.nombre}?`}
+                            detalle="Solo se elimina si nunca tuvo ventas, compras, stock ni cajas; si no, desactívala. Si la API ya tiene este local, también se elimina allí."
+                            accion="Eliminar sucursal"
+                            onConfirmar={() =>
+                                router.delete(destroy(fila.id), {
+                                    preserveScroll: true,
+                                })
+                            }
+                        >
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Eliminar ${fila.nombre}`}
+                            >
+                                <Trash2 />
+                            </Button>
+                        </Confirmar>
+                    )}
+                </div>
             ),
         },
     ];
@@ -185,17 +289,46 @@ export default function Sucursales({ sucursales }: { sucursales: Sucursal[] }) {
             <Head title="Sucursales" />
             <Seccion
                 titulo="Sucursales"
-                descripcion="Cada una tendrá su propio stock, sus cajas y sus series"
+                descripcion="Cada una tiene su stock, sus cajas y sus series, y emite con el RUC de su empresa"
                 acciones={
-                    <Button onClick={() => modal.abrir()}>
+                    <Button
+                        onClick={() => modal.abrir()}
+                        disabled={!empresas.some(({ activa }) => activa)}
+                    >
                         <Plus /> Nueva sucursal
                     </Button>
                 }
             >
+                {variasEmpresas && (
+                    <Filtro
+                        etiqueta="Empresa"
+                        valor={String(filtros.empresa ?? 'todas')}
+                        opciones={[
+                            { valor: 'todas', etiqueta: 'Todas las empresas' },
+                            ...empresas.map((empresa) => ({
+                                valor: String(empresa.id),
+                                etiqueta: empresa.nombre,
+                            })),
+                        ]}
+                        onCambiar={(valor) =>
+                            router.get(
+                                index({
+                                    query:
+                                        valor === 'todas'
+                                            ? {}
+                                            : { empresa: valor },
+                                }),
+                                {},
+                                { preserveState: true, preserveScroll: true },
+                            )
+                        }
+                    />
+                )}
                 <DataTable
                     columnas={columnas}
                     filas={sucursales}
                     claveFila={(fila) => fila.id}
+                    vacio="Esta empresa aún no tiene sucursales."
                 />
             </Seccion>
             <Modal
@@ -205,11 +338,13 @@ export default function Sucursales({ sucursales }: { sucursales: Sucursal[] }) {
                 titulo={modal.registro ? 'Editar sucursal' : 'Nueva sucursal'}
                 descripcion={
                     modal.registro?.nombre ??
-                    'Debe estar declarada en tu ficha RUC'
+                    'Debe estar declarada en la ficha RUC de su empresa'
                 }
             >
                 <FormularioSucursal
                     sucursal={modal.registro}
+                    empresas={empresas}
+                    empresaInicial={filtros.empresa}
                     onCerrar={modal.cerrar}
                 />
             </Modal>

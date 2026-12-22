@@ -15,6 +15,7 @@ use App\Modules\Facturacion\Models\ResumenDiario;
 use App\Modules\Facturacion\Rules\UrlDeApi;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -27,6 +28,56 @@ class ApiSunatClient
 {
     private const int LARGO_LOG = 20_000;
 
+    /** Campos que nunca quedan en el registro de llamadas. */
+    private const array SECRETOS = ['sol_pass', 'client_secret', 'contrasena_certificado', 'api_key', 'api_secret', 'token'];
+
+    /**
+     * Da de alta una empresa en la API (endpoint público). Devuelve sus
+     * credenciales: el secreto no se puede volver a consultar.
+     *
+     * @param  array<string, scalar|null>  $datos
+     * @return array<string, mixed>
+     */
+    public function registrar(string $baseUrl, array $datos, UploadedFile $certificado): array
+    {
+        return $this->enviar($this->publica($baseUrl), 'POST', '/registro', array_filter($datos, fn ($valor): bool => $valor !== null && $valor !== ''), archivos: ['certificado' => $certificado], sensible: true);
+    }
+
+    /** @return array<array-key, mixed> Planes de la API (endpoint público). */
+    public function planes(string $baseUrl): array
+    {
+        return $this->enviar($this->publica($baseUrl), 'GET', '/planes');
+    }
+
+    /** Pide que la API envíe al correo de la empresa un código para recuperar sus credenciales. */
+    public function solicitarRecuperacion(string $baseUrl, string $ruc): void
+    {
+        $this->enviar($this->publica($baseUrl), 'POST', '/credenciales/recuperar', ['ruc' => $ruc]);
+    }
+
+    /** @return array<string, mixed> Credenciales nuevas a cambio del código recibido por correo. */
+    public function verificarRecuperacion(string $baseUrl, string $token): array
+    {
+        return $this->enviar($this->publica($baseUrl), 'POST', '/credenciales/recuperar/verificar', ['token' => $token], sensible: true);
+    }
+
+    /** @return array<string, mixed> Las anteriores dejan de servir en cuanto responde. */
+    public function regenerarCredenciales(ConexionFacturacion $conexion): array
+    {
+        return $this->enviar($conexion, 'POST', '/empresa/credenciales/regenerar', sensible: true);
+    }
+
+    public function subirCertificado(ConexionFacturacion $conexion, UploadedFile $certificado, ?string $contrasena): void
+    {
+        $this->enviar($conexion, 'POST', '/empresa/certificado', array_filter(['contrasena_certificado' => $contrasena]), archivos: ['certificado' => $certificado], sensible: true);
+    }
+
+    /** @return array<string, mixed> */
+    public function subirLogo(ConexionFacturacion $conexion, UploadedFile $logo): array
+    {
+        return $this->enviar($conexion, 'POST', '/empresa/logo', archivos: ['logo' => $logo]);
+    }
+
     /** @return array<string, mixed> */
     public function empresa(ConexionFacturacion $conexion): array
     {
@@ -36,7 +87,7 @@ class ApiSunatClient
     /** @param  array<string, mixed>  $datos */
     public function actualizarEmpresa(ConexionFacturacion $conexion, array $datos): void
     {
-        $this->enviar($conexion, 'PUT', '/empresa', $datos);
+        $this->enviar($conexion, 'PUT', '/empresa', $datos, sensible: isset($datos['sol_pass']) || isset($datos['client_secret']));
     }
 
     /** @return array<array-key, mixed> */
@@ -57,10 +108,28 @@ class ApiSunatClient
         ]));
     }
 
-    /** @return array<array-key, mixed> */
+    /** @param  array<string, mixed>  $datos  Solo lo que cambia: el código de local no se puede cambiar. */
+    public function actualizarSucursal(ConexionFacturacion $conexion, int $id, array $datos): void
+    {
+        $this->enviar($conexion, 'PUT', "/sucursales/{$id}", $datos);
+    }
+
+    /** La API la rechaza si es la principal o si aún tiene series. */
+    public function eliminarSucursal(ConexionFacturacion $conexion, int $id): void
+    {
+        $this->enviar($conexion, 'DELETE', "/sucursales/{$id}");
+    }
+
+    /** @return array<array-key, mixed> Incluye las desactivadas: su número tampoco se puede repetir. */
     public function series(ConexionFacturacion $conexion): array
     {
-        return $this->enviar($conexion, 'GET', '/series');
+        return $this->enviar($conexion, 'GET', '/series?include_inactive=1');
+    }
+
+    /** @param  array{activo?: bool, correlativo?: int, sucursal_id?: int}  $datos */
+    public function actualizarSerie(ConexionFacturacion $conexion, int $id, array $datos): void
+    {
+        $this->enviar($conexion, 'PUT', "/series/{$id}", $datos);
     }
 
     public function crearSerie(ConexionFacturacion $conexion, Serie $serie, int $sucursalApi): void
@@ -207,17 +276,22 @@ class ApiSunatClient
     /**
      * @param  array<string, mixed>  $datos
      * @param  string|null  $clave  Con la misma clave y el mismo cuerpo, la API repite su respuesta.
+     * @param  array<string, UploadedFile>  $archivos
      * @return array<string, mixed> El contenido de `datos` en la respuesta.
      */
-    private function enviar(ConexionFacturacion $conexion, string $metodo, string $ruta, array $datos = [], ?Comprobante $comprobante = null, ?string $clave = null): array
+    private function enviar(ConexionFacturacion $conexion, string $metodo, string $ruta, array $datos = [], ?Comprobante $comprobante = null, ?string $clave = null, array $archivos = [], bool $sensible = false): array
     {
-        $contenido = $this->pedir($conexion, $metodo, $ruta, $datos, $comprobante, $clave)->json('datos');
+        $contenido = $this->pedir($conexion, $metodo, $ruta, $datos, $comprobante, $clave, archivos: $archivos, sensible: $sensible)->json('datos');
 
         return is_array($contenido) ? $contenido : [];
     }
 
-    /** @param  array<string, mixed>  $datos */
-    private function pedir(ConexionFacturacion $conexion, string $metodo, string $ruta, array $datos = [], ?Comprobante $comprobante = null, ?string $clave = null, bool $binario = false): Response
+    /**
+     * @param  array<string, mixed>  $datos
+     * @param  array<string, UploadedFile>  $archivos  Con archivos, la petición va como formulario.
+     * @param  bool  $sensible  La respuesta trae credenciales: no se guarda en el registro.
+     */
+    private function pedir(ConexionFacturacion $conexion, string $metodo, string $ruta, array $datos = [], ?Comprobante $comprobante = null, ?string $clave = null, bool $binario = false, array $archivos = [], bool $sensible = false): Response
     {
         if (! UrlDeApi::esSegura($conexion->base_url)) {
             throw new FallaDeFacturacion('La dirección de la API de facturación no es válida.');
@@ -227,13 +301,22 @@ class ApiSunatClient
         $respuesta = null;
 
         try {
-            $respuesta = Http::baseUrl($conexion->base_url)
+            $peticion = Http::baseUrl($conexion->base_url)
                 ->withHeaders(array_filter(['X-Api-Key' => $conexion->api_key, 'X-Api-Secret' => $conexion->api_secret, 'Idempotency-Key' => $clave]))
                 ->acceptJson()
                 ->connectTimeout(5)
                 ->timeout(30)
-                ->withoutRedirecting()
-                ->send($metodo, $ruta, $datos === [] ? [] : ['json' => $datos]);
+                ->withoutRedirecting();
+
+            foreach ($archivos as $campo => $archivo) {
+                $peticion->attach($campo, (string) $archivo->getContent(), $archivo->getClientOriginalName());
+            }
+
+            $respuesta = $peticion->send($metodo, $ruta, match (true) {
+                $archivos !== [] => ['multipart' => $datos],
+                $datos === [] => [],
+                default => ['json' => $datos],
+            });
         } catch (ConnectionException) {
             throw new FallaDeFacturacion('La API de facturación no respondió. Revisa la dirección o vuelve a intentarlo.', TipoFalla::Incierta);
         } finally {
@@ -243,8 +326,12 @@ class ApiSunatClient
                 'ruta' => $ruta,
                 'http_status' => $respuesta?->status(),
                 'duracion_ms' => intdiv(hrtime(true) - $inicio, 1_000_000),
-                'solicitud' => $datos === [] ? null : Str::limit((string) json_encode($datos, JSON_UNESCAPED_UNICODE), self::LARGO_LOG),
-                'respuesta' => $respuesta === null || ($binario && $respuesta->successful()) ? null : Str::limit(mb_scrub($respuesta->body()), self::LARGO_LOG),
+                'solicitud' => $datos === [] && $archivos === [] ? null : Str::limit((string) json_encode([...$this->censurar($datos), ...array_map(fn (UploadedFile $archivo): string => "[archivo {$archivo->getClientOriginalName()}]", $archivos)], JSON_UNESCAPED_UNICODE), self::LARGO_LOG),
+                'respuesta' => match (true) {
+                    $respuesta === null, $binario && $respuesta->successful() => null,
+                    $sensible && $respuesta->successful() => '[oculta: trae credenciales]',
+                    default => Str::limit(mb_scrub($respuesta->body()), self::LARGO_LOG),
+                },
                 'error' => $respuesta === null ? 'Sin respuesta' : null,
             ]);
         }
@@ -254,6 +341,27 @@ class ApiSunatClient
         }
 
         return $respuesta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    private function censurar(array $datos): array
+    {
+        foreach (self::SECRETOS as $campo) {
+            if (isset($datos[$campo])) {
+                $datos[$campo] = '***';
+            }
+        }
+
+        return $datos;
+    }
+
+    /** Para los endpoints públicos: sin credenciales. */
+    private function publica(string $baseUrl): ConexionFacturacion
+    {
+        return (new ConexionFacturacion)->forceFill(['base_url' => $baseUrl, 'api_key' => '', 'api_secret' => '']);
     }
 
     private function falla(Response $respuesta): FallaDeFacturacion

@@ -6,7 +6,7 @@ use App\Modules\Configuracion\Exceptions\ConfiguracionInvalida;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Documentos\Models\ConexionDocumentos;
 use App\Modules\Documentos\Services\ApisPeruClient;
-use App\Modules\Facturacion\Models\ConexionFacturacion;
+use App\Modules\Facturacion\Enums\Entorno;
 use App\Modules\Facturacion\Services\ApiSunatClient;
 
 /** Una conexión solo queda verificada si el servicio respondió con datos del RUC propio. */
@@ -17,19 +17,24 @@ class ProbarConexiones
         private readonly ApisPeruClient $documentos,
     ) {}
 
-    public function facturacion(): void
+    /** @param  bool  $tomarEntorno  Si las credenciales llegaron sin saber su entorno, se toma el que diga la API. */
+    public function facturacion(Empresa $empresa, bool $tomarEntorno = false): void
     {
-        $conexion = ConexionFacturacion::actual() ?? throw new ConfiguracionInvalida('Primero guarda los datos de la conexión.');
-        $ruc = $this->rucPropio();
+        $conexion = $empresa->conexion ?? throw new ConfiguracionInvalida('Primero guarda los datos de la conexión.');
+        $ruc = $empresa->ruc ?? throw new ConfiguracionInvalida("Primero registra el RUC de {$empresa->nombre()}.");
 
         $conexion->forceFill(['verificada_at' => null])->save();
         $datos = $this->facturacion->empresa($conexion);
 
         if (($datos['ruc'] ?? null) !== $ruc) {
-            throw new ConfiguracionInvalida('La API respondió, pero las credenciales no corresponden al RUC de tu empresa.');
+            throw new ConfiguracionInvalida("La API respondió, pero las credenciales no corresponden al RUC {$ruc}.");
         }
 
-        if (isset($datos['entorno']) && $datos['entorno'] !== $conexion->entorno->value) {
+        $entorno = Entorno::tryFrom(is_string($datos['entorno'] ?? null) ? $datos['entorno'] : '');
+
+        if ($tomarEntorno && $entorno !== null) {
+            $conexion->entorno = $entorno;
+        } elseif ($entorno !== null && $entorno !== $conexion->entorno) {
             throw new ConfiguracionInvalida('La API respondió, pero está configurada en otro entorno. Revisa si es de pruebas o de producción.');
         }
 
@@ -39,15 +44,10 @@ class ProbarConexiones
     public function documentos(): void
     {
         $conexion = ConexionDocumentos::actual() ?? throw new ConfiguracionInvalida('Primero guarda el token.');
-        $ruc = $this->rucPropio();
+        $ruc = Empresa::query()->whereNotNull('ruc')->orderBy('id')->value('ruc') ?? throw new ConfiguracionInvalida('Primero registra el RUC de una empresa.');
 
         $conexion->forceFill(['verificada_at' => null])->save();
-        $this->documentos->ruc($conexion, $ruc);
+        $this->documentos->ruc($conexion, (string) $ruc);
         $conexion->forceFill(['verificada_at' => now()])->save();
-    }
-
-    private function rucPropio(): string
-    {
-        return Empresa::actual()->ruc ?? throw new ConfiguracionInvalida('Primero registra el RUC de tu empresa.');
     }
 }

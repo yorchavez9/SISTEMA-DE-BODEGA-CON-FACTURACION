@@ -397,8 +397,8 @@ function PantallaDeVenta({
             {sin_regimen && (
                 <Alert className="m-4 mb-0 w-auto">
                     <AlertDescription>
-                        Para cobrar falta elegir el régimen tributario en
-                        Configuración, Comprobantes.
+                        Para cobrar falta elegir el régimen tributario de la
+                        empresa de esta sucursal en Configuración, Empresas.
                     </AlertDescription>
                 </Alert>
             )}

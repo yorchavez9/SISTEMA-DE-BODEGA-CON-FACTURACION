@@ -66,7 +66,8 @@ class User extends Authenticatable
     {
         $consulta = $this->esAdministrador() ? Sucursal::query() : $this->sucursales();
 
-        return $consulta->where('activa', true)->orderBy('cod_local')->get();
+        // La empresa decide el régimen, el IGV y la conexión con que se vende en cada una.
+        return $consulta->with('empresa.conexion')->where('activa', true)->orderBy('empresa_id')->orderBy('cod_local')->get();
     }
 
     /** @return list<string> */

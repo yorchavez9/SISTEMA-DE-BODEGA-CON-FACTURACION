@@ -3,6 +3,7 @@
 namespace Tests\Feature\Seguridad;
 
 use App\Models\User;
+use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\RolBase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,9 +59,10 @@ class AccesoTest extends TestCase
             'usuarios' => ['/usuarios'],
             'roles' => ['/roles'],
             'actividad' => ['/actividad'],
-            'empresa' => ['/configuracion/empresa'],
+            'empresa' => ['/configuracion/empresas'],
             'sucursales' => ['/configuracion/sucursales'],
-            'comprobantes' => ['/configuracion/comprobantes'],
+            // El proveedor corre antes que la base: la empresa se resuelve en la prueba.
+            'empresa_detalle' => ['/configuracion/empresas/{principal}'],
             'cobro' => ['/configuracion/cobro'],
             'conexiones' => ['/configuracion/conexiones'],
             'categorias' => ['/categorias'],
@@ -73,6 +75,7 @@ class AccesoTest extends TestCase
     #[DataProvider('rutasRestringidas')]
     public function test_cajero_y_vendedor_reciben_403_por_url_directa(string $ruta): void
     {
+        $ruta = str_replace('{principal}', (string) Empresa::principal()->id, $ruta);
         $this->get($ruta)->assertRedirect('/login');
         $this->actingAs($this->usuarioConRol(RolBase::Cajero))->get($ruta)->assertForbidden();
         $this->actingAs($this->usuarioConRol(RolBase::Vendedor))->get($ruta)->assertForbidden();

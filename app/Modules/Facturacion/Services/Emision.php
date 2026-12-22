@@ -2,15 +2,13 @@
 
 namespace App\Modules\Facturacion\Services;
 
-use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\Serie;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Facturacion\Enums\TipoComprobante;
-use App\Modules\Facturacion\Models\ConexionFacturacion;
 
 /**
- * Qué puede emitir una sucursal: hace falta la conexión verificada, el régimen y
- * el IGV confirmados por la API, y una serie que ella conozca.
+ * Qué puede emitir una sucursal: su empresa activa, con la conexión verificada,
+ * el régimen y el IGV confirmados por la API, y una serie que ella conozca.
  */
 class Emision
 {
@@ -22,9 +20,10 @@ class Emision
     /** @param  string  $letra  Las notas llevan la inicial del comprobante que modifican. */
     public function serie(Sucursal $sucursal, TipoComprobante $tipo, string $letra = ''): ?Serie
     {
-        $conexion = ConexionFacturacion::actual();
+        $empresa = $sucursal->empresa;
+        $conexion = $empresa->conexion;
 
-        if ($conexion?->verificada_at === null || Empresa::actual()->sincronizada_at === null) {
+        if (! $empresa->activa || $conexion?->verificada_at === null || $empresa->sincronizada_at === null) {
             return null;
         }
 

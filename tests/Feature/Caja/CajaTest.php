@@ -43,7 +43,7 @@ class CajaTest extends TestCase
     {
         parent::setUp();
 
-        Empresa::actual()->update(['regimen' => Regimen::Mype]);
+        Empresa::principal()->update(['regimen' => Regimen::Mype]);
         $this->admin = $this->usuarioConRol(RolBase::Administrador);
         $this->cajero = $this->usuarioConRol(RolBase::Cajero);
         $this->producto = $this->producto(); // S/ 5.00

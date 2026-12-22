@@ -23,7 +23,7 @@ class TributacionTest extends TestCase
         parent::setUp();
 
         Http::preventStrayRequests();
-        Empresa::actual()->update(['ruc' => self::RUC]);
+        Empresa::principal()->update(['ruc' => self::RUC]);
         $this->actingAs($this->usuarioConRol(RolBase::Administrador));
     }
 
@@ -33,7 +33,7 @@ class TributacionTest extends TestCase
 
         $this->cambiar(['regimen' => 'mype', 'igv_tasa' => '10.50'])->assertInertiaFlash('toast.type', 'info');
 
-        $empresa = Empresa::actual();
+        $empresa = Empresa::principal();
         $this->assertSame(Regimen::Mype, $empresa->regimen);
         $this->assertSame('10.50', $empresa->igv_tasa);
         $this->assertNull($empresa->sincronizada_at);
@@ -45,8 +45,8 @@ class TributacionTest extends TestCase
         $this->cambiar(['regimen' => 'rus', 'igv_tasa' => '18.00'])->assertSessionHasErrors('nrus_categoria');
         $this->cambiar(['regimen' => 'rus', 'nrus_categoria' => 1, 'igv_tasa' => '18.00'])->assertSessionHasNoErrors();
 
-        $this->assertSame('0.00', Empresa::actual()->igv_tasa);
-        $this->assertSame(1, Empresa::actual()->nrus_categoria);
+        $this->assertSame('0.00', Empresa::principal()->igv_tasa);
+        $this->assertSame(1, Empresa::principal()->nrus_categoria);
     }
 
     public function test_exige_confirmacion_y_una_tasa_de_la_lista(): void
@@ -65,19 +65,19 @@ class TributacionTest extends TestCase
 
         $this->cambiar(['regimen' => 'mype'])->assertInertiaFlash('toast.type', 'success');
 
-        $this->assertNotNull(Empresa::actual()->sincronizada_at);
+        $this->assertNotNull(Empresa::principal()->sincronizada_at);
         Http::assertNotSent(fn (Request $peticion): bool => isset($peticion['igv_rate_override']));
     }
 
     public function test_si_la_api_no_confirma_se_conserva_el_valor_anterior(): void
     {
-        Empresa::actual()->update(['regimen' => 'general']);
+        Empresa::principal()->update(['regimen' => 'general']);
         $this->conectar();
         Http::fake(['*' => Http::response($this->respuesta('general', 18))]);
 
         $this->cambiar(['regimen' => 'mype', 'igv_tasa' => '10.50'])->assertInertiaFlash('toast.type', 'error');
 
-        $empresa = Empresa::actual();
+        $empresa = Empresa::principal();
         $this->assertSame(Regimen::General, $empresa->regimen);
         $this->assertSame('18.00', $empresa->igv_tasa);
         $this->assertNull($empresa->sincronizada_at);
@@ -95,7 +95,7 @@ class TributacionTest extends TestCase
 
     private function conectar(bool $verificada = true): void
     {
-        $conexion = new ConexionFacturacion(['base_url' => 'https://8.8.8.8/api', 'api_key' => 'k', 'api_secret' => 's', 'entorno' => 'beta']);
+        $conexion = new ConexionFacturacion(['empresa_id' => Empresa::principal()->id, 'base_url' => 'https://8.8.8.8/api', 'api_key' => 'k', 'api_secret' => 's', 'entorno' => 'beta']);
         $conexion->verificada_at = $verificada ? now()->toImmutable() : null;
         $conexion->save();
     }
@@ -109,6 +109,6 @@ class TributacionTest extends TestCase
     /** @param  array<string, mixed>  $cambios */
     private function cambiar(array $cambios = []): TestResponse
     {
-        return $this->put('/configuracion/tributacion', ['regimen' => 'general', 'igv_tasa' => '18.00', 'confirmado' => true, ...$cambios]);
+        return $this->put('/configuracion/empresas/'.Empresa::principal()->id.'/tributacion', ['regimen' => 'general', 'igv_tasa' => '18.00', 'confirmado' => true, ...$cambios]);
     }
 }

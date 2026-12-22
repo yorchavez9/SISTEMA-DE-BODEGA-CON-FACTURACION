@@ -25,16 +25,15 @@ class ReporteComprobantes implements ConsultaReporte
 
     public function ejecutar(Filtros $filtros): Reporte
     {
-        $entorno = ConexionFacturacion::actual()?->entorno;
+        $pruebas = ConexionFacturacion::enPruebas($filtros->sucursales);
 
         if ($filtros->agrupar === 'registro') {
-            return $this->registro($filtros, $entorno);
+            return $this->registro($filtros, $pruebas);
         }
 
-        $grupos = DB::table('comprobantes')
+        $grupos = ConexionFacturacion::vigentes(DB::table('comprobantes'))
             ->whereIn('sucursal_id', $filtros->sucursales)
             ->whereBetween('fecha_emision', [$filtros->periodo->desde->toDateString(), $filtros->periodo->hasta->toDateString()])
-            ->when($entorno, fn ($consulta) => $consulta->where('entorno', $entorno))
             ->selectRaw('tipo, estado, COUNT(*) AS cantidad, SUM(total) AS total')
             ->groupBy('tipo', 'estado')
             ->orderBy('tipo')
@@ -63,7 +62,7 @@ class ReporteComprobantes implements ConsultaReporte
                 Reporte::dato('Con problemas', $contar(...EstadoComprobante::conProblema()), Formato::Entero),
                 Reporte::dato('Anulados', $contar(EstadoComprobante::Anulado), Formato::Entero),
             ],
-            nota: $entorno?->value === 'beta' ? 'Comprobantes de prueba: no tienen valor ante SUNAT.' : null,
+            nota: $pruebas ? 'Incluye comprobantes de prueba: no tienen valor ante SUNAT.' : null,
         );
     }
 
@@ -71,15 +70,14 @@ class ReporteComprobantes implements ConsultaReporte
      * Una fila por comprobante, con los importes que se enviaron a la API.
      * Las notas de crédito restan.
      */
-    private function registro(Filtros $filtros, ?Entorno $entorno): Reporte
+    private function registro(Filtros $filtros, bool $pruebas): Reporte
     {
         $filas = [];
         $enProceso = 0;
-        $consulta = DB::table('comprobantes AS c')
+        $consulta = ConexionFacturacion::vigentes(DB::table('comprobantes AS c'), 'c')
             ->leftJoin('comprobantes AS a', 'a.id', 'c.comprobante_afectado_id')
             ->whereIn('c.sucursal_id', $filtros->sucursales)
             ->whereBetween('c.fecha_emision', [$filtros->periodo->desde->toDateString(), $filtros->periodo->hasta->toDateString()])
-            ->when($entorno, fn ($consulta) => $consulta->where('c.entorno', $entorno))
             ->select('c.id', 'c.fecha_emision', 'c.tipo', 'c.serie', 'c.correlativo', 'c.estado', 'c.payload', 'a.tipo AS a_tipo', 'a.serie AS a_serie', 'a.correlativo AS a_correlativo')
             ->orderBy('c.fecha_emision')->orderBy('c.tipo')->orderBy('c.serie')->orderBy('c.correlativo');
 
@@ -139,7 +137,7 @@ class ReporteComprobantes implements ConsultaReporte
                 Reporte::dato('Total', $totales['total']),
             ],
             nota: implode(' ', array_filter([
-                $entorno === Entorno::Beta ? 'Comprobantes de prueba: no tienen valor ante SUNAT.' : null,
+                $pruebas ? 'Incluye comprobantes de prueba: no tienen valor ante SUNAT.' : null,
                 $enProceso > 0 ? "{$enProceso} comprobantes siguen en proceso: espera su respuesta antes de entregar el registro." : null,
                 'Anulados y rechazados van en cero. Las notas de crédito restan. Revísalo con tu contador antes de declarar.',
             ])),

@@ -36,7 +36,7 @@ class ConexionesTest extends TestCase
         parent::setUp();
 
         Http::preventStrayRequests();
-        Empresa::actual()->update(['ruc' => self::RUC]);
+        Empresa::principal()->update(['ruc' => self::RUC]);
         $this->actingAs($this->usuarioConRol(RolBase::Administrador));
     }
 
@@ -45,7 +45,7 @@ class ConexionesTest extends TestCase
         $this->guardar()->assertSessionHasNoErrors();
         $this->put('/configuracion/conexiones/documentos', ['token' => 'token-privado-de-apisperu-3'])->assertSessionHasNoErrors();
 
-        $this->assertSame(self::KEY, ConexionFacturacion::actual()?->api_key);
+        $this->assertSame(self::KEY, ConexionFacturacion::deEmpresa(Empresa::principal()->id)?->api_key);
         $crudo = json_encode([DB::table('conexiones_facturacion')->get(), DB::table('conexion_documentos')->get(), Auditoria::query()->get()]);
         $pagina = $this->get('/configuracion/conexiones')->assertOk()->getContent();
 
@@ -70,7 +70,7 @@ class ConexionesTest extends TestCase
         $this->get('/configuracion/conexiones')->assertOk();
         $this->guardar(['api_key' => '', 'api_secret' => ''])->assertSessionHasErrors(['api_key', 'api_secret']);
         $this->guardar()->assertSessionHasNoErrors();
-        $this->assertSame(self::SECRET, ConexionFacturacion::actual()?->api_secret);
+        $this->assertSame(self::SECRET, ConexionFacturacion::deEmpresa(Empresa::principal()->id)?->api_secret);
     }
 
     public function test_cambiar_la_direccion_exige_escribir_de_nuevo_las_credenciales(): void
@@ -79,11 +79,11 @@ class ConexionesTest extends TestCase
 
         $this->guardar(['base_url' => 'https://1.1.1.1/api', 'api_key' => '', 'api_secret' => ''])
             ->assertSessionHasErrors(['api_key', 'api_secret']);
-        $this->assertSame(self::URL, ConexionFacturacion::actual()?->base_url);
+        $this->assertSame(self::URL, ConexionFacturacion::deEmpresa(Empresa::principal()->id)?->base_url);
 
         // Con la misma dirección, dejarlas vacías conserva las guardadas.
         $this->guardar(['api_key' => '', 'api_secret' => ''])->assertSessionHasNoErrors();
-        $this->assertSame(self::SECRET, ConexionFacturacion::actual()->api_secret);
+        $this->assertSame(self::SECRET, ConexionFacturacion::deEmpresa(Empresa::principal()->id)->api_secret);
     }
 
     /** @return array<string, array{string, bool}> */
@@ -120,17 +120,17 @@ class ConexionesTest extends TestCase
             ->push(['estado' => 'error', 'mensaje' => 'No autorizado'], 401),
         ]);
 
-        $this->post('/configuracion/conexiones/facturacion/probar')->assertInertiaFlash('toast.type', 'error');
-        $this->assertNull(ConexionFacturacion::actual()?->verificada_at);
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/probar')->assertInertiaFlash('toast.type', 'error');
+        $this->assertNull(ConexionFacturacion::deEmpresa(Empresa::principal()->id)?->verificada_at);
 
-        $this->post('/configuracion/conexiones/facturacion/probar')->assertInertiaFlash('toast.type', 'success');
-        $this->assertNotNull(ConexionFacturacion::actual()?->verificada_at);
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/probar')->assertInertiaFlash('toast.type', 'success');
+        $this->assertNotNull(ConexionFacturacion::deEmpresa(Empresa::principal()->id)?->verificada_at);
         Http::assertSent(fn (Request $peticion): bool => $peticion->url() === self::URL.'/empresa'
             && $peticion->hasHeader('X-Api-Key', self::KEY) && $peticion->hasHeader('X-Api-Secret', self::SECRET));
 
         // Si deja de responder bien, pierde la verificación.
-        $this->post('/configuracion/conexiones/facturacion/probar')->assertInertiaFlash('toast.type', 'error');
-        $this->assertNull(ConexionFacturacion::actual()?->verificada_at);
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/probar')->assertInertiaFlash('toast.type', 'error');
+        $this->assertNull(ConexionFacturacion::deEmpresa(Empresa::principal()->id)?->verificada_at);
     }
 
     public function test_apisperu_no_se_da_por_valido_con_un_200_sin_datos(): void
@@ -164,7 +164,7 @@ class ConexionesTest extends TestCase
     {
         $this->actingAs($this->usuarioConPermisos(Permiso::ConfiguracionGestionar));
 
-        $this->get('/configuracion/empresa')->assertOk();
+        $this->get('/configuracion/empresas')->assertOk();
         $this->get('/configuracion/conexiones')->assertForbidden();
         $this->guardar()->assertForbidden();
     }
@@ -172,7 +172,7 @@ class ConexionesTest extends TestCase
     /** @param  array<string, mixed>  $cambios */
     private function guardar(array $cambios = []): TestResponse
     {
-        return $this->put('/configuracion/conexiones/facturacion', [
+        return $this->put('/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/conexion', [
             'base_url' => self::URL, 'api_key' => self::KEY, 'api_secret' => self::SECRET, 'entorno' => 'beta', ...$cambios,
         ]);
     }

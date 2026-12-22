@@ -4,7 +4,6 @@ namespace App\Modules\Ventas\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Configuracion\Models\Configuracion;
-use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\ReglasDePago;
 use App\Modules\Configuracion\Services\SucursalActiva;
@@ -55,7 +54,8 @@ class FiadoController extends Controller
         $recordados = RecordatorioDeuda::query()->whereIn('id', RecordatorioDeuda::query()
             ->selectRaw('MAX(id)')->whereIn('cliente_id', $clientes->pluck('id'))->groupBy('cliente_id'))
             ->get()->keyBy('cliente_id');
-        $empresa = Empresa::actual();
+        // Los fiados se cobran en cualquier sucursal: el mensaje firma la empresa en que se trabaja.
+        $empresa = $this->activa->exigir($request->user())->empresa;
 
         return Inertia::render('ventas/fiados', [
             'filtros' => ['buscar' => $buscar, 'ver' => $vista],
@@ -113,7 +113,7 @@ class FiadoController extends Controller
     }
 
     /** Para entregar en mano: lo pendiente, venta por venta. */
-    public function estado(Cliente $cliente): View
+    public function estado(Request $request, Cliente $cliente): View
     {
         $ventas = Venta::query()->with('sucursal')->where('cliente_id', $cliente->id)->where('saldo', '>', 0)->orderBy('id')->get();
         abort_if($ventas->isEmpty(), 404);
@@ -122,7 +122,7 @@ class FiadoController extends Controller
             'cliente' => $cliente,
             'ventas' => $ventas,
             'deuda' => $ventas->reduce(fn (Dinero $suma, Venta $venta): Dinero => $suma->sumar(Dinero::de($venta->saldo)), Dinero::cero()),
-            'empresa' => Empresa::actual(),
+            'empresa' => $this->activa->exigir($request->user())->empresa,
             'impresion' => Configuracion::impresion(),
         ]);
     }

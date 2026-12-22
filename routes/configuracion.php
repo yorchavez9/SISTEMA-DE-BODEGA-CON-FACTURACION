@@ -1,32 +1,40 @@
 <?php
 
 use App\Modules\Configuracion\Http\Controllers\CobroController;
-use App\Modules\Configuracion\Http\Controllers\ComprobanteController;
 use App\Modules\Configuracion\Http\Controllers\ConexionController;
 use App\Modules\Configuracion\Http\Controllers\EmpresaController;
+use App\Modules\Configuracion\Http\Controllers\FacturacionEmpresaController;
+use App\Modules\Configuracion\Http\Controllers\SerieController;
 use App\Modules\Configuracion\Http\Controllers\SucursalController;
+use App\Modules\Configuracion\Http\Controllers\TributacionController;
 use App\Modules\Seguridad\Enums\Permiso;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function () {
     Route::put('sucursal-activa', [SucursalController::class, 'activar'])->name('sucursal-activa.update');
-    Route::get('empresa/logo', [EmpresaController::class, 'logo'])->name('configuracion.logo');
 
     Route::prefix('configuracion')->name('configuracion.')->middleware('can:'.Permiso::ConfiguracionGestionar->value)->group(function () {
-        Route::get('empresa', [EmpresaController::class, 'edit'])->name('empresa.edit');
-        Route::put('empresa', [EmpresaController::class, 'update'])->name('empresa.update');
-        Route::post('empresa/logo', [EmpresaController::class, 'guardarLogo'])->name('empresa.logo');
+        Route::get('empresas', [EmpresaController::class, 'index'])->name('empresas.index');
+        Route::post('empresas', [EmpresaController::class, 'store'])->name('empresas.store');
+        Route::get('empresas/{empresa}', [EmpresaController::class, 'show'])->name('empresas.show');
+        Route::put('empresas/{empresa}', [EmpresaController::class, 'update'])->middleware('throttle:20,1')->name('empresas.update');
+        Route::put('empresas/{empresa}/estado', [EmpresaController::class, 'estado'])->name('empresas.estado');
+        Route::delete('empresas/{empresa}', [EmpresaController::class, 'destroy'])->name('empresas.destroy');
+        Route::post('empresas/{empresa}/logo', [EmpresaController::class, 'guardarLogo'])->middleware('throttle:20,1')->name('empresas.logo');
+        Route::get('empresas/{empresa}/logo', [EmpresaController::class, 'logo'])->name('empresas.logo.ver');
+
+        Route::put('empresas/{empresa}/tributacion', [TributacionController::class, 'tributacion'])->middleware('throttle:10,1')->name('empresas.tributacion');
+        Route::put('empresas/{empresa}/boletas', [TributacionController::class, 'boletas'])->name('empresas.boletas');
+
+        Route::post('empresas/{empresa}/series', [SerieController::class, 'store'])->middleware('throttle:30,1')->name('series.store');
+        Route::post('empresas/{empresa}/series/sincronizar', [SerieController::class, 'sincronizar'])->middleware('throttle:10,1')->name('series.sincronizar');
+        Route::put('series/{serie}', [SerieController::class, 'update'])->middleware('throttle:30,1')->name('series.update');
+        Route::delete('series/{serie}', [SerieController::class, 'destroy'])->middleware('throttle:30,1')->name('series.destroy');
 
         Route::get('sucursales', [SucursalController::class, 'index'])->name('sucursales.index');
-        Route::post('sucursales', [SucursalController::class, 'store'])->name('sucursales.store');
-        Route::put('sucursales/{sucursal}', [SucursalController::class, 'update'])->name('sucursales.update');
-
-        Route::get('comprobantes', [ComprobanteController::class, 'index'])->name('comprobantes.index');
-        Route::put('tributacion', [ComprobanteController::class, 'tributacion'])->middleware('throttle:10,1')->name('tributacion.update');
-        Route::put('boletas', [ComprobanteController::class, 'boletas'])->name('boletas.update');
-        Route::post('series', [ComprobanteController::class, 'crearSerie'])->name('series.store');
-        Route::post('series/sincronizar', [ComprobanteController::class, 'sincronizarSeries'])->middleware('throttle:10,1')->name('series.sincronizar');
-        Route::put('series/{serie}', [ComprobanteController::class, 'actualizarSerie'])->name('series.update');
+        Route::post('sucursales', [SucursalController::class, 'store'])->middleware('throttle:30,1')->name('sucursales.store');
+        Route::put('sucursales/{sucursal}', [SucursalController::class, 'update'])->middleware('throttle:30,1')->name('sucursales.update');
+        Route::delete('sucursales/{sucursal}', [SucursalController::class, 'destroy'])->middleware('throttle:30,1')->name('sucursales.destroy');
 
         Route::get('cobro', [CobroController::class, 'index'])->name('cobro.index');
         Route::post('metodos-pago', [CobroController::class, 'crearMetodo'])->name('metodos.store');
@@ -36,14 +44,24 @@ Route::middleware('auth')->group(function () {
         Route::put('avisos', [CobroController::class, 'avisos'])->name('avisos.update');
     });
 
+    // Lo que toca credenciales de la API de facturación: solo con permiso de conexiones.
+    Route::prefix('configuracion/empresas/{empresa}/facturacion')->name('facturacion-empresa.')
+        ->middleware(['can:'.Permiso::ConexionesGestionar->value, 'throttle:10,1'])
+        ->controller(FacturacionEmpresaController::class)->group(function () {
+            Route::put('conexion', 'conexion')->name('conexion');
+            Route::post('probar', 'probar')->name('probar');
+            Route::post('registrar', 'registrar')->name('registrar');
+            Route::post('certificado', 'certificado')->name('certificado');
+            Route::put('sunat', 'sunat')->name('sunat');
+            Route::put('impresos', 'impresos')->name('impresos');
+            Route::post('credenciales/regenerar', 'regenerar')->name('regenerar');
+            Route::post('credenciales/recuperar', 'solicitarRecuperacion')->name('recuperar');
+            Route::post('credenciales/recuperar/verificar', 'verificarRecuperacion')->name('recuperar.verificar');
+        });
+
     Route::prefix('configuracion/conexiones')->name('conexiones.')->middleware('can:'.Permiso::ConexionesGestionar->value)->group(function () {
         Route::get('/', [ConexionController::class, 'index'])->name('index');
-        Route::put('facturacion', [ConexionController::class, 'facturacion'])->name('facturacion.update');
         Route::put('documentos', [ConexionController::class, 'documentos'])->name('documentos.update');
-
-        Route::middleware('throttle:10,1')->group(function () {
-            Route::post('facturacion/probar', [ConexionController::class, 'probarFacturacion'])->name('facturacion.probar');
-            Route::post('documentos/probar', [ConexionController::class, 'probarDocumentos'])->name('documentos.probar');
-        });
+        Route::post('documentos/probar', [ConexionController::class, 'probarDocumentos'])->middleware('throttle:10,1')->name('documentos.probar');
     });
 });

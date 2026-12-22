@@ -43,7 +43,7 @@ class ReportesTest extends TestCase
         parent::setUp();
 
         $this->travelTo('2026-11-20 10:00:00');
-        Empresa::actual()->update(['regimen' => Regimen::Mype]);
+        Empresa::principal()->update(['regimen' => Regimen::Mype]);
         $this->admin = $this->usuarioConRol(RolBase::Administrador);
         $this->cajero = $this->usuarioConRol(RolBase::Cajero);
         $this->producto = $this->producto('=Aceite', datos: ['categoria_id' => Categoria::query()->create(['nombre' => 'Abarrotes', 'activo' => true])->id]);
@@ -239,7 +239,7 @@ class ReportesTest extends TestCase
     public function test_los_filtros_del_inicio_se_aplican_y_no_se_pueden_forzar(): void
     {
         $this->dosDias();
-        $otra = Sucursal::query()->create(['nombre' => 'Norte', 'cod_local' => '0002']);
+        $otra = Sucursal::query()->create(['empresa_id' => Empresa::principal()->id, 'nombre' => 'Norte', 'cod_local' => '0002']);
 
         // Solo boletas: ninguna; un período inventado vuelve al mes.
         $this->actingAs($this->admin)->get('/dashboard?tipo=03&periodo=siglo')->assertInertia(fn (AssertableInertia $pagina) => $pagina

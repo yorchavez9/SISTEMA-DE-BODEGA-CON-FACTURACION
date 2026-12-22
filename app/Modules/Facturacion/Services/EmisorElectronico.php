@@ -29,8 +29,8 @@ class EmisorElectronico
 
     public function procesar(int $id): void
     {
-        $conexion = ConexionFacturacion::actual();
         $comprobante = Comprobante::query()->find($id);
+        $conexion = $comprobante === null ? null : ConexionFacturacion::deEmpresa($comprobante->empresa_id);
 
         if ($comprobante === null || ! $conexion?->puedeEnviar() || $comprobante->entorno !== $conexion->entorno) {
             return;
@@ -127,7 +127,7 @@ class EmisorElectronico
             return $guardado;
         }
 
-        $conexion = ConexionFacturacion::actual();
+        $conexion = ConexionFacturacion::deEmpresa($comprobante->empresa_id);
 
         if ($comprobante->api_id === null || $conexion?->verificada_at === null || $conexion->entorno !== $comprobante->entorno) {
             throw new FallaDeFacturacion('Este archivo todavía no está disponible.');
@@ -135,7 +135,7 @@ class EmisorElectronico
 
         $contenido = $this->api->archivo($conexion, $comprobante, $tipo === 'xml' ? 'xml' : 'cdr');
         $ruta = implode('/', [
-            'comprobantes', $comprobante->entorno->value, $comprobante->fecha_emision->format('Y/m'),
+            'comprobantes', "empresa-{$comprobante->empresa_id}", $comprobante->entorno->value, $comprobante->fecha_emision->format('Y/m'),
             "{$comprobante->tipo->value}-{$comprobante->serie}-{$comprobante->correlativo}.".($tipo === 'xml' ? 'xml' : 'zip'),
         ]);
 

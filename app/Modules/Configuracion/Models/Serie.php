@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
+ * @property int $empresa_id Copiada de la sucursal: la numeración es única por RUC.
  * @property int $sucursal_id
  * @property TipoComprobante $tipo_comprobante
  * @property string $serie
@@ -27,6 +28,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Serie extends Model
 {
     protected $table = 'series';
+
+    protected static function booted(): void
+    {
+        static::saving(function (Serie $serie): void {
+            if ($serie->isDirty('sucursal_id') || ! $serie->exists) {
+                $serie->empresa_id = (int) Sucursal::query()->whereKey($serie->sucursal_id)->value('empresa_id');
+            }
+        });
+    }
 
     /** @return BelongsTo<Sucursal, $this> */
     public function sucursal(): BelongsTo

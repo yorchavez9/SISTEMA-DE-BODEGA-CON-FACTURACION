@@ -1117,6 +1117,29 @@ Compras puede esperar al hito C porque los ingresos se cubren con entradas de in
 
 ---
 
+## 19. Multiempresa (2026-12-21)
+
+Decisiones del propietario: las empresas **comparten catálogo**, y lo emitido **se protege**.
+
+- **Relación.** Empresa → sucursales → series. Cada sucursal emite con el RUC, el régimen, la conexión a la API y la numeración de su empresa. Productos, clientes, proveedores y usuarios son comunes.
+- **Datos.** La tabla `empresa` pasa a `empresas`, con RUC único y estado. `empresa_id` se agrega a sucursales, conexiones, series, comprobantes y resúmenes.
+- **Gestión.** Todo está en Configuración, Empresas:
+  - Datos y logo.
+  - Facturación electrónica: conectar, abrir la cuenta (`POST /registro`), certificado, clave SOL, regenerar y recuperar credenciales.
+  - Régimen y boletas.
+  - Series.
+  - Datos impresos.
+- **Eliminar.**
+  - Una empresa, sucursal o serie solo se elimina si nunca se usó. Si no, se desactiva.
+  - Nunca se llama a `DELETE /empresa` de la API.
+  - Desactivar una empresa desactiva sus sucursales, y siempre queda una sucursal activa.
+- **API.**
+  - Los cambios de sucursales y series se llevan a la API: `PUT`/`DELETE /sucursales/{id}` y `PUT /series/{id}`.
+  - Los secretos (clave SOL, contraseña del certificado, API secret) no se guardan en el historial de llamadas ni llegan al navegador.
+- **Límite de la API.** `PUT /empresa` ignora los valores vacíos, así que los mensajes del PDF y el webhook no se pueden borrar, solo reemplazar. La pantalla lo advierte.
+
+---
+
 ## Siguiente paso
 
 Plan aprobado por el propietario el 2026-12-21. Se inicia la Fase 1, y la verificación en beta en cuanto haya credenciales.

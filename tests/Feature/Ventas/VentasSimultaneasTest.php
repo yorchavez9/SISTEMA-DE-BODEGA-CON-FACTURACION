@@ -86,7 +86,7 @@ class VentasSimultaneasTest extends TestCase
                 DB::table($tabla)->delete();
             }
 
-            DB::table('empresa')->update(['sincronizada_at' => null]);
+            DB::table('empresas')->update(['sincronizada_at' => null]);
             $segunda->delete();
             DB::table('users')->whereIn('id', [$ana->id, $luis->id])->delete();
         }

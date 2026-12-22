@@ -5,24 +5,20 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { usePermisos } from '@/hooks/use-permisos';
 import { index as conexiones } from '@/routes/conexiones';
 import { index as cobro } from '@/routes/configuracion/cobro';
-import { index as comprobantes } from '@/routes/configuracion/comprobantes';
-import { edit as empresa } from '@/routes/configuracion/empresa';
+import { index as empresas } from '@/routes/configuracion/empresas';
 import { index as sucursales } from '@/routes/configuracion/sucursales';
 
 const secciones = [
     {
-        titulo: 'Empresa',
-        href: empresa(),
+        titulo: 'Empresas',
+        href: empresas(),
         permiso: 'configuracion.gestionar',
+        // También el detalle de cada una.
+        prefijo: true,
     },
     {
         titulo: 'Sucursales',
         href: sucursales(),
-        permiso: 'configuracion.gestionar',
-    },
-    {
-        titulo: 'Comprobantes',
-        href: comprobantes(),
         permiso: 'configuracion.gestionar',
     },
     {
@@ -38,24 +34,26 @@ const secciones = [
 ];
 
 export default function ConfiguracionLayout({ children }: PropsWithChildren) {
-    const { isCurrentUrl } = useCurrentUrl();
+    const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     const puede = usePermisos();
 
     return (
         <div className="p-4 md:p-6">
             <Heading
                 title="Configuración"
-                description="Datos del negocio y conexiones"
+                description="Empresas, sucursales, cobro y conexiones"
             />
             <Pestanas
                 etiqueta="Configuración"
                 pestanas={secciones
                     .filter(({ permiso }) => puede(permiso))
-                    .map(({ titulo, href }) => ({
+                    .map(({ titulo, href, prefijo }) => ({
                         clave: titulo,
                         titulo,
                         href,
-                        actual: isCurrentUrl(href),
+                        actual: prefijo
+                            ? isCurrentOrParentUrl(href)
+                            : isCurrentUrl(href),
                     }))}
             />
             <div className="max-w-5xl space-y-10">{children}</div>

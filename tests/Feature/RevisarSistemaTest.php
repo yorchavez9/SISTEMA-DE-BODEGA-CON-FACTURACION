@@ -22,7 +22,7 @@ class RevisarSistemaTest extends TestCase
         $this->artisan('sistema:revisar')
             ->expectsOutputToContain('APP_ENV debe ser production.')
             ->expectsOutputToContain('Faltan datos de la empresa: RUC, razón social, régimen')
-            ->expectsOutputToContain('No hay conexión con la API de facturación.')
+            ->expectsOutputToContain('No está conectada a la API de facturación.')
             ->expectsOutputToContain('No hay ningún administrador activo.')
             ->expectsOutputToContain('No empieces a vender')
             ->assertFailed();
@@ -33,7 +33,7 @@ class RevisarSistemaTest extends TestCase
         ApiSunatFalsa::activar();
         ApiSunatFalsa::series($this->principal());
         $this->sucursal('Norte', '0001');
-        Empresa::actual()->update(['ruc' => '20100070970', 'razon_social' => 'BODEGA SAC', 'regimen' => Regimen::Mype, 'direccion' => 'Jr. Lima 1', 'ubigeo' => '150101']);
+        Empresa::principal()->update(['ruc' => '20100070970', 'razon_social' => 'BODEGA SAC', 'regimen' => Regimen::Mype, 'direccion' => 'Jr. Lima 1', 'ubigeo' => '150101']);
         $admin = $this->usuarioConRol(RolBase::Administrador);
         app(EstadoCola::class)->registrarLatido();
 

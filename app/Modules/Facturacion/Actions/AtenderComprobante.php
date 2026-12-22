@@ -90,11 +90,11 @@ class AtenderComprobante
      */
     private function pedir(User $usuario, Comprobante $comprobante, string $mensaje, Closure $peticion, array $cambios = []): void
     {
-        $conexion = ConexionFacturacion::actual();
+        $conexion = ConexionFacturacion::deEmpresa($comprobante->empresa_id);
         $anterior = $comprobante->estado;
 
         if (! $conexion?->puedeEnviar() || $conexion->entorno !== $comprobante->entorno) {
-            throw new FallaDeFacturacion('La conexión con la API de facturación no está lista. Revísala en Configuración.');
+            throw new FallaDeFacturacion('La conexión de la empresa con la API de facturación no está lista. Revísala en Configuración, Empresas.');
         }
 
         // Mientras dura la petición queda por verificar: si algo se corta, el sistema consulta en qué quedó.

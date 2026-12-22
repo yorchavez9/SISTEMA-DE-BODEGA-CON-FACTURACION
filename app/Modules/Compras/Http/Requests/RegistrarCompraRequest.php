@@ -9,7 +9,6 @@ use App\Modules\Compras\Enums\ComprobanteCompra;
 use App\Modules\Compras\Enums\CondicionPago;
 use App\Modules\Compras\Services\LineaCompra;
 use App\Modules\Configuracion\Enums\Regimen;
-use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\ReglasDePago;
@@ -105,12 +104,12 @@ class RegistrarCompraRequest extends FormRequest
     }
 
     /** @return array<string, mixed> */
-    public function cabecera(): array
+    public function cabecera(Sucursal $sucursal): array
     {
         return [
             ...$this->safe()->only(['proveedor_id', 'tipo_comprobante', 'serie', 'numero', 'fecha', 'condicion', 'vence_el', 'igv_tasa']),
             'importes_con_igv' => $this->boolean('importes_con_igv'),
-            'credito_fiscal' => $this->boolean('credito_fiscal') && $this->admiteCreditoFiscal(),
+            'credito_fiscal' => $this->boolean('credito_fiscal') && $this->admiteCreditoFiscal($sucursal),
         ];
     }
 
@@ -130,11 +129,11 @@ class RegistrarCompraRequest extends FormRequest
         ];
     }
 
-    /** Solo la factura da derecho a crédito fiscal, y nunca en el Nuevo RUS. */
-    private function admiteCreditoFiscal(): bool
+    /** Solo la factura da derecho a crédito fiscal, y nunca si la empresa que compra está en el Nuevo RUS. */
+    private function admiteCreditoFiscal(Sucursal $sucursal): bool
     {
         return $this->input('tipo_comprobante') === ComprobanteCompra::Factura->value
-            && Empresa::actual()->regimen !== Regimen::NuevoRus;
+            && $sucursal->empresa->regimen !== Regimen::NuevoRus;
     }
 
     private function comprobarProveedor(Validator $validador): void

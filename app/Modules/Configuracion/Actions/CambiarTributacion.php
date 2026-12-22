@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Exceptions\ConfiguracionInvalida;
 use App\Modules\Configuracion\Models\Empresa;
+use App\Modules\Configuracion\Services\CuentaEnApi;
 use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
 use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ConexionFacturacion;
@@ -23,11 +24,12 @@ class CambiarTributacion
     public function __construct(
         private readonly ApiSunatClient $api,
         private readonly GuardarAuditado $guardar,
+        private readonly CuentaEnApi $cuenta,
     ) {}
 
-    public function ejecutar(User $actor, Regimen $regimen, ?int $categoriaNrus, string $igvTasa): bool
+    public function ejecutar(User $actor, Empresa $empresa, Regimen $regimen, ?int $categoriaNrus, string $igvTasa): bool
     {
-        if (Comprobante::haySinRegistrar()) {
+        if (Comprobante::haySinRegistrar($empresa->id)) {
             throw new ConfiguracionInvalida('Hay comprobantes sin enviar con el régimen actual. Resuélvelos en Comprobantes antes de cambiarlo.');
         }
 
@@ -37,11 +39,10 @@ class CambiarTributacion
             $categoriaNrus = null;
         }
 
-        $empresa = Empresa::actual();
-        $conexion = ConexionFacturacion::actual();
-        $sincroniza = $conexion?->verificada_at !== null;
+        $conexion = $this->cuenta->verificada($empresa);
+        $sincroniza = $conexion !== null;
 
-        if ($sincroniza) {
+        if ($conexion !== null) {
             // Desde aquí la API puede haber cambiado aunque algo falle después.
             $empresa->forceFill(['sincronizada_at' => null])->save();
             $this->sincronizar($conexion, $empresa, $regimen, $categoriaNrus, $igvTasa);
@@ -58,11 +59,20 @@ class CambiarTributacion
         return $sincroniza;
     }
 
+    /** Lleva a la API el régimen y el IGV que la empresa tiene aquí. */
+    public function sincronizarGuardado(Empresa $empresa): void
+    {
+        if ($empresa->regimen === null) {
+            return;
+        }
+
+        $this->sincronizar($this->cuenta->exigir($empresa), $empresa, $empresa->regimen, $empresa->nrus_categoria, $empresa->igv_tasa);
+        $empresa->forceFill(['sincronizada_at' => now()])->save();
+    }
+
     private function sincronizar(ConexionFacturacion $conexion, Empresa $empresa, Regimen $regimen, ?int $categoria, string $igvTasa): void
     {
-        if (($this->api->empresa($conexion)['ruc'] ?? null) !== $empresa->ruc) {
-            throw new FallaDeFacturacion('Las credenciales de la API pertenecen a otro RUC. No se cambió nada.');
-        }
+        $this->cuenta->datos($conexion, $empresa);
 
         $this->api->actualizarEmpresa($conexion, array_filter([
             'tax_regime' => $regimen->value,

@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * repetir un envío nunca crea otro comprobante.
  *
  * @property int $id
+ * @property int $empresa_id Emisora: la de la sucursal al emitir.
  * @property int $sucursal_id
  * @property int $venta_id
  * @property int|null $devolucion_id Solo en notas de crédito.
@@ -54,7 +55,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read ResumenDiario|null $resumen
  */
 #[Fillable([
-    'sucursal_id', 'venta_id', 'devolucion_id', 'comprobante_afectado_id', 'resumen_id', 'serie_id', 'tipo', 'modo_envio',
+    'empresa_id', 'sucursal_id', 'venta_id', 'devolucion_id', 'comprobante_afectado_id', 'resumen_id', 'serie_id', 'tipo', 'modo_envio',
     'entorno', 'serie', 'correlativo', 'fecha_emision', 'total', 'total_api', 'payload', 'clave', 'api_id', 'estado',
     'codigo_sunat', 'mensaje', 'intentos', 'proximo_intento_at', 'aceptado_at', 'xml_path', 'cdr_path',
 ])]
@@ -100,10 +101,20 @@ class Comprobante extends Model
         return $this->hasMany(ComprobanteEvento::class)->orderBy('id');
     }
 
-    /** Hay comprobantes que todavía pueden llegar a la API. */
-    public static function haySinRegistrar(): bool
+    /** La empresa tiene comprobantes que todavía pueden llegar a la API. */
+    public static function haySinRegistrar(int $empresa): bool
     {
-        return self::query()->whereIn('estado', EstadoComprobante::sinRegistrar())->exists();
+        return self::query()->where('empresa_id', $empresa)->whereIn('estado', EstadoComprobante::sinRegistrar())->exists();
+    }
+
+    /**
+     * Lo que corresponde a una conexión: su empresa y su entorno.
+     *
+     * @param  Builder<self>  $consulta
+     */
+    public function scopeDeConexion(Builder $consulta, ConexionFacturacion $conexion): void
+    {
+        $consulta->where($this->qualifyColumn('empresa_id'), $conexion->empresa_id)->where($this->qualifyColumn('entorno'), $conexion->entorno);
     }
 
     public function numero(): string

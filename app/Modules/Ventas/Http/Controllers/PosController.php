@@ -10,7 +10,6 @@ use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Configuracion;
-use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\SucursalActiva;
@@ -44,7 +43,7 @@ class PosController extends Controller
     public function index(Request $request, CajaService $cajas, Emision $emision): Response
     {
         $sucursal = $this->activa->exigir($request->user());
-        $empresa = Empresa::actual();
+        $empresa = $sucursal->empresa;
         $sesion = $cajas->abierta($request->user(), $sucursal);
         $documentos = array_values(array_filter(
             Opciones::de(DocumentoVenta::class),
