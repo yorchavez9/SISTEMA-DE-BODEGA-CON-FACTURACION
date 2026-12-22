@@ -15,16 +15,22 @@ class RepresentacionImpresa
     /** @param  'a4'|'ticket-80'|'ticket-58'  $formato */
     public function respuesta(Comprobante $comprobante, string $formato, bool $descargar = false): Response
     {
+        return response($this->contenido($comprobante, $formato), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($descargar ? 'attachment' : 'inline')."; filename=\"{$comprobante->numero()}.pdf\"",
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /** @param  'a4'|'ticket-80'|'ticket-58'  $formato */
+    public function contenido(Comprobante $comprobante, string $formato): string
+    {
         $conexion = ConexionFacturacion::deEmpresa($comprobante->empresa_id);
 
         if (! $comprobante->tienePdf() || $conexion?->verificada_at === null || $conexion->entorno !== $comprobante->entorno) {
             throw new FallaDeFacturacion('El PDF todavía no está disponible.');
         }
 
-        return response($this->api->archivo($conexion, $comprobante, 'pdf', $formato), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => ($descargar ? 'attachment' : 'inline')."; filename=\"{$comprobante->numero()}.pdf\"",
-            'Cache-Control' => 'private, no-store',
-        ]);
+        return $this->api->archivo($conexion, $comprobante, 'pdf', $formato);
     }
 }

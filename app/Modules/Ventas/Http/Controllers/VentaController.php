@@ -5,6 +5,7 @@ namespace App\Modules\Ventas\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Models\Configuracion;
+use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Facturacion\Actions\AtenderComprobante;
@@ -12,18 +13,22 @@ use App\Modules\Facturacion\Enums\EstadoComprobante;
 use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
 use App\Modules\Facturacion\Services\EmisorElectronico;
 use App\Modules\Facturacion\Services\RepresentacionImpresa;
+use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\Permiso;
+use App\Modules\Seguridad\Services\Auditor;
 use App\Modules\Ventas\Actions\AnularDeudaAnterior;
 use App\Modules\Ventas\Actions\DevolverVenta;
 use App\Modules\Ventas\Actions\RegistrarVenta;
 use App\Modules\Ventas\Enums\DocumentoVenta;
 use App\Modules\Ventas\Http\Requests\RegistrarVentaRequest;
+use App\Modules\Ventas\Mail\ComprobanteAlCliente;
 use App\Modules\Ventas\Models\Abono;
 use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Venta;
 use App\Modules\Ventas\Models\VentaDetalle;
 use App\Modules\Ventas\Models\VentaPago;
 use App\Support\Cantidad;
+use App\Support\Celular;
 use App\Support\Dinero;
 use App\Support\Orden;
 use Illuminate\Contracts\View\View;
@@ -31,7 +36,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -41,6 +48,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Ventas de la sucursal activa. Sin permiso para ver todas, solo las propias. */
 class VentaController extends Controller
 {
+    /** Días que el enlace del comprobante sirve al cliente. */
+    public const int DIAS_ENLACE = 90;
+
     private const array FILTROS = ['todas', 'fiadas', 'devueltas'];
 
     public function __construct(private readonly SucursalActiva $activa) {}
@@ -149,6 +159,68 @@ class VentaController extends Controller
         return Storage::disk('local')->download($ruta, ($tipo === 'cdr' ? 'R-' : '').basename($ruta));
     }
 
+    /**
+     * Lo necesario para entregar el comprobante: un enlace firmado al PDF, que
+     * vence, y los datos de contacto del cliente. Nada sale del sistema aquí.
+     */
+    public function envio(Request $request, Venta $venta): JsonResponse
+    {
+        $this->exigirVisible($request, $venta);
+        $comprobante = $venta->comprobante;
+        abort_if($comprobante === null, 404);
+
+        if (($motivo = $comprobante->motivoParaNoCompartir()) !== null) {
+            throw new FallaDeFacturacion($motivo);
+        }
+
+        $vence = now()->addDays(self::DIAS_ENLACE);
+        $cliente = $venta->cliente;
+        $empresa = Empresa::query()->findOrFail($comprobante->empresa_id)->nombre();
+
+        return response()->json([
+            'enlace' => URL::temporarySignedRoute('comprobantes.publico', $vence, ['comprobante' => $comprobante->id]),
+            'vence' => $vence->format('d/m/Y'),
+            'celular' => Celular::internacional($cliente?->telefono),
+            'correo' => $cliente?->email,
+            'cliente' => $cliente?->nombre,
+            // Con el correo de pruebas (log) nada llegaría: no se ofrece.
+            'correo_disponible' => ! in_array(config('mail.default'), ['log', 'array'], true),
+            'mensaje' => trim(($cliente?->nombre ? "Hola, {$cliente->nombre}. " : 'Hola. ')."Gracias por tu compra en {$empresa}. Te enviamos tu {$comprobante->nombre()} por S/ ".number_format((float) $comprobante->total, 2).'.'),
+        ]);
+    }
+
+    /** Pone en la cola el correo con el PDF y el XML; queda en la actividad. */
+    public function enviarCorreo(Request $request, Venta $venta, Auditor $auditor): JsonResponse
+    {
+        $this->exigirVisible($request, $venta);
+        $comprobante = $venta->comprobante;
+        abort_if($comprobante === null, 404);
+
+        if (($motivo = $comprobante->motivoParaNoCompartir()) !== null) {
+            throw new FallaDeFacturacion($motivo);
+        }
+
+        abort_if(in_array(config('mail.default'), ['log', 'array'], true), 422, 'El correo del sistema no está configurado.');
+
+        $datos = $request->validate([
+            'correo' => ['required', 'email:rfc', 'max:255'],
+            'mensaje' => ['required', 'string', 'max:1000'],
+            'guardar' => ['boolean'],
+        ]);
+        $correo = Str::lower($datos['correo']);
+
+        Mail::to($correo)->queue(new ComprobanteAlCliente($comprobante, $datos['mensaje']));
+
+        // Solo si el cliente aún no tenía correo: no se pisa uno que ya existe.
+        if (($datos['guardar'] ?? false) && $venta->cliente !== null && blank($venta->cliente->email)) {
+            $venta->cliente->update(['email' => $correo]);
+        }
+
+        $auditor->registrar(AccionAuditada::ComprobanteAlCorreo, $request->user(), $comprobante, $comprobante->nombre(), despues: ['correo' => $correo]);
+
+        return response()->json(['mensaje' => "Se enviará a {$correo} en unos segundos."]);
+    }
+
     /** Pide a la API el estado ante SUNAT sin esperar la siguiente consulta automática. */
     public function consultar(Request $request, Venta $venta, AtenderComprobante $accion): JsonResponse
     {
@@ -234,6 +306,8 @@ class VentaController extends Controller
             'modo_envio' => $comprobante->modo_envio?->etiqueta(),
             'entorno' => $comprobante->entorno->etiqueta(),
             'pdf' => $comprobante->tienePdf(),
+            'compartible' => $comprobante->compartible(),
+            'sin_compartir' => $comprobante->motivoParaNoCompartir(),
             'xml' => $comprobante->tieneArchivo('xml'),
             'cdr' => $comprobante->tieneArchivo('cdr'),
             'sin_cdr' => match (true) {

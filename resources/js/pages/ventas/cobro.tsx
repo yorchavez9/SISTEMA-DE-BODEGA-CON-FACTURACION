@@ -78,6 +78,10 @@ export type ComprobanteVenta = {
     modo_envio: string | null;
     entorno: string;
     pdf: boolean;
+    /** Se puede entregar al cliente: aceptado, o boleta del resumen. */
+    compartible: boolean;
+    /** Por qué todavía no se puede enviar. */
+    sin_compartir: string | null;
     xml: boolean;
     cdr: boolean;
     /** Por qué todavía no hay CDR. */

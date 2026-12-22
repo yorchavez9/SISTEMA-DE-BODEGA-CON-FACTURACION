@@ -11,13 +11,19 @@ use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Serie;
+use App\Modules\Facturacion\Enums\EstadoComprobante;
 use App\Modules\Facturacion\Models\ApiLog;
 use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ConexionFacturacion;
 use App\Modules\Facturacion\Models\ResumenDiario;
+use App\Modules\Facturacion\Services\RepresentacionImpresa;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
+use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\RolBase;
+use App\Modules\Seguridad\Models\Auditoria;
 use App\Modules\Terceros\Models\Cliente;
+use App\Modules\Ventas\Http\Controllers\VentaController;
+use App\Modules\Ventas\Mail\ComprobanteAlCliente;
 use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Venta;
 use App\Support\Cantidad;
@@ -26,6 +32,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
@@ -598,6 +605,81 @@ class FacturacionTest extends TestCase
         $this->assertSame(['0.00', '0.00'], [$propia->venta->igv_tasa, $propia->venta->impuestos]);
         Http::assertSent(fn (Request $peticion) => str_ends_with($peticion->url(), '/boletas') && $peticion->method() === 'POST'
             && $peticion->header('X-Api-Key') === ['clave-de-otra'] && $peticion['serie'] === 'B001');
+    }
+
+    public function test_el_cliente_recibe_un_enlace_firmado_que_vence_y_deja_de_servir_si_se_anula(): void
+    {
+        $cliente = Cliente::query()->create(['tipo_doc' => '1', 'num_doc' => '45678912', 'nombre' => 'Rosa', 'telefono' => '987 654 321']);
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'cliente_id' => $cliente->id]);
+        $comprobante = $this->ultimo();
+        $this->boleta();
+        $otro = $this->ultimo();
+
+        $datos = $this->getJson("/ventas/{$comprobante->venta_id}/envio")->assertOk()
+            ->assertJson(['celular' => '51987654321', 'correo' => null, 'cliente' => 'Rosa', 'correo_disponible' => false])
+            ->json();
+        $this->assertStringContainsString('Rosa', $datos['mensaje']);
+        $this->assertStringContainsString('B001-00000001', $datos['mensaje']);
+
+        // Sin sesión: abre con la firma, nunca sin ella ni con una alterada.
+        auth()->logout();
+        $this->get($datos['enlace'])->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get("/cpe/{$comprobante->id}")->assertForbidden();
+        // La firma de uno no abre otro.
+        $this->get(str_replace("/cpe/{$comprobante->id}", "/cpe/{$otro->id}", $datos['enlace']))->assertForbidden();
+
+        $this->travel(VentaController::DIAS_ENLACE + 1)->days();
+        $this->get($datos['enlace'])->assertForbidden();
+        $this->travelBack();
+
+        $comprobante->forceFill(['estado' => EstadoComprobante::Anulado])->save();
+        $this->get($datos['enlace'])->assertStatus(410);
+        $this->actingAs($this->admin);
+        $this->assertStringContainsString('rechazado o anulado', (string) $this->getJson("/ventas/{$comprobante->venta_id}/envio")->assertStatus(422)->json('message'));
+    }
+
+    public function test_solo_se_envia_lo_que_sunat_acepto_o_va_en_el_resumen(): void
+    {
+        $this->boleta();
+        $comprobante = $this->ultimo();
+        $comprobante->forceFill(['estado' => EstadoComprobante::Enviado])->save();
+
+        $this->getJson("/ventas/{$comprobante->venta_id}/comprobante")->assertJson(['compartible' => false, 'sin_compartir' => 'Se podrá enviar cuando SUNAT lo acepte.']);
+        $this->getJson("/ventas/{$comprobante->venta_id}/envio")->assertStatus(422);
+
+        $this->boleta('resumen');
+        $this->getJson('/ventas/'.$this->ultimo()->venta_id.'/comprobante')->assertJson(['compartible' => true, 'sin_compartir' => null]);
+    }
+
+    public function test_el_correo_va_por_la_cola_con_pdf_y_xml_y_queda_en_la_actividad(): void
+    {
+        $cliente = Cliente::query()->create(['tipo_doc' => '1', 'num_doc' => '45678912', 'nombre' => 'Rosa']);
+        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'cliente_id' => $cliente->id]);
+        $comprobante = $this->ultimo();
+        $ruta = "/ventas/{$comprobante->venta_id}/envio/correo";
+        $datos = ['correo' => 'Rosa@Correo.pe', 'mensaje' => 'Gracias por tu compra.', 'guardar' => true];
+
+        // Con el correo de pruebas nada llegaría: no se finge un envío.
+        Mail::fake();
+        $this->postJson($ruta, $datos)->assertStatus(422);
+        Mail::assertNothingQueued();
+
+        config(['mail.default' => 'smtp']);
+        $this->postJson($ruta, [...$datos, 'correo' => 'no-es-correo'])->assertJsonValidationErrors('correo');
+        $this->postJson($ruta, $datos)->assertOk()->assertJson(['mensaje' => 'Se enviará a rosa@correo.pe en unos segundos.']);
+
+        Mail::assertQueued(ComprobanteAlCliente::class, function (ComprobanteAlCliente $correo) use ($comprobante): bool {
+            $correo->assertHasAttachedData(app(RepresentacionImpresa::class)->contenido($comprobante, 'a4'), 'B001-00000001.pdf', ['mime' => 'application/pdf']);
+            $correo->assertSeeInHtml('Gracias por tu compra.');
+
+            return $correo->hasTo('rosa@correo.pe') && $correo->comprobante->is($comprobante) && count($correo->attachments()) === 2;
+        });
+        $this->assertSame('rosa@correo.pe', $cliente->refresh()->email);
+        $this->assertTrue(Auditoria::query()->where('accion', AccionAuditada::ComprobanteAlCorreo)->where('entidad_id', $comprobante->id)->exists());
+
+        // Un correo que el cliente ya tenía no se reemplaza.
+        $this->postJson($ruta, [...$datos, 'correo' => 'otro@correo.pe'])->assertOk();
+        $this->assertSame('rosa@correo.pe', $cliente->refresh()->email);
     }
 
     private function boleta(string $modo = 'individual'): void

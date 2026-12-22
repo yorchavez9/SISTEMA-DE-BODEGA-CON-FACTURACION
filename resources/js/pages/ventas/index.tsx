@@ -6,10 +6,12 @@ import {
     FileText,
     Printer,
     ReceiptText,
+    Send,
     Undo2,
 } from 'lucide-react';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable, ordenElegido } from '@/components/shared/data-table';
+import { EnviarComprobante } from '@/components/ventas/enviar-comprobante';
 import type { Columna } from '@/components/shared/data-table';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import { Filtro } from '@/components/shared/filtros';
@@ -49,6 +51,7 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
     const devuelve = usePermisos()('ventas.devolver');
     const detalle = useModal<Venta>();
     const devolucion = useModal<Venta>();
+    const envio = useModal<Venta>();
     // Tras anular un abono, el detalle abierto debe mostrar los datos nuevos.
     const abierta =
         ventas.data.find(({ id }) => id === detalle.registro?.id) ??
@@ -143,6 +146,14 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                             icono={FileText}
                             externo={pdf.url(fila.id)}
                             aria-label={`PDF de ${fila.comprobante.nombre}`}
+                        />
+                    )}
+                    {fila.comprobante?.compartible && (
+                        <AccionFila
+                            etiqueta="Enviar al cliente"
+                            icono={Send}
+                            aria-label={`Enviar ${fila.comprobante.nombre} al cliente`}
+                            onClick={() => envio.abrir(fila)}
                         />
                     )}
                     {devuelve &&
@@ -257,6 +268,21 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                         venta={devolucion.registro}
                         metodos={metodos}
                         onCerrar={devolucion.cerrar}
+                    />
+                </Modal>
+            )}
+            {envio.registro?.comprobante && (
+                <Modal
+                    abierto={envio.abierto}
+                    onCerrar={envio.cerrar}
+                    icono={Send}
+                    titulo="Enviar al cliente"
+                    descripcion={envio.registro.comprobante.nombre}
+                >
+                    <EnviarComprobante
+                        key={envio.registro.id}
+                        venta={envio.registro.id}
+                        onCerrar={envio.cerrar}
                     />
                 </Modal>
             )}

@@ -6,6 +6,7 @@ import {
     Plus,
     Printer,
     RefreshCw,
+    Send,
     ShieldCheck,
     X,
 } from 'lucide-react';
@@ -14,6 +15,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
+import { Modal } from '@/components/shared/modal';
+import { EnviarComprobante } from '@/components/ventas/enviar-comprobante';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -410,6 +413,7 @@ function Visor({ venta, onImprimirTicket, onNuevaVenta }: ResultadoVentaProps) {
     const comprobante = actual as ComprobanteVenta;
     const [formato, setFormato] = useState<Formato>(formatoGuardado);
     const [bajando, setBajando] = useState<'xml' | 'cdr' | null>(null);
+    const [enviando, setEnviando] = useState(false);
     const [fallo, setFallo] = useState<string | null>(null);
     const { pdf, error, reintentar } = usePdf(
         comprobante.pdf
@@ -608,6 +612,16 @@ function Visor({ venta, onImprimirTicket, onNuevaVenta }: ResultadoVentaProps) {
                     onClick={() => void bajar('cdr')}
                 />
                 <Accion
+                    icono={Send}
+                    etiqueta="Enviar al cliente"
+                    motivo={
+                        comprobante.compartible
+                            ? null
+                            : comprobante.sin_compartir
+                    }
+                    onClick={() => setEnviando(true)}
+                />
+                <Accion
                     icono={Printer}
                     etiqueta="Imprimir"
                     onClick={() =>
@@ -631,6 +645,21 @@ function Visor({ venta, onImprimirTicket, onNuevaVenta }: ResultadoVentaProps) {
                     <TooltipContent>Nueva venta (Enter)</TooltipContent>
                 </Tooltip>
             </div>
+
+            <Modal
+                abierto={enviando}
+                onCerrar={() => setEnviando(false)}
+                icono={Send}
+                titulo="Enviar al cliente"
+                descripcion={comprobante.nombre}
+            >
+                {enviando && (
+                    <EnviarComprobante
+                        venta={venta.id}
+                        onCerrar={() => setEnviando(false)}
+                    />
+                )}
+            </Modal>
         </div>
     );
 }

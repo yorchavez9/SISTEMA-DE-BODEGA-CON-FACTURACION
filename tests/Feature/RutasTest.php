@@ -16,7 +16,7 @@ class RutasTest extends TestCase
     private const array SIN_PERMISO = ['alertas', 'configuracion', 'dashboard', 'empresa/logo', 'productos/{producto}/imagen', 'settings', 'settings/password', 'settings/profile', 'settings/security', 'sucursal-activa'];
 
     /** Abiertas a propósito: el ingreso las muestra antes de iniciar sesión. Solo se leen. */
-    private const array PUBLICAS = ['marca/{tipo}'];
+    private const array PUBLICAS = ['marca/{tipo}', 'cpe/{comprobante}'];
 
     /** El registro del primer administrador: solo sin sesión y con intentos limitados; se cierra al existir un usuario. */
     private const array PRIMER_ACCESO = ['registro'];
@@ -32,6 +32,10 @@ class RutasTest extends TestCase
 
             if (in_array($ruta->uri(), self::PUBLICAS, true)) {
                 $this->assertSame(['GET', 'HEAD'], $ruta->methods(), "{$ruta->uri()} es pública: solo puede leerse.");
+
+                if (str_starts_with($ruta->uri(), 'cpe/')) {
+                    $this->assertContains('signed', $ruta->gatherMiddleware(), 'El comprobante público exige un enlace firmado.');
+                }
 
                 continue;
             }

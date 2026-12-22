@@ -55,7 +55,22 @@ SESSION_SECURE_COOKIE=true            # solo con HTTPS
 INERTIA_SSR_ENABLED=false
 RESPALDO_RUTA=/ruta/fuera/del/equipo  # disco externo o carpeta sincronizada
 RESPALDO_CLAVE=<clave larga>
+# Correo para enviar comprobantes a los clientes (opcional).
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.tu-proveedor.com
+MAIL_PORT=587
+MAIL_USERNAME=<usuario>
+MAIL_PASSWORD=<contraseña de aplicación>
+MAIL_FROM_ADDRESS=comprobantes@tu-dominio.pe
+MAIL_FROM_NAME="Tu bodega"
 ```
+
+**Enviar el comprobante al cliente.** El enlace que va por WhatsApp abre el PDF
+solo si el sistema está en internet: usa la dirección de `APP_URL` (con HTTPS) y
+vence a los 90 días. Con el sistema solo en la red de la bodega, el cliente no
+podrá abrirlo; el correo sí funciona, porque lleva el PDF y el XML adjuntos. Sin
+`MAIL_*` configurado, el sistema no ofrece el correo. El correo sale por la cola:
+si falla, se ve en `php artisan queue:failed`.
 
 Guarda una copia de `.env` fuera del equipo: sin su `APP_KEY` no se leen las credenciales de la API ni la verificación en dos pasos. Guarda aparte también `RESPALDO_CLAVE`: sin ella no se abren las copias.
 

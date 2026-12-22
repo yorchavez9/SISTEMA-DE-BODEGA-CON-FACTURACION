@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatearDia, formatearSoles } from '@/lib/formato';
 import { ErrorHttp, pedir } from '@/lib/http';
 import { imprimir } from '@/lib/imprimir';
+import { copiar } from '@/lib/portapapeles';
 import { estado, recordar } from '@/routes/fiados';
 
 export type DeudaRecordable = {
@@ -72,22 +73,6 @@ export function mensajeDeuda(
         /\{(cliente|negocio|deuda|vencido|detalle)\}/g,
         (marca) => valores[marca],
     );
-}
-
-/** Sin HTTPS el portapapeles moderno no existe: se usa el método clásico. */
-async function copiar(
-    texto: string,
-    campo: HTMLTextAreaElement | null,
-): Promise<boolean> {
-    try {
-        await navigator.clipboard.writeText(texto);
-
-        return true;
-    } catch {
-        campo?.select();
-
-        return document.execCommand('copy');
-    }
 }
 
 export function Recordatorio({

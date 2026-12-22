@@ -146,6 +146,27 @@ class Comprobante extends Model
     }
 
     /** La API ya puede entregar una representación impresa que valga para el cliente. */
+    /**
+     * Se puede entregar al cliente: SUNAT lo aceptó, o es una boleta del resumen
+     * diario, que vale desde que se emite. Nunca uno rechazado, anulado o sin
+     * confirmar.
+     */
+    public function compartible(): bool
+    {
+        return $this->tienePdf()
+            && ($this->estado === EstadoComprobante::Aceptado || $this->modo_envio === ModoEnvioBoletas::Resumen);
+    }
+
+    /** Por qué todavía no se puede entregar; null si ya se puede. */
+    public function motivoParaNoCompartir(): ?string
+    {
+        return match (true) {
+            $this->compartible() => null,
+            in_array($this->estado, [EstadoComprobante::Rechazado, EstadoComprobante::Anulando, EstadoComprobante::Anulado], true) => 'Un comprobante rechazado o anulado no se envía al cliente.',
+            default => 'Se podrá enviar cuando SUNAT lo acepte.',
+        };
+    }
+
     public function tienePdf(): bool
     {
         return $this->api_id !== null
