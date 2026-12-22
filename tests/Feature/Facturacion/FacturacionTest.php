@@ -274,6 +274,8 @@ class FacturacionTest extends TestCase
         $this->api->alEnviar = 'rechazado';
         $this->vender(['tipo_documento' => '01', 'cliente_id' => $this->empresa->id]);
         $this->estado('rechazado');
+        // La campana del header lo avisa como urgente, y deja de hacerlo al corregirlo.
+        $this->getJson('/alertas')->assertJsonFragment(['clave' => 'comprobantes', 'nivel' => 'critica', 'titulo' => '1 comprobante con problemas', 'href' => '/comprobantes?filtro=problemas']);
 
         $this->api->alEnviar = 'aceptado';
         $this->post("/comprobantes/{$this->ultimo()->id}/reintentar", ['tipo_doc' => '6', 'num_doc' => '20131312955', 'razon_social' => 'SUNAT']);

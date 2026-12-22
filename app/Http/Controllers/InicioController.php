@@ -15,7 +15,7 @@ use Inertia\Response;
 class InicioController extends Controller
 {
     /** La copia es diaria; se dejan unas horas de margen. */
-    private const int HORAS_SIN_RESPALDO = 30;
+    public const int HORAS_SIN_RESPALDO = 30;
 
     public function __invoke(Request $request, EstadoCola $cola, SucursalActiva $activa, PanelDeInicio $panel, Respaldo $respaldo): Response
     {

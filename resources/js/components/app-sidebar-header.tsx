@@ -1,4 +1,5 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { CampanaAlertas } from '@/components/header/campana-alertas';
 import { PantallaCompleta } from '@/components/header/pantalla-completa';
 import { SelectorTema } from '@/components/header/selector-tema';
 import { NavUser } from '@/components/nav-user';
@@ -22,6 +23,7 @@ export function AppSidebarHeader({
                 <div className="flex items-center">
                     <PantallaCompleta />
                     <SelectorTema />
+                    <CampanaAlertas />
                 </div>
                 <NavUser />
             </div>
