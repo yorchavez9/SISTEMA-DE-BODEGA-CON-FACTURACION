@@ -21,7 +21,10 @@ use App\Modules\Ventas\Enums\DocumentoVenta;
 use App\Modules\Ventas\Exceptions\OperacionDeVentaInvalida;
 use App\Modules\Ventas\Models\VentaDetalle;
 use App\Modules\Ventas\Models\VentaEnEspera;
+use App\Modules\Ventas\Services\LineaVenta;
 use App\Modules\Ventas\Services\ResumenCliente;
+use App\Support\Cantidad;
+use App\Support\Dinero;
 use App\Support\Opciones;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +37,8 @@ use Inertia\Response;
 /** Pantalla de venta y las consultas que hace mientras se atiende. */
 class PosController extends Controller
 {
-    private const int PRODUCTOS = 24;
+    /** Por página: el catálogo pide más al llegar al final. */
+    private const int PRODUCTOS = 30;
 
     private const int DIAS_MAS_VENDIDOS = 30;
 
@@ -63,6 +67,7 @@ class PosController extends Controller
                 ->map(fn (MetodoPago $metodo): array => [
                     ...$metodo->only(['id', 'nombre', 'requiere_referencia']),
                     'efectivo' => $metodo->tipo->value === 'efectivo',
+                    'tipo' => $metodo->tipo->value,
                 ]),
             'documentos' => $documentos,
             'modos_envio' => Opciones::de(ModoEnvioBoletas::class),
@@ -87,12 +92,14 @@ class PosController extends Controller
         ]);
     }
 
-    /** Por texto o código, por categoría o por ID. Sin filtros, los más vendidos. */
+    /** Por texto o código, por categoría o por ID, de a una página. Sin filtros, los más vendidos primero. */
     public function productos(Request $request): JsonResponse
     {
         $datos = $request->validate([
             'texto' => ['nullable', 'string', 'max:200'],
             'categoria' => ['nullable', 'integer'],
+            'disponibles' => ['nullable', 'boolean'],
+            'pagina' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'ids' => ['nullable', 'array', 'max:200'],
             'ids.*' => ['integer'],
         ]);
@@ -117,6 +124,10 @@ class PosController extends Controller
                     'categoria_id',
                     Categoria::query()->select('id')->where('id', $categoria)->orWhere('parent_id', $categoria),
                 ))
+                // Los servicios no llevan stock: siempre se pueden vender.
+                ->when($datos['disponibles'] ?? false, fn ($grupo) => $grupo->where(fn ($disponible) => $disponible
+                    ->where('es_servicio', true)
+                    ->orWhereHas('existencias', fn ($existencias) => $existencias->where('sucursal_id', $sucursal->id)->where('cantidad', '>', 0))))
                 // Se cuenta una vez para todos: por producto tardaba segundos con mucho historial.
                 ->when($texto === '', fn ($grupo) => $grupo->leftJoinSub(VentaDetalle::query()
                     ->selectRaw('venta_detalles.producto_id, count(*) as veces')
@@ -125,18 +136,22 @@ class PosController extends Controller
                     ->where('ventas.created_at', '>=', now()->subDays(self::DIAS_MAS_VENDIDOS))
                     ->groupBy('venta_detalles.producto_id'), 'vendidos', 'vendidos.producto_id', '=', 'productos.id')
                     ->orderByDesc('vendidos.veces'))
-                ->limit(self::PRODUCTOS))
+                ->forPage((int) ($datos['pagina'] ?? 1), self::PRODUCTOS))
             ->orderBy('nombre')
+            ->orderBy('productos.id')
             ->get();
         $sucursales = Sucursal::query()->where('activa', true)->pluck('nombre', 'id');
 
         return response()->json($productos->map(fn (Producto $producto): array => [
             ...$producto->only(['id', 'codigo_interno', 'nombre', 'es_servicio']),
+            'imagen' => $producto->urlImagen(),
             'unidad' => $producto->unidad->nombre,
             'decimales' => $producto->unidad->permite_decimales,
             'precio' => $producto->precio_venta,
             'escalas' => $producto->escalas->map->only(['desde', 'precio'])->values(),
             'disponible' => $producto->existencias->firstWhere('sucursal_id', $sucursal->id)->cantidad ?? '0.000',
+            // Desde aquí se muestra como «quedan pocos».
+            'minimo' => $producto->existencias->firstWhere('sucursal_id', $sucursal->id)->stock_minimo ?? '0.000',
             'otras' => $producto->existencias
                 ->filter(fn ($existencia): bool => $existencia->sucursal_id !== $sucursal->id && (float) $existencia->cantidad > 0 && $sucursales->has($existencia->sucursal_id))
                 ->map(fn ($existencia): array => ['sucursal' => $sucursales[$existencia->sucursal_id], 'cantidad' => $existencia->cantidad])
@@ -149,6 +164,51 @@ class PosController extends Controller
             'exacto' => $texto !== '' && ($producto->codigos->isNotEmpty() || strcasecmp((string) $producto->codigo_interno, $texto) === 0),
             'presentacion_id' => $producto->codigos->first()?->presentacion_id,
         ]));
+    }
+
+    /**
+     * Desglose del carrito con la misma cuenta que al cobrar. Solo informa:
+     * al cobrar se vuelve a calcular y validar todo.
+     */
+    public function importes(Request $request): JsonResponse
+    {
+        $datos = $request->validate([
+            'lineas' => ['present', 'array', 'list', 'max:200'],
+            'lineas.*.producto_id' => ['required', 'integer'],
+            'lineas.*.presentacion_id' => ['nullable', 'integer'],
+            'lineas.*.cantidad' => ['required', 'decimal:0,3', 'gt:0', 'max:999999'],
+            'lineas.*.descuento' => ['required', 'decimal:0,2', 'min:0', 'max:9999999'],
+        ]);
+        $empresa = $this->activa->exigir($request->user())->empresa;
+        $productos = Producto::query()->with(['presentaciones', 'escalas'])
+            ->findMany(array_column($datos['lineas'], 'producto_id'))->keyBy('id');
+        $suma = ['bruto' => Dinero::cero(), 'descuento' => Dinero::cero(), 'base' => Dinero::cero(), 'impuesto' => Dinero::cero(), 'icbper' => Dinero::cero(), 'total' => Dinero::cero()];
+
+        foreach ($datos['lineas'] as $linea) {
+            $producto = $productos->get((int) $linea['producto_id']);
+            $presentacion = filled($linea['presentacion_id'] ?? null) ? $producto?->presentaciones->firstWhere('id', (int) $linea['presentacion_id']) : null;
+
+            if ($producto === null || (filled($linea['presentacion_id'] ?? null) && $presentacion === null)) {
+                continue;
+            }
+
+            try {
+                $importe = new LineaVenta($producto, $presentacion, Cantidad::de((string) $linea['cantidad']), Dinero::de((string) $linea['descuento']), $empresa->igv_tasa, config()->string('bodega.icbper'));
+            } catch (\Throwable) {
+                continue;
+            }
+
+            foreach (array_keys($suma) as $campo) {
+                $suma[$campo] = $suma[$campo]->sumar($importe->{$campo});
+            }
+        }
+
+        return response()->json([
+            ...array_map(fn (Dinero $monto): string => (string) $monto, $suma),
+            'igv_tasa' => $empresa->igv_tasa,
+            // En el Nuevo RUS no se separa el IGV.
+            'separa_igv' => $empresa->regimen !== Regimen::NuevoRus,
+        ]);
     }
 
     public function clientes(Request $request): JsonResponse

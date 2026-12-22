@@ -1,4 +1,4 @@
-import { Check, FileText, Plus, Printer, UserX } from 'lucide-react';
+import { Check, FileText, Plus, Printer, Trash2, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Campo } from '@/components/shared/campo';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
@@ -15,7 +15,15 @@ import {
 import { ErrorHttp, pedir } from '@/lib/http';
 import { clientes as buscarClientes } from '@/routes/pos';
 import { comprobante as consultarComprobante, pdf } from '@/routes/ventas';
-import { aCentimos, brutoDe, presentacionDe, totalDe } from './carrito';
+import { ImagenProducto } from '@/components/productos/imagen-producto';
+import { cn } from '@/lib/utils';
+import {
+    aCentimos,
+    brutoDe,
+    precioDe,
+    presentacionDe,
+    totalDe,
+} from './carrito';
 import type { ClientePos, Linea } from './carrito';
 import type { ComprobanteVenta, VentaHecha } from './cobro';
 
@@ -88,12 +96,12 @@ export function ElegirCliente({
                     {fallo}
                 </p>
             )}
-            <ul className="min-h-0 divide-y divide-background overflow-y-auto panel">
+            <ul className="-mx-2 min-h-0 space-y-0.5 overflow-y-auto px-2">
                 {elegido && (
                     <li>
                         <button
                             type="button"
-                            className="flex w-full items-center gap-2 p-3 text-left hover:bg-accent focus-visible:bg-accent"
+                            className="flex w-full items-center gap-2 rounded-xl p-3 text-left text-sm transition-colors hover:bg-accent focus-visible:foco"
                             onClick={() => onElegir(null)}
                         >
                             <UserX className="size-4" /> Vender sin cliente
@@ -114,10 +122,19 @@ export function ElegirCliente({
                     <li key={cliente.id}>
                         <button
                             type="button"
-                            className="flex w-full items-center justify-between gap-4 p-3 text-left hover:bg-accent focus-visible:bg-accent"
+                            className={cn(
+                                'flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-accent focus-visible:foco',
+                                elegido?.id === cliente.id && 'bg-primary/8',
+                            )}
                             onClick={() => onElegir(cliente)}
                         >
-                            <span>
+                            <span
+                                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
+                                aria-hidden="true"
+                            >
+                                {cliente.nombre.charAt(0).toUpperCase()}
+                            </span>
+                            <span className="min-w-0 flex-1">
                                 {cliente.nombre}
                                 <span className="block text-sm text-muted-foreground">
                                     {cliente.num_doc
@@ -164,6 +181,23 @@ export function FormularioLinea({
                 onGuardar({ ...datos, descuento: datos.descuento || '0' })
             }
         >
+            <div className="flex items-center gap-4 rounded-xl bg-muted/70 p-3">
+                <ImagenProducto
+                    src={producto.imagen}
+                    nombre=""
+                    className="size-16 rounded-lg bg-background/70"
+                    icono="size-6"
+                />
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm text-muted-foreground">
+                        {presentacionDe(datos)?.nombre ?? producto.unidad} ·{' '}
+                        {formatearSoles(precioDe(datos))}
+                    </p>
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums">
+                        {formatearSoles(totalDe(datos) / 100)}
+                    </p>
+                </div>
+            </div>
             {producto.presentaciones.length > 0 && (
                 <Seleccion
                     id="presentacion"
@@ -233,14 +267,14 @@ export function FormularioLinea({
                     />
                 </Campo>
             )}
-            <div className="flex items-center justify-between">
-                <Button type="button" variant="outline" onClick={onQuitar}>
-                    Quitar del carrito
-                </Button>
-                <p className="text-xl font-semibold tabular-nums">
-                    {formatearSoles(totalDe(datos) / 100)}
-                </p>
-            </div>
+            <Button
+                type="button"
+                variant="ghost"
+                className="text-destructive-foreground hover:bg-destructive/10 hover:text-destructive-foreground"
+                onClick={onQuitar}
+            >
+                <Trash2 /> Quitar del carrito
+            </Button>
         </Formulario>
     );
 }
@@ -274,16 +308,16 @@ export function ListaEsperas({
                     venta.
                 </p>
             )}
-            <ul className="divide-y divide-background panel">
+            <ul className="space-y-2">
                 {esperas.length === 0 && (
-                    <li className="p-6 text-center text-sm text-muted-foreground">
+                    <li className="rounded-xl bg-muted/70 p-6 text-center text-sm text-muted-foreground">
                         No hay ventas en espera.
                     </li>
                 )}
                 {esperas.map((espera) => (
                     <li
                         key={espera.id}
-                        className="flex flex-wrap items-center justify-between gap-2 p-3"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/70 p-3"
                     >
                         <div>
                             <p className="font-medium">
@@ -402,54 +436,72 @@ export function VentaLista({
     const comprobante = useComprobante(venta);
 
     return (
-        <div className="space-y-6 p-6 text-center">
+        <div className="space-y-5 overflow-y-auto px-6 pt-2 pb-6">
             {venta.repetida && (
-                <p className="panel p-3 text-sm">
+                <p className="rounded-xl bg-muted/70 p-3 text-sm">
                     Esta venta ya se había registrado en el primer intento. No
                     se cobró dos veces.
                 </p>
             )}
-            <div>
-                <p className="text-muted-foreground">
+            <div className="flex flex-col items-center gap-1 rounded-2xl bg-primary/8 px-4 py-6 text-center">
+                <span className="mb-2 flex size-12 animate-in items-center justify-center rounded-full bg-primary text-primary-foreground duration-300 zoom-in-50">
+                    <Check
+                        className="size-6"
+                        strokeWidth={2.5}
+                        aria-hidden="true"
+                    />
+                </span>
+                <p className="text-sm text-muted-foreground">
                     {fiada ? 'Queda debiendo' : 'Vuelto'}
                 </p>
-                <p className="text-5xl font-semibold tabular-nums">
+                <p className="text-5xl font-semibold tracking-tight tabular-nums">
                     {formatearSoles(fiada ? venta.saldo : venta.vuelto)}
                 </p>
-                <p className="mt-2 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                     Total {formatearSoles(venta.total)}
                     {aCentimos(venta.redondeo) > 0 &&
                         ` · redondeo ${formatearSoles(venta.redondeo)}`}
                 </p>
             </div>
             {comprobante && (
-                <div className="space-y-2 panel p-4" aria-live="polite">
-                    <p className="font-medium">{comprobante.nombre}</p>
-                    <EstadoComprobante
-                        estado={comprobante.estado}
-                        nombre={comprobante.estado_nombre}
-                    />
+                <div
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/70 p-4"
+                    aria-live="polite"
+                >
+                    <div className="min-w-0 space-y-1">
+                        <p className="font-medium">{comprobante.nombre}</p>
+                        <EstadoComprobante
+                            estado={comprobante.estado}
+                            nombre={comprobante.estado_nombre}
+                        />
+                    </div>
                     {comprobante.pdf && (
-                        <p>
-                            <Button variant="link" asChild>
-                                <a
-                                    href={pdf.url(venta.id)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
-                                    <FileText /> Abrir comprobante
-                                </a>
-                            </Button>
-                        </p>
+                        <Button variant="secondary" size="sm" asChild>
+                            <a
+                                href={pdf.url(venta.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <FileText /> Ver PDF
+                            </a>
+                        </Button>
                     )}
                 </div>
             )}
-            <div className="flex justify-center gap-2">
-                <Button variant="outline" size="lg" onClick={onImprimir}>
+            <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                    variant="secondary"
+                    size="lg"
+                    className="h-12"
+                    onClick={onImprimir}
+                >
                     <Printer /> Imprimir ticket
                 </Button>
-                <Button size="lg" onClick={onCerrar} autoFocus>
-                    <Check /> Nueva venta
+                <Button size="lg" className="h-12" onClick={onCerrar} autoFocus>
+                    <Plus /> Nueva venta
+                    <kbd className="ml-1 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 font-sans text-xs">
+                        Enter
+                    </kbd>
                 </Button>
             </div>
         </div>

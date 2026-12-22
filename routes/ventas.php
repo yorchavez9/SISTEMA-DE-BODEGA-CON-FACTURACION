@@ -15,6 +15,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware(ConservarAvisos::class)->group(function () {
             Route::get('productos', [PosController::class, 'productos'])->name('productos');
             Route::get('clientes', [PosController::class, 'clientes'])->name('clientes');
+            Route::post('importes', [PosController::class, 'importes'])->name('importes');
             Route::post('espera', [PosController::class, 'guardarEspera'])->name('espera.store');
             Route::post('espera/{espera}/recuperar', [PosController::class, 'recuperarEspera'])->whereNumber('espera')->name('espera.recuperar');
         });

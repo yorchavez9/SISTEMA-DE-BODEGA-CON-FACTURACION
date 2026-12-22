@@ -14,6 +14,8 @@ export type ProductoPos = {
     id: number;
     codigo_interno: string;
     nombre: string;
+    /** Foto reducida, o nulo. */
+    imagen: string | null;
     es_servicio: boolean;
     unidad: string;
     decimales: boolean;
@@ -21,6 +23,8 @@ export type ProductoPos = {
     /** Precios por cantidad en la unidad base, de menor a mayor cantidad. */
     escalas: Escala[];
     disponible: string;
+    /** Stock mínimo de la sucursal: desde ahí quedan pocos. */
+    minimo: string;
     otras: { sucursal: string; cantidad: string }[];
     presentaciones: PresentacionPos[];
     /** El texto buscado es uno de sus códigos. */
@@ -143,6 +147,17 @@ function unidadesDe(lineas: Linea[], producto: number): number {
                 0,
             ) / 1000
     );
+}
+
+/** Unidades base de cada producto ya puestas en el carrito. */
+export function unidadesEnCarrito(lineas: Linea[]): Map<number, number> {
+    const unidades = new Map<number, number>();
+
+    for (const { producto } of lineas) {
+        unidades.set(producto.id, unidadesDe(lineas, producto.id));
+    }
+
+    return unidades;
 }
 
 /** Por qué no se puede vender lo que hay en el carrito, o `null`. */

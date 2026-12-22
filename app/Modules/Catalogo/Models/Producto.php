@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property string|null $codigo_interno Se genera si no se indica.
  * @property string $nombre
+ * @property string|null $imagen_path Foto reducida en el disco local.
  * @property int|null $categoria_id
  * @property int|null $marca_id
  * @property int $unidad_id
@@ -39,6 +40,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Producto extends Model
 {
     protected $table = 'productos';
+
+    /** Dirección de la foto; cambia con cada foto nueva para que el navegador no muestre la anterior. */
+    public function urlImagen(): ?string
+    {
+        return $this->imagen_path === null ? null : route('productos.imagen', ['producto' => $this->id, 'v' => substr(md5($this->imagen_path), 0, 8)], absolute: false);
+    }
 
     /** @return BelongsTo<Categoria, $this> */
     public function categoria(): BelongsTo

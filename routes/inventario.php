@@ -4,6 +4,7 @@ use App\Http\Middleware\ConservarAvisos;
 use App\Modules\Catalogo\Http\Controllers\CategoriaController;
 use App\Modules\Catalogo\Http\Controllers\EtiquetaController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
+use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
 use App\Modules\Inventario\Http\Controllers\ConteoController;
 use App\Modules\Inventario\Http\Controllers\InventarioController;
 use App\Modules\Inventario\Http\Controllers\TransferenciaController;
@@ -12,6 +13,8 @@ use App\Modules\Seguridad\Enums\Permiso;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function () {
+    Route::get('productos/{producto}/imagen', [ProductoImagenController::class, 'ver'])->name('productos.imagen');
+
     Route::middleware('can:'.Permiso::ProductosVer->value)->group(function () {
         Route::get('productos', [ProductoController::class, 'index'])->name('productos.index');
         Route::get('productos/etiquetas', EtiquetaController::class)->middleware(ConservarAvisos::class)->name('productos.etiquetas');
@@ -21,6 +24,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:'.Permiso::ProductosGestionar->value)->group(function () {
         Route::post('productos', [ProductoController::class, 'store'])->name('productos.store');
         Route::put('productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
+        Route::post('productos/{producto}/imagen', [ProductoImagenController::class, 'subir'])->middleware('throttle:60,1')->name('productos.imagen.subir');
+        Route::delete('productos/{producto}/imagen', [ProductoImagenController::class, 'quitar'])->name('productos.imagen.quitar');
 
         Route::get('categorias', [CategoriaController::class, 'index'])->name('categorias.index');
         Route::post('categorias', [CategoriaController::class, 'store'])->name('categorias.store');

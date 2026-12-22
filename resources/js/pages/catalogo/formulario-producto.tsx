@@ -23,6 +23,8 @@ export type Producto = {
     id: number;
     codigo_interno: string;
     nombre: string;
+    /** Dirección de la foto reducida, o nulo. */
+    imagen: string | null;
     categoria_id: number | null;
     categoria: string | null;
     marca: string | null;

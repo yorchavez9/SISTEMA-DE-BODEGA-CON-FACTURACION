@@ -1,10 +1,14 @@
 import { router } from '@inertiajs/react';
-import { FileSpreadsheet, Package, Plus, Tag } from 'lucide-react';
+import { Camera, FileSpreadsheet, Package, Plus, Tag } from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { ImportarExcel } from '@/components/importar-excel';
+import {
+    FormularioFoto,
+    ImagenProducto,
+} from '@/components/productos/imagen-producto';
 import { Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Paginacion } from '@/components/shared/paginacion';
@@ -30,6 +34,7 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
     const modal = useModal<Producto>();
     const importacion = useModal();
     const etiquetas = useModal<ProductoEtiqueta[]>();
+    const foto = useModal<Producto>();
     const gestiona = usePermisos()('productos.gestionar');
 
     const filtrar = (cambio: Partial<Filtros>) =>
@@ -42,14 +47,41 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
             clave: 'nombre',
             titulo: 'Producto',
             celda: (fila) => (
-                <>
-                    <span className="font-medium">{fila.nombre}</span>
-                    <span className="block text-sm text-muted-foreground">
-                        {[fila.codigo_interno, fila.marca]
-                            .filter(Boolean)
-                            .join(' · ')}
-                    </span>
-                </>
+                <div className="flex items-center gap-3">
+                    {gestiona ? (
+                        <button
+                            type="button"
+                            className="group relative shrink-0 rounded-lg focus-visible:foco"
+                            aria-label={`Foto de ${fila.nombre}`}
+                            onClick={() => foto.abrir(fila)}
+                        >
+                            <ImagenProducto
+                                src={fila.imagen}
+                                nombre=""
+                                className="size-11 rounded-lg"
+                                icono="size-5"
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-foreground/50 text-background opacity-0 transition-opacity group-hover:opacity-100">
+                                <Camera className="size-4" aria-hidden="true" />
+                            </span>
+                        </button>
+                    ) : (
+                        <ImagenProducto
+                            src={fila.imagen}
+                            nombre=""
+                            className="size-11 rounded-lg"
+                            icono="size-5"
+                        />
+                    )}
+                    <div className="min-w-0">
+                        <span className="font-medium">{fila.nombre}</span>
+                        <span className="block text-sm text-muted-foreground">
+                            {[fila.codigo_interno, fila.marca]
+                                .filter(Boolean)
+                                .join(' · ')}
+                        </span>
+                    </div>
+                </div>
             ),
         },
         {
@@ -199,6 +231,20 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
                     opciones={opciones}
                     onCerrar={modal.cerrar}
                 />
+            </Modal>
+            <Modal
+                abierto={foto.abierto}
+                onCerrar={foto.cerrar}
+                icono={Camera}
+                titulo="Foto del producto"
+                descripcion={foto.registro?.nombre ?? ''}
+            >
+                {foto.registro && (
+                    <FormularioFoto
+                        producto={foto.registro}
+                        onCerrar={foto.cerrar}
+                    />
+                )}
             </Modal>
             <Modal
                 abierto={importacion.abierto}

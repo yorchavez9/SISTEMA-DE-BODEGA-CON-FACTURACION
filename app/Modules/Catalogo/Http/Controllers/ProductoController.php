@@ -41,6 +41,7 @@ class ProductoController extends Controller
                 ->through(fn (Producto $producto): array => [
                     ...$producto->only(['id', 'codigo_interno', 'nombre', 'categoria_id', 'unidad_id', 'afecto_icbper', 'precio_venta', 'es_servicio', 'controla_vencimiento', 'activo']),
                     'tip_afe_igv' => $producto->tip_afe_igv->value,
+                    'imagen' => $producto->urlImagen(),
                     'categoria' => $producto->categoria?->nombreCompleto(),
                     'marca' => $producto->marca?->nombre,
                     'unidad' => $producto->unidad->nombre,

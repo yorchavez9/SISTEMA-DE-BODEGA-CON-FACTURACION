@@ -1,6 +1,6 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { useVistaPrevia } from '@/hooks/use-vista-previa';
 import { AppWindow, ImagePlus, PanelLeft, RotateCcw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { FormularioAjustes } from '@/components/ajustes/formulario-ajustes';
 import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
@@ -48,26 +48,6 @@ const imagenes: Record<
         quitar: 'La pestaña del navegador volverá a mostrar el ícono original.',
     },
 };
-
-/** Muestra el archivo elegido antes de subirlo. */
-function useVistaPrevia(archivo: File | null): string | null {
-    const [url, setUrl] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (!archivo) {
-            setUrl(null);
-
-            return;
-        }
-
-        const nueva = URL.createObjectURL(archivo);
-        setUrl(nueva);
-
-        return () => URL.revokeObjectURL(nueva);
-    }, [archivo]);
-
-    return url;
-}
 
 /** El logo tal como se ve en el menú lateral. */
 function MuestraMenu({

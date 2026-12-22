@@ -4,12 +4,12 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Banknote,
+    ChevronUp,
     CirclePause,
     CircleCheckBig,
-    Minus,
+    Keyboard,
     Package,
-    Plus,
-    ShoppingCart,
+    TriangleAlert,
     UserPlus,
     UserRound,
     Wallet,
@@ -17,6 +17,7 @@ import {
 import {
     useCallback,
     useEffect,
+    useMemo,
     useRef,
     useState,
     useSyncExternalStore,
@@ -25,10 +26,20 @@ import { toast } from 'sonner';
 import { Modal } from '@/components/shared/modal';
 import type { Opcion } from '@/components/shared/seleccion';
 import { FormularioCliente } from '@/components/terceros/formulario-cliente';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { usePermisos } from '@/hooks/use-permisos';
-import { formatearCantidad, formatearSoles } from '@/lib/formato';
+import { formatearSoles } from '@/lib/formato';
 import { ErrorHttp, pedir } from '@/lib/http';
 import { imprimir } from '@/lib/imprimir';
 import { cn } from '@/lib/utils';
@@ -45,13 +56,9 @@ import {
     carritoVacio,
     faltaStock,
     paraEnviar,
-    precioDe,
-    escalaDe,
-    siguienteEscala,
-    presentacionDe,
     reconstruir,
     totalCarrito,
-    totalDe,
+    unidadesEnCarrito,
     useCarrito,
 } from './carrito';
 import type { ClientePos, Linea, LineaGuardada, ProductoPos } from './carrito';
@@ -66,6 +73,7 @@ import {
     VentaLista,
 } from './modales-pos';
 import type { Espera } from './modales-pos';
+import { FACTURA, PanelCarrito, RUC } from './panel-carrito';
 
 type Props = OpcionesCobro & {
     sucursal: { id: number; nombre: string };
@@ -97,20 +105,26 @@ const avisar = (error: unknown) =>
 
 const sinCambios = () => () => {};
 
-/** El carrito se guarda en el navegador, así que no se dibuja en el servidor. */
-/** Cuánto llevar para el siguiente precio por cantidad: ayuda a vender más. */
-function Sugerencia({ linea }: { linea: Linea }) {
-    const escala = siguienteEscala(linea);
+/** El carrito vive junto al catálogo desde este ancho; antes, en un panel. */
+const escritorio =
+    typeof window === 'undefined'
+        ? undefined
+        : window.matchMedia('(min-width: 1024px)');
 
-    return (
-        escala && (
-            <span className="block text-xs font-medium text-primary-texto">
-                Desde {formatearCantidad(escala.desde)}:{' '}
-                {formatearSoles(escala.precio)} c/u
-            </span>
-        )
-    );
-}
+const alCambiarAncho = (avisar: () => void) => {
+    escritorio?.addEventListener('change', avisar);
+
+    return () => escritorio?.removeEventListener('change', avisar);
+};
+
+const ATAJOS = [
+    ['F2', 'Buscar o escanear'],
+    ['Enter', 'Agregar lo escaneado'],
+    ['Esc', 'Borrar la búsqueda'],
+    ['F4', 'Elegir cliente'],
+    ['F8', 'Poner en espera'],
+    ['F9', 'Cobrar'],
+] as const;
 
 export default function Pos(props: Props) {
     const enNavegador = useSyncExternalStore(
@@ -122,6 +136,7 @@ export default function Pos(props: Props) {
     return (
         <>
             <Head title="Vender" />
+            {/* El carrito se guarda en el navegador, así que no se dibuja en el servidor. */}
             {enNavegador && (
                 <PantallaDeVenta key={props.sucursal.id} {...props} />
             )}
@@ -153,15 +168,23 @@ function PantallaDeVenta({
     const [hecha, setHecha] = useState<VentaHecha | null>(null);
     const [version, setVersion] = useState(0);
     const [ocupado, setOcupado] = useState(false);
-    const [vista, setVista] = useState<'productos' | 'carrito'>('productos');
+    const [documento, setDocumento] = useState(cobro.preferencias.documento);
+    const [panel, setPanel] = useState(false);
+    const ancho = useSyncExternalStore(
+        alCambiarAncho,
+        () => escritorio?.matches ?? true,
+        () => true,
+    );
     const entrada = useRef<HTMLInputElement>(null);
 
     const hayModal = ventana !== null || editada !== null;
     const resultado = ventana === 'cobro' ? null : hecha;
     const problema = faltaStock(lineas);
-    const cobrable = lineas.length > 0 && problema === null && cobra;
+    const cobrable =
+        lineas.length > 0 && problema === null && cobra && !sin_regimen;
+    const total = totalCarrito(lineas);
+    const enCarrito = useMemo(() => unidadesEnCarrito(lineas), [lineas]);
     const cerrar = () => setVentana(null);
-
     const setLineas = useCallback(
         (cambio: (lineas: Linea[]) => Linea[]) =>
             setCarrito((actual) => ({
@@ -307,7 +330,8 @@ function PantallaDeVenta({
         setVentana('hecha');
         setCarrito(carritoVacio());
         setVersion((actual) => actual + 1);
-        setVista('productos');
+        setPanel(false);
+        setDocumento(cobro.preferencias.documento);
 
         if (cobro.preferencias.imprimir && !venta.repetida) {
             imprimir(ticket.url(venta.id));
@@ -363,207 +387,222 @@ function PantallaDeVenta({
         cerrar();
     };
 
+    const elegirDocumento = (elegido: string) => {
+        setDocumento(elegido);
+
+        // La factura exige un cliente con RUC: se pide de una vez.
+        if (elegido === FACTURA && cliente?.tipo_doc !== RUC) {
+            setVentana('cliente');
+        }
+    };
+
+    const quitarLinea = (linea: Linea) =>
+        setLineas((actuales) =>
+            actuales.filter(({ clave }) => clave !== linea.clave),
+        );
+
+    const carritoProps = {
+        lineas,
+        cliente,
+        documento,
+        documentos: cobro.documentos,
+        problema,
+        cobra,
+        cobrable,
+        onDocumento: elegirDocumento,
+        onCliente: () => setVentana('cliente'),
+        onEditar: setEditada,
+        onCantidad: cambiarCantidad,
+        onQuitar: quitarLinea,
+        onVaciar: () => setCarrito(carritoVacio()),
+        onEspera: () => setVentana('espera'),
+        onCobrar: abrirCobro,
+    };
+
     return (
         <div className="flex h-dvh flex-col bg-background">
-            <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2">
-                <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="sm" asChild>
-                        <Link href={dashboard()}>
-                            <ArrowLeft /> Salir
+            <header className="flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        asChild
+                    >
+                        <Link href={dashboard()} aria-label="Salir al inicio">
+                            <ArrowLeft />
                         </Link>
                     </Button>
-                    <h1 className="text-sm font-medium">
-                        {sucursal.nombre}
-                        <span className="font-normal text-muted-foreground">
-                            {caja && ` · ${caja}`} · {auth.user.name}
-                        </span>
-                    </h1>
+                    <div className="min-w-0">
+                        <h1 className="truncate text-sm leading-tight font-semibold">
+                            {sucursal.nombre}
+                        </h1>
+                        <p className="truncate text-xs text-muted-foreground">
+                            {caja ?? (cobra ? 'Caja cerrada' : 'Sin caja')} ·{' '}
+                            {auth.user.name}
+                        </p>
+                    </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                     {cobra && caja === null && !sin_regimen && (
                         <Button size="sm" onClick={() => setVentana('caja')}>
                             <Wallet /> Abrir caja
                         </Button>
                     )}
                     <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
                         onClick={() => setVentana('esperas')}
+                        aria-label={`Ventas en espera: ${esperas.length}`}
                     >
-                        <CirclePause /> En espera ({esperas.length})
+                        <CirclePause />
+                        <span className="hidden sm:inline">En espera</span>
+                        {esperas.length > 0 && (
+                            <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+                                {esperas.length}
+                            </span>
+                        )}
                     </Button>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="hidden md:inline-flex"
+                                aria-label="Atajos de teclado"
+                            >
+                                <Keyboard />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-64 p-3">
+                            <p className="mb-2 text-sm font-medium">
+                                Atajos de teclado
+                            </p>
+                            <dl className="space-y-1.5 text-sm">
+                                {ATAJOS.map(([tecla, accion]) => (
+                                    <div
+                                        key={tecla}
+                                        className="flex items-center justify-between gap-3"
+                                    >
+                                        <dt className="text-muted-foreground">
+                                            {accion}
+                                        </dt>
+                                        <dd>
+                                            <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-sans text-xs">
+                                                {tecla}
+                                            </kbd>
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </PopoverContent>
+                    </Popover>
                 </div>
             </header>
             {sin_regimen && (
-                <Alert className="m-4 mb-0 w-auto">
-                    <AlertDescription>
-                        Para cobrar falta elegir el régimen tributario de la
-                        empresa de esta sucursal en Configuración, Empresas.
-                    </AlertDescription>
-                </Alert>
+                <p
+                    role="alert"
+                    className="mx-3 mb-2 flex items-start gap-2 rounded-xl bg-aviso/15 px-4 py-2.5 text-sm text-aviso-foreground sm:mx-4"
+                >
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                    Para cobrar falta elegir el régimen tributario de la empresa
+                    de esta sucursal en Configuración, Empresas.
+                </p>
             )}
-            <div
-                role="group"
-                aria-label="Vista"
-                className="grid shrink-0 grid-cols-2 gap-1 p-2 lg:hidden"
-            >
-                <Button
-                    variant={vista === 'productos' ? 'secondary' : 'ghost'}
-                    aria-pressed={vista === 'productos'}
-                    onClick={() => setVista('productos')}
-                >
-                    <Package /> Productos
-                </Button>
-                <Button
-                    variant={vista === 'carrito' ? 'secondary' : 'ghost'}
-                    aria-pressed={vista === 'carrito'}
-                    onClick={() => setVista('carrito')}
-                >
-                    <ShoppingCart /> Carrito ({lineas.length})
-                </Button>
-            </div>
-            <main className="flex min-h-0 flex-1">
+            <main className="flex min-h-0 flex-1 gap-4 px-3 pb-3 sm:px-4 sm:pb-4">
                 <section
-                    aria-label="Productos"
+                    aria-label="Catálogo"
                     className={cn(
-                        'min-h-0 min-w-0 flex-1 flex-col lg:flex',
-                        vista === 'productos' ? 'flex' : 'hidden',
+                        'flex min-h-0 min-w-0 flex-1 flex-col',
+                        !ancho && 'pb-20',
                     )}
                 >
                     <Catalogo
                         categorias={categorias}
                         entrada={entrada}
                         version={version}
+                        enCarrito={enCarrito}
                         onElegir={agregar}
                     />
                 </section>
-                <section
-                    aria-label="Carrito"
-                    className={cn(
-                        'min-h-0 w-full flex-col bg-card lg:flex lg:w-104 lg:rounded-tl-2xl',
-                        vista === 'carrito' ? 'flex' : 'hidden',
-                    )}
-                >
-                    <button
-                        type="button"
-                        className="flex shrink-0 items-center gap-3 border-b border-background p-4 text-left hover:bg-accent focus-visible:bg-accent"
-                        onClick={() => setVentana('cliente')}
+                {ancho && (
+                    <aside
+                        aria-label="Carrito"
+                        className="flex min-h-0 w-96 shrink-0 flex-col rounded-2xl bg-card xl:w-md"
                     >
-                        <UserRound className="size-5 text-muted-foreground" />
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">
-                                {cliente?.nombre ?? 'Sin cliente'}
-                            </span>
-                            <span className="block text-sm text-muted-foreground">
-                                {cliente
-                                    ? cliente.num_doc
-                                        ? `${cliente.tipo_nombre} ${cliente.num_doc}`
-                                        : 'Sin documento'
-                                    : 'Toca para elegir (F4)'}
-                            </span>
-                        </span>
-                    </button>
-                    <ul className="min-h-0 flex-1 divide-y divide-background overflow-y-auto">
-                        {lineas.length === 0 && (
-                            <li className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
-                                <ShoppingCart className="size-8" />
-                                Escanea o toca un producto para empezar.
-                            </li>
-                        )}
-                        {lineas.map((linea) => (
-                            <li
-                                key={linea.clave}
-                                className="flex items-center gap-2 px-4 py-3"
-                            >
-                                <button
-                                    type="button"
-                                    className="min-w-0 flex-1 rounded text-left"
-                                    aria-label={`Editar ${linea.producto.nombre}`}
-                                    onClick={() => setEditada(linea)}
-                                >
-                                    <span className="block truncate font-medium">
-                                        {linea.producto.nombre}
-                                    </span>
-                                    <span className="block text-sm text-muted-foreground">
-                                        {presentacionDe(linea)?.nombre ??
-                                            linea.producto.unidad}{' '}
-                                        · {formatearSoles(precioDe(linea))}
-                                        {escalaDe(linea) && ' por cantidad'}
-                                        {Number(linea.descuento) > 0 &&
-                                            ` · −${formatearSoles(linea.descuento)}`}
-                                    </span>
-                                    <Sugerencia linea={linea} />
-                                </button>
-                                <div className="flex items-center">
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label={`Menos ${linea.producto.nombre}`}
-                                        onClick={() =>
-                                            cambiarCantidad(linea, -1)
-                                        }
-                                    >
-                                        <Minus />
-                                    </Button>
-                                    <span className="min-w-8 text-center font-medium tabular-nums">
-                                        {linea.cantidad}
-                                    </span>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label={`Más ${linea.producto.nombre}`}
-                                        onClick={() =>
-                                            cambiarCantidad(linea, 1)
-                                        }
-                                    >
-                                        <Plus />
-                                    </Button>
-                                </div>
-                                <span className="w-20 text-right font-medium tabular-nums">
-                                    {formatearSoles(totalDe(linea) / 100)}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                    <div className="shrink-0 space-y-3 border-t border-background p-4">
-                        {problema && (
-                            <p
-                                role="alert"
-                                className="text-sm text-destructive"
-                            >
-                                {problema}
-                            </p>
-                        )}
-                        <p className="flex items-end justify-between">
-                            <span className="text-muted-foreground">Total</span>
-                            <span className="text-3xl font-semibold tabular-nums">
-                                {formatearSoles(totalCarrito(lineas) / 100)}
-                            </span>
-                        </p>
-                        <div className="flex gap-2">
-                            <Button
-                                variant="outline"
-                                size="lg"
-                                className="h-14"
-                                disabled={lineas.length === 0}
-                                onClick={() => setVentana('espera')}
-                            >
-                                <CirclePause /> Espera (F8)
-                            </Button>
-                            {cobra && (
-                                <Button
-                                    size="lg"
-                                    className="h-14 flex-1 text-lg"
-                                    disabled={!cobrable || sin_regimen}
-                                    onClick={abrirCobro}
-                                >
-                                    <Banknote /> Cobrar (F9)
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                </section>
+                        <PanelCarrito {...carritoProps} />
+                    </aside>
+                )}
             </main>
+
+            {!ancho && (
+                <>
+                    {/* Siempre a la vista: el total y la forma de llegar al cobro. */}
+                    <div className="fixed inset-x-3 bottom-3 z-30 flex items-center gap-2 rounded-2xl flotante p-2 sm:inset-x-4">
+                        <button
+                            type="button"
+                            className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-1.5 text-left transition-colors hover:bg-accent focus-visible:foco"
+                            onClick={() => setPanel(true)}
+                            aria-label="Ver carrito"
+                        >
+                            <span className="relative">
+                                <ChevronUp className="size-5 text-muted-foreground" />
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block text-xs text-muted-foreground">
+                                    {lineas.length === 0
+                                        ? 'Carrito vacío'
+                                        : `${lineas.length} ${lineas.length === 1 ? 'producto' : 'productos'}`}
+                                </span>
+                                <span className="block text-lg leading-tight font-semibold tabular-nums">
+                                    {formatearSoles(total / 100)}
+                                </span>
+                            </span>
+                        </button>
+                        {cobra ? (
+                            <Button
+                                size="lg"
+                                className="h-12 rounded-xl px-5"
+                                disabled={!cobrable}
+                                onClick={abrirCobro}
+                            >
+                                <Banknote /> Cobrar
+                            </Button>
+                        ) : (
+                            <Button
+                                size="lg"
+                                className="h-12 rounded-xl"
+                                onClick={() => setPanel(true)}
+                            >
+                                Ver carrito
+                            </Button>
+                        )}
+                    </div>
+                    <Sheet open={panel} onOpenChange={setPanel}>
+                        <SheetContent
+                            side="bottom"
+                            className="h-[88dvh] gap-0 rounded-t-3xl bg-card p-0"
+                        >
+                            <SheetTitle className="sr-only">Carrito</SheetTitle>
+                            <SheetDescription className="sr-only">
+                                Productos, cliente y total de la venta
+                            </SheetDescription>
+                            <div
+                                aria-hidden="true"
+                                className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/25"
+                            />
+                            <PanelCarrito
+                                {...carritoProps}
+                                enPanel
+                                onCobrar={() => {
+                                    setPanel(false);
+                                    abrirCobro();
+                                }}
+                            />
+                        </SheetContent>
+                    </Sheet>
+                </>
+            )}
 
             <Modal
                 abierto={ventana === 'caja'}
@@ -629,6 +668,7 @@ function PantallaDeVenta({
                     <FormularioCobro
                         {...cobro}
                         carrito={carrito}
+                        documento={documento}
                         onCobrada={alCobrar}
                         onRechazada={() => {
                             cargar(paraEnviar(lineas)).catch(avisar);

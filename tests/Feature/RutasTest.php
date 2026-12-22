@@ -13,7 +13,7 @@ class RutasTest extends TestCase
     use RefreshDatabase;
 
     /** Bastan con haber entrado: cada una muestra o cambia solo lo del propio usuario. */
-    private const array SIN_PERMISO = ['alertas', 'configuracion', 'dashboard', 'empresa/logo', 'settings', 'settings/password', 'settings/profile', 'settings/security', 'sucursal-activa'];
+    private const array SIN_PERMISO = ['alertas', 'configuracion', 'dashboard', 'empresa/logo', 'productos/{producto}/imagen', 'settings', 'settings/password', 'settings/profile', 'settings/security', 'sucursal-activa'];
 
     /** Abiertas a propósito: el ingreso las muestra antes de iniciar sesión. Solo se leen. */
     private const array PUBLICAS = ['marca/{tipo}'];

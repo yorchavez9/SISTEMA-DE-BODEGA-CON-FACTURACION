@@ -1,16 +1,25 @@
 import { usePage } from '@inertiajs/react';
-import { Plus, X } from 'lucide-react';
+import {
+    Banknote,
+    Check,
+    CreditCard,
+    Landmark,
+    Smartphone,
+    Wallet,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Segmentado } from '@/components/ajustes/segmentado';
 import { Campo } from '@/components/shared/campo';
-import { Casilla } from '@/components/shared/casilla';
-import { Filtro } from '@/components/shared/filtros';
+import { Interruptor } from '@/components/shared/interruptor';
 import { Formulario } from '@/components/shared/modal';
-import { Seleccion } from '@/components/shared/seleccion';
 import type { Opcion } from '@/components/shared/seleccion';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { formatearSoles } from '@/lib/formato';
+import { cn } from '@/lib/utils';
 import { ErrorHttp, pedir } from '@/lib/http';
 import { store } from '@/routes/ventas';
 import { aCentimos, paraEnviar, totalCarrito } from './carrito';
@@ -25,6 +34,14 @@ export type MetodoPos = {
     nombre: string;
     requiere_referencia: boolean;
     efectivo: boolean;
+    tipo: string;
+};
+
+const ICONOS: Record<string, LucideIcon> = {
+    efectivo: Banknote,
+    billetera: Smartphone,
+    tarjeta: CreditCard,
+    transferencia: Landmark,
 };
 
 export type OpcionesCobro = {
@@ -117,6 +134,8 @@ function repartir(
 
 type FormularioCobroProps = OpcionesCobro & {
     carrito: Carrito;
+    /** Elegido en el carrito. */
+    documento: string;
     onCobrada: (venta: VentaHecha) => void;
     /** El servidor rechazó el carrito: conviene volver a leer precios y stock. */
     onRechazada: () => void;
@@ -124,6 +143,7 @@ type FormularioCobroProps = OpcionesCobro & {
 
 export function FormularioCobro({
     carrito,
+    documento,
     metodos,
     documentos,
     modos_envio,
@@ -132,14 +152,14 @@ export function FormularioCobro({
     onRechazada,
 }: FormularioCobroProps) {
     const sucursal = usePage().props.acceso_sucursales?.activa ?? 0;
-    const [documento, setDocumento] = useState(preferencias.documento);
     const [modoEnvio, setModoEnvio] = useState(preferencias.modo_envio);
     const [credito, setCredito] = useState(false);
     const [venceEl, setVenceEl] = useState(preferencias.vence_el);
+    const [combinar, setCombinar] = useState(false);
     const [entregas, setEntregas] = useState<Entrega[]>(() =>
-        [metodos.find(({ efectivo }) => efectivo) ?? metodos[0]].map(
-            (metodo) => ({ clave: 1, metodo, monto: '', referencia: '' }),
-        ),
+        [metodos.find(({ efectivo }) => efectivo) ?? metodos[0]]
+            .filter(Boolean)
+            .map((metodo) => ({ clave: 1, metodo, monto: '', referencia: '' })),
     );
     const [enviando, setEnviando] = useState(false);
     const [error, setError] = useState('');
@@ -151,10 +171,11 @@ export function FormularioCobro({
         credito,
         aCentimos(preferencias.moneda_minima),
     );
-    const libres = metodos.filter(
-        ({ id }) => !entregas.some(({ metodo }) => metodo.id === id),
-    );
     const conEfectivo = entregas.find(({ metodo }) => metodo.efectivo);
+    const nombreDocumento =
+        documentos.find(({ valor }) => valor === documento)?.etiqueta ??
+        'Nota de venta';
+    const falta = !credito && diferencia > 0;
 
     const cambiar = (clave: number, cambio: Partial<Entrega>) => {
         setError('');
@@ -165,16 +186,55 @@ export function FormularioCobro({
         );
     };
 
-    const agregar = () =>
-        setEntregas((actuales) => [
-            ...actuales,
-            {
-                clave: Math.max(0, ...actuales.map(({ clave }) => clave)) + 1,
-                metodo: libres[0],
-                monto: '',
-                referencia: '',
-            },
-        ]);
+    /** Un toque cambia el método; combinando, lo suma o lo quita. */
+    const elegirMetodo = (metodo: MetodoPos) => {
+        setError('');
+        setEntregas((actuales) => {
+            const elegida = actuales.find(
+                (entrega) => entrega.metodo.id === metodo.id,
+            );
+
+            if (!combinar) {
+                return [
+                    {
+                        clave: 1,
+                        metodo,
+                        monto: '',
+                        referencia: elegida?.referencia ?? '',
+                    },
+                ];
+            }
+
+            if (elegida) {
+                return actuales.length > 1
+                    ? actuales.filter((entrega) => entrega !== elegida)
+                    : actuales;
+            }
+
+            return [
+                ...actuales,
+                {
+                    clave:
+                        Math.max(0, ...actuales.map(({ clave }) => clave)) + 1,
+                    metodo,
+                    monto: '',
+                    referencia: '',
+                },
+            ];
+        });
+    };
+
+    const cambiarCombinar = (activo: boolean) => {
+        setCombinar(activo);
+
+        if (!activo) {
+            setEntregas((actuales) =>
+                actuales
+                    .slice(0, 1)
+                    .map((entrega) => ({ ...entrega, monto: '' })),
+            );
+        }
+    };
 
     const cobrar = async () => {
         if (enviando) {
@@ -227,63 +287,214 @@ export function FormularioCobro({
     return (
         <Formulario
             procesando={enviando}
-            accion={credito ? 'Fiar' : 'Cobrar'}
+            accion={credito ? 'Fiar' : `Cobrar ${formatearSoles(total / 100)}`}
             onGuardar={() => void cobrar()}
         >
-            <dl className="flex items-end justify-between gap-4 rounded-xl bg-muted/50 p-4">
-                <div>
+            <dl className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-muted/70 p-4">
                     <dt className="text-sm text-muted-foreground">Total</dt>
-                    <dd className="text-3xl font-semibold tabular-nums">
+                    <dd className="text-3xl font-semibold tracking-tight tabular-nums">
                         {formatearSoles(total / 100)}
                     </dd>
                 </div>
-                <div className="text-right" aria-live="polite">
-                    <dt className="text-sm text-muted-foreground">
+                <div
+                    className={cn(
+                        'rounded-xl p-4 transition-colors',
+                        credito || falta
+                            ? 'bg-muted/70'
+                            : 'bg-primary/12 text-primary-texto',
+                    )}
+                    aria-live="polite"
+                >
+                    <dt
+                        className={cn(
+                            'text-sm',
+                            credito || falta
+                                ? 'text-muted-foreground'
+                                : 'text-primary-texto',
+                        )}
+                    >
                         {credito
                             ? 'Queda debiendo'
-                            : diferencia > 0
+                            : falta
                               ? 'Falta'
                               : 'Vuelto'}
                     </dt>
-                    <dd className="text-3xl font-semibold tabular-nums">
+                    <dd className="text-3xl font-semibold tracking-tight tabular-nums">
                         {formatearSoles(Math.abs(diferencia) / 100)}
                     </dd>
                 </div>
             </dl>
             {redondeo > 0 && (
-                <p className="text-sm text-muted-foreground">
+                <p className="-mt-2 text-sm text-muted-foreground">
                     En efectivo se redondea {formatearSoles(redondeo / 100)} a
                     favor del cliente.
                 </p>
             )}
 
-            <div className="grid items-start gap-5 sm:grid-cols-2">
-                <Seleccion
-                    id="tipo_documento"
-                    etiqueta="Documento"
-                    valor={documento}
-                    opciones={documentos}
-                    onCambiar={setDocumento}
-                    ayuda={
-                        documento === NOTA
-                            ? documentos.length === 1
-                                ? 'Control interno. Para emitir boletas y facturas, completa la conexión, el régimen y las series en Configuración.'
-                                : 'Control interno. No reemplaza a la boleta.'
-                            : 'Se envía a SUNAT al terminar la venta.'
-                    }
-                />
-                {documento === BOLETA && (
-                    <Seleccion
-                        id="modo_envio"
-                        etiqueta="Envío de la boleta"
-                        valor={modoEnvio}
-                        opciones={modos_envio}
-                        onCambiar={setModoEnvio}
-                    />
-                )}
-            </div>
+            <fieldset className="space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                    <legend className="text-sm font-medium">
+                        {credito ? 'Adelanto (opcional)' : 'Cómo paga'}
+                    </legend>
+                    {metodos.length > 1 && (
+                        <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                            Combinar
+                            <Switch
+                                checked={combinar}
+                                onCheckedChange={cambiarCombinar}
+                                aria-label="Combinar métodos de pago"
+                            />
+                        </label>
+                    )}
+                </div>
+                <div
+                    role="group"
+                    aria-label="Métodos de pago"
+                    className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+                >
+                    {metodos.map((metodo) => {
+                        const Icono = ICONOS[metodo.tipo] ?? Wallet;
+                        const activo = entregas.some(
+                            (entrega) => entrega.metodo.id === metodo.id,
+                        );
 
-            <Casilla
+                        return (
+                            <button
+                                key={metodo.id}
+                                type="button"
+                                aria-pressed={activo}
+                                onClick={() => elegirMetodo(metodo)}
+                                className={cn(
+                                    'relative flex h-16 flex-col items-start justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-[background-color,transform] focus-visible:foco active:scale-[0.97]',
+                                    activo
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted/70 hover:bg-accent',
+                                )}
+                            >
+                                <Icono
+                                    className={cn(
+                                        'size-4',
+                                        !activo && 'text-muted-foreground',
+                                    )}
+                                    aria-hidden="true"
+                                />
+                                <span className="truncate">
+                                    {metodo.nombre}
+                                </span>
+                                {activo && (
+                                    <Check
+                                        className="absolute top-2.5 right-2.5 size-4 animate-in zoom-in-50"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="space-y-2">
+                    {entregas.map((entrega, indice) => {
+                        const recibe =
+                            entrega.metodo.efectivo && !credito && !combinar;
+
+                        return (
+                            <div
+                                key={entrega.clave}
+                                className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/40 p-2 pl-3"
+                            >
+                                <span className="min-w-24 flex-1 text-sm text-muted-foreground">
+                                    {recibe
+                                        ? 'Recibido'
+                                        : `Monto en ${entrega.metodo.nombre.toLowerCase()}`}
+                                </span>
+                                <div className="relative">
+                                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
+                                        S/
+                                    </span>
+                                    <Input
+                                        type="number"
+                                        inputMode="decimal"
+                                        className="h-10 w-36 pl-8 text-right text-base font-medium tabular-nums"
+                                        aria-label={
+                                            recibe
+                                                ? 'Efectivo recibido'
+                                                : `Monto en ${entrega.metodo.nombre}`
+                                        }
+                                        min="0"
+                                        step="0.01"
+                                        placeholder={(
+                                            montos[indice] / 100
+                                        ).toFixed(2)}
+                                        value={entrega.monto}
+                                        onChange={(e) =>
+                                            cambiar(entrega.clave, {
+                                                monto: e.target.value,
+                                            })
+                                        }
+                                        onFocus={(e) => e.target.select()}
+                                        autoFocus={indice === 0}
+                                    />
+                                </div>
+                                {entrega.metodo.requiere_referencia && (
+                                    <Input
+                                        className="h-10 w-full sm:w-44"
+                                        aria-label={`Número de operación de ${entrega.metodo.nombre}`}
+                                        placeholder="N.º de operación"
+                                        maxLength={50}
+                                        autoComplete="off"
+                                        value={entrega.referencia}
+                                        onChange={(e) =>
+                                            cambiar(entrega.clave, {
+                                                referencia: e.target.value,
+                                            })
+                                        }
+                                        required={montos[indice] > 0}
+                                    />
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+                {conEfectivo && !credito && (
+                    <div
+                        className="flex flex-wrap gap-2"
+                        role="group"
+                        aria-label="Billetes"
+                    >
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() =>
+                                cambiar(conEfectivo.clave, { monto: '' })
+                            }
+                        >
+                            Exacto
+                        </Button>
+                        {BILLETES.filter(
+                            (billete) => billete * 100 >= total,
+                        ).map((billete) => (
+                            <Button
+                                key={billete}
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="tabular-nums"
+                                onClick={() =>
+                                    cambiar(conEfectivo.clave, {
+                                        monto: String(billete),
+                                    })
+                                }
+                            >
+                                S/ {billete}
+                            </Button>
+                        ))}
+                    </div>
+                )}
+            </fieldset>
+
+            <Interruptor
                 id="credito"
                 etiqueta="Fiar esta venta"
                 ayuda={
@@ -291,7 +502,7 @@ export function FormularioCobro({
                         ? `${carrito.cliente.nombre} puede deber hasta ${formatearSoles(carrito.cliente.credito)} más.`
                         : 'Primero elige un cliente en el carrito.'
                 }
-                marcada={credito}
+                activo={credito}
                 onCambiar={(valor) => {
                     setCredito(valor);
                     setError('');
@@ -310,127 +521,32 @@ export function FormularioCobro({
                 </Campo>
             )}
 
-            <fieldset className="space-y-3">
-                <legend className="mb-2 text-sm font-medium">
-                    {credito ? 'Adelanto (opcional)' : 'Pago'}
-                </legend>
-                {entregas.map((entrega, indice) => (
-                    <div
-                        key={entrega.clave}
-                        className="flex flex-wrap items-center gap-2"
-                    >
-                        <Filtro
-                            etiqueta="Método de pago"
-                            valor={String(entrega.metodo.id)}
-                            opciones={[entrega.metodo, ...libres]
-                                .sort((a, b) => a.id - b.id)
-                                .map(({ id, nombre }) => ({
-                                    valor: String(id),
-                                    etiqueta: nombre,
-                                }))}
-                            onCambiar={(id) =>
-                                cambiar(entrega.clave, {
-                                    metodo:
-                                        metodos.find(
-                                            (metodo) =>
-                                                String(metodo.id) === id,
-                                        ) ?? entrega.metodo,
-                                })
-                            }
+            <div className="space-y-3 rounded-xl bg-muted/40 p-4">
+                <p className="flex items-center justify-between gap-4 text-sm">
+                    <span className="text-muted-foreground">Comprobante</span>
+                    <span className="font-medium">{nombreDocumento}</span>
+                </p>
+                {documento === BOLETA && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span className="text-muted-foreground">
+                            Envío a SUNAT
+                        </span>
+                        <Segmentado
+                            etiqueta="Envío de la boleta"
+                            valor={modoEnvio}
+                            opciones={modos_envio}
+                            onCambiar={setModoEnvio}
                         />
-                        <Input
-                            type="number"
-                            className="w-32 text-right"
-                            aria-label={`Monto en ${entrega.metodo.nombre}`}
-                            min="0"
-                            step="0.01"
-                            placeholder={(montos[indice] / 100).toFixed(2)}
-                            value={entrega.monto}
-                            onChange={(e) =>
-                                cambiar(entrega.clave, {
-                                    monto: e.target.value,
-                                })
-                            }
-                            autoFocus={indice === 0}
-                        />
-                        {entrega.metodo.requiere_referencia && (
-                            <Input
-                                className="w-40"
-                                aria-label={`Número de operación de ${entrega.metodo.nombre}`}
-                                placeholder="N.º de operación"
-                                maxLength={50}
-                                autoComplete="off"
-                                value={entrega.referencia}
-                                onChange={(e) =>
-                                    cambiar(entrega.clave, {
-                                        referencia: e.target.value,
-                                    })
-                                }
-                                required={montos[indice] > 0}
-                            />
-                        )}
-                        {entregas.length > 1 && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Quitar ${entrega.metodo.nombre}`}
-                                onClick={() =>
-                                    setEntregas((actuales) =>
-                                        actuales.filter(
-                                            ({ clave }) =>
-                                                clave !== entrega.clave,
-                                        ),
-                                    )
-                                }
-                            >
-                                <X />
-                            </Button>
-                        )}
                     </div>
-                ))}
-                <div className="flex flex-wrap gap-2">
-                    {conEfectivo && !credito && (
-                        <>
-                            {BILLETES.map((billete) => (
-                                <Button
-                                    key={billete}
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() =>
-                                        cambiar(conEfectivo.clave, {
-                                            monto: String(billete),
-                                        })
-                                    }
-                                >
-                                    S/ {billete}
-                                </Button>
-                            ))}
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                onClick={() =>
-                                    cambiar(conEfectivo.clave, { monto: '' })
-                                }
-                            >
-                                Exacto
-                            </Button>
-                        </>
-                    )}
-                    {libres.length > 0 && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={agregar}
-                        >
-                            <Plus /> Otro método
-                        </Button>
-                    )}
-                </div>
-            </fieldset>
+                )}
+                <p className="text-xs text-muted-foreground">
+                    {documento === NOTA
+                        ? documentos.length === 1
+                            ? 'Control interno. Para emitir boletas y facturas, completa la conexión, el régimen y las series en Configuración.'
+                            : 'Control interno. No reemplaza a la boleta.'
+                        : 'Se envía a SUNAT al terminar la venta. El estado se ve al instante.'}
+                </p>
+            </div>
             {error && (
                 <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>

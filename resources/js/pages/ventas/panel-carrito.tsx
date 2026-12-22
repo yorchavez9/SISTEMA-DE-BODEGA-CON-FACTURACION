@@ -1,0 +1,474 @@
+import {
+    Banknote,
+    ChevronRight,
+    CirclePause,
+    Minus,
+    Plus,
+    ScanBarcode,
+    Trash2,
+    UserRound,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Segmentado } from '@/components/ajustes/segmentado';
+import { ImagenProducto } from '@/components/productos/imagen-producto';
+import { Confirmar } from '@/components/shared/confirmar';
+import type { Opcion } from '@/components/shared/seleccion';
+import { Button } from '@/components/ui/button';
+import { formatearCantidad, formatearSoles } from '@/lib/formato';
+import { pedir } from '@/lib/http';
+import { cn } from '@/lib/utils';
+import { importes as calcularImportes } from '@/routes/pos';
+import {
+    escalaDe,
+    paraEnviar,
+    precioDe,
+    presentacionDe,
+    siguienteEscala,
+    totalCarrito,
+    totalDe,
+} from './carrito';
+import type { ClientePos, Linea } from './carrito';
+
+export const RUC = '6';
+export const FACTURA = '01';
+
+type Importes = {
+    bruto: string;
+    descuento: string;
+    base: string;
+    impuesto: string;
+    icbper: string;
+    total: string;
+    igv_tasa: string;
+    separa_igv: boolean;
+};
+
+/**
+ * Desglose con la misma cuenta que al cobrar, calculado en el servidor: el
+ * navegador no repite reglas tributarias. Se pide al dejar de tocar el carrito.
+ */
+function useImportes(lineas: Linea[]): Importes | null {
+    const [importes, setImportes] = useState<Importes | null>(null);
+    const firma = JSON.stringify(paraEnviar(lineas));
+
+    useEffect(() => {
+        const enviadas = JSON.parse(firma) as ReturnType<typeof paraEnviar>;
+
+        if (enviadas.length === 0) {
+            return;
+        }
+
+        const control = new AbortController();
+        const espera = setTimeout(() => {
+            pedir<Importes>(
+                calcularImportes(),
+                { lineas: enviadas },
+                control.signal,
+            )
+                .then(setImportes)
+                .catch(() => undefined);
+        }, 250);
+
+        return () => {
+            clearTimeout(espera);
+            control.abort();
+        };
+    }, [firma]);
+
+    return importes;
+}
+
+export type PanelCarritoProps = {
+    lineas: Linea[];
+    cliente: ClientePos | null;
+    documento: string;
+    documentos: Opcion[];
+    problema: string | null;
+    /** El usuario puede cobrar (no solo armar pedidos). */
+    cobra: boolean;
+    cobrable: boolean;
+    onDocumento: (documento: string) => void;
+    onCliente: () => void;
+    onEditar: (linea: Linea) => void;
+    onCantidad: (linea: Linea, paso: number) => void;
+    onQuitar: (linea: Linea) => void;
+    onVaciar: () => void;
+    onEspera: () => void;
+    onCobrar: () => void;
+    /** Dentro del panel móvil: deja sitio al botón de cerrar. */
+    enPanel?: boolean;
+};
+
+/** Nombres cortos: el selector debe caber en el ancho del carrito. */
+const corto = (opcion: Opcion): Opcion => ({
+    ...opcion,
+    etiqueta: opcion.etiqueta.replace(' (interna)', ''),
+});
+
+export function PanelCarrito({
+    lineas,
+    cliente,
+    documento,
+    documentos,
+    problema,
+    cobra,
+    cobrable,
+    onDocumento,
+    onCliente,
+    onEditar,
+    onCantidad,
+    onQuitar,
+    onVaciar,
+    onEspera,
+    onCobrar,
+    enPanel = false,
+}: PanelCarritoProps) {
+    const total = totalCarrito(lineas);
+    const importes = useImportes(lineas);
+    // Mientras llega el desglose del último cambio, se atenúa.
+    const vigente =
+        importes !== null && Math.round(Number(importes.total) * 100) === total;
+    const unidades = lineas.length;
+    const sinRuc =
+        documento === FACTURA && cliente !== null && cliente.tipo_doc !== RUC;
+
+    return (
+        <div className="flex h-full min-h-0 flex-col">
+            <div
+                className={cn(
+                    'flex shrink-0 items-center justify-between gap-2 px-4 pt-4 pb-2',
+                    enPanel && 'pt-2 pr-12',
+                )}
+            >
+                <h2 className="flex items-center gap-2 font-semibold">
+                    Venta actual
+                    {unidades > 0 && (
+                        <span className="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary-texto tabular-nums">
+                            {unidades}{' '}
+                            {unidades === 1 ? 'producto' : 'productos'}
+                        </span>
+                    )}
+                </h2>
+                {unidades > 0 && (
+                    <Confirmar
+                        titulo="¿Vaciar el carrito?"
+                        detalle="Se quitan todos los productos y el cliente de esta venta."
+                        accion="Vaciar"
+                        onConfirmar={onVaciar}
+                    >
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-muted-foreground"
+                        >
+                            <Trash2 /> Vaciar
+                        </Button>
+                    </Confirmar>
+                )}
+            </div>
+
+            <div className="shrink-0 space-y-2 px-4 pb-3">
+                <button
+                    type="button"
+                    className="flex w-full items-center gap-3 rounded-xl bg-background/70 p-2.5 text-left transition-colors hover:bg-background focus-visible:foco"
+                    onClick={onCliente}
+                >
+                    <span
+                        className={cn(
+                            'flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                            cliente
+                                ? 'bg-primary/12 text-primary-texto'
+                                : 'bg-muted text-muted-foreground',
+                        )}
+                        aria-hidden="true"
+                    >
+                        {cliente ? (
+                            cliente.nombre.charAt(0).toUpperCase()
+                        ) : (
+                            <UserRound className="size-4" />
+                        )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">
+                            {cliente?.nombre ?? 'Cliente varios'}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                            {cliente
+                                ? cliente.num_doc
+                                    ? `${cliente.tipo_nombre} ${cliente.num_doc}`
+                                    : 'Sin documento'
+                                : 'Elegir cliente · F4'}
+                        </span>
+                    </span>
+                    <ChevronRight
+                        className="size-4 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                </button>
+                {documentos.length > 1 && (
+                    <Segmentado
+                        etiqueta="Comprobante"
+                        valor={documento}
+                        opciones={documentos.map(corto)}
+                        onCambiar={onDocumento}
+                        lleno
+                    />
+                )}
+                {sinRuc && (
+                    <p className="text-xs text-aviso-foreground">
+                        La factura necesita un cliente con RUC.
+                    </p>
+                )}
+            </div>
+
+            <ul
+                aria-label="Productos en el carrito"
+                className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2"
+            >
+                {unidades === 0 && (
+                    <li className="flex h-full min-h-48 flex-col items-center justify-center gap-3 p-8 text-center">
+                        <span className="flex size-14 items-center justify-center rounded-2xl bg-background/70">
+                            <ScanBarcode
+                                className="size-6 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </span>
+                        <span className="font-medium">
+                            El carrito está vacío
+                        </span>
+                        <span className="max-w-56 text-sm text-muted-foreground">
+                            Escanea un código o toca un producto para empezar.
+                        </span>
+                    </li>
+                )}
+                {lineas.map((linea) => (
+                    <LineaCarrito
+                        key={linea.clave}
+                        linea={linea}
+                        onEditar={onEditar}
+                        onCantidad={onCantidad}
+                        onQuitar={onQuitar}
+                    />
+                ))}
+            </ul>
+
+            <div className="shrink-0 space-y-3 p-4">
+                {problema && (
+                    <p
+                        role="alert"
+                        className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground"
+                    >
+                        {problema}
+                    </p>
+                )}
+                {unidades > 0 && importes && (
+                    <dl
+                        className={cn(
+                            'space-y-1 text-sm transition-opacity',
+                            !vigente && 'opacity-50',
+                        )}
+                        aria-busy={!vigente}
+                    >
+                        {importes.separa_igv && (
+                            <>
+                                <Importe
+                                    etiqueta="Subtotal sin IGV"
+                                    valor={importes.base}
+                                />
+                                <Importe
+                                    etiqueta={`IGV ${formatearCantidad(importes.igv_tasa)} %`}
+                                    valor={importes.impuesto}
+                                />
+                            </>
+                        )}
+                        {Number(importes.icbper) > 0 && (
+                            <Importe
+                                etiqueta="ICBPER"
+                                valor={importes.icbper}
+                            />
+                        )}
+                        {Number(importes.descuento) > 0 && (
+                            <Importe
+                                etiqueta="Descuentos aplicados"
+                                valor={`-${importes.descuento}`}
+                                resaltado
+                            />
+                        )}
+                    </dl>
+                )}
+                <p className="flex items-end justify-between gap-4">
+                    <span className="text-sm text-muted-foreground">Total</span>
+                    <span
+                        className="text-3xl font-semibold tracking-tight tabular-nums"
+                        aria-live="polite"
+                    >
+                        {formatearSoles(total / 100)}
+                    </span>
+                </p>
+                <div className="flex gap-2">
+                    <Button
+                        variant="secondary"
+                        size="lg"
+                        className="h-14 w-14 shrink-0 rounded-xl"
+                        aria-label="Poner en espera (F8)"
+                        title="Poner en espera (F8)"
+                        disabled={unidades === 0}
+                        onClick={onEspera}
+                    >
+                        <CirclePause className="size-5" />
+                    </Button>
+                    {cobra && (
+                        <Button
+                            size="lg"
+                            className="h-14 flex-1 justify-between rounded-xl px-5 text-base"
+                            disabled={!cobrable}
+                            onClick={onCobrar}
+                        >
+                            <span className="flex items-center gap-2">
+                                <Banknote className="size-5" /> Cobrar
+                            </span>
+                            <kbd className="hidden rounded-md bg-primary-foreground/20 px-1.5 py-0.5 font-sans text-xs font-medium md:inline">
+                                F9
+                            </kbd>
+                        </Button>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function Importe({
+    etiqueta,
+    valor,
+    resaltado = false,
+}: {
+    etiqueta: string;
+    valor: string;
+    resaltado?: boolean;
+}) {
+    return (
+        <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{etiqueta}</dt>
+            <dd
+                className={cn(
+                    'tabular-nums',
+                    resaltado && 'font-medium text-primary-texto',
+                )}
+            >
+                {valor.startsWith('-')
+                    ? `−${formatearSoles(valor.slice(1))}`
+                    : formatearSoles(valor)}
+            </dd>
+        </div>
+    );
+}
+
+function LineaCarrito({
+    linea,
+    onEditar,
+    onCantidad,
+    onQuitar,
+}: {
+    linea: Linea;
+    onEditar: (linea: Linea) => void;
+    onCantidad: (linea: Linea, paso: number) => void;
+    onQuitar: (linea: Linea) => void;
+}) {
+    const { producto } = linea;
+    const escala = siguienteEscala(linea);
+    const descuento = Number(linea.descuento) > 0;
+
+    return (
+        <li className="group/linea flex animate-in gap-3 rounded-xl p-2 transition-colors duration-200 fade-in-0 slide-in-from-top-1 hover:bg-background/60">
+            <button
+                type="button"
+                className="shrink-0 rounded-lg focus-visible:foco"
+                aria-label={`Editar ${producto.nombre}`}
+                onClick={() => onEditar(linea)}
+            >
+                <ImagenProducto
+                    src={producto.imagen}
+                    nombre=""
+                    className="size-14 rounded-lg bg-background/70"
+                    icono="size-6"
+                />
+            </button>
+            <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-start gap-2">
+                    <button
+                        type="button"
+                        className="min-w-0 flex-1 rounded text-left focus-visible:foco"
+                        onClick={() => onEditar(linea)}
+                    >
+                        <span className="line-clamp-2 text-sm leading-5 font-medium">
+                            {producto.nombre}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                            {presentacionDe(linea)?.nombre ?? producto.unidad} ·{' '}
+                            {formatearSoles(precioDe(linea))}
+                            {escalaDe(linea) && ' · precio por cantidad'}
+                        </span>
+                    </button>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="-mt-1 -mr-1 size-7 shrink-0 text-muted-foreground opacity-100 transition-opacity hover:text-destructive-foreground lg:opacity-0 lg:group-focus-within/linea:opacity-100 lg:group-hover/linea:opacity-100"
+                        aria-label={`Quitar ${producto.nombre}`}
+                        onClick={() => onQuitar(linea)}
+                    >
+                        <Trash2 className="size-3.5" />
+                    </Button>
+                </div>
+                {(escala || descuento) && (
+                    <div className="flex flex-wrap gap-1">
+                        {descuento && (
+                            <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-[0.7rem] font-medium text-primary-texto">
+                                −{formatearSoles(linea.descuento)}
+                            </span>
+                        )}
+                        {escala && (
+                            <span className="text-[0.7rem] font-medium text-primary-texto">
+                                Desde {formatearCantidad(escala.desde)}:{' '}
+                                {formatearSoles(escala.precio)} c/u
+                            </span>
+                        )}
+                    </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center rounded-lg bg-background/80">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 rounded-lg"
+                            aria-label={`Menos ${producto.nombre}`}
+                            onClick={() => onCantidad(linea, -1)}
+                        >
+                            <Minus className="size-3.5" />
+                        </Button>
+                        <button
+                            type="button"
+                            className="min-w-9 rounded px-1 text-center text-sm font-semibold tabular-nums focus-visible:foco"
+                            aria-label={`Cantidad de ${producto.nombre}: ${linea.cantidad}. Cambiar`}
+                            onClick={() => onEditar(linea)}
+                        >
+                            {formatearCantidad(linea.cantidad)}
+                        </button>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 rounded-lg"
+                            aria-label={`Más ${producto.nombre}`}
+                            onClick={() => onCantidad(linea, 1)}
+                        >
+                            <Plus className="size-3.5" />
+                        </Button>
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums">
+                        {formatearSoles(totalDe(linea) / 100)}
+                    </span>
+                </div>
+            </div>
+        </li>
+    );
+}
