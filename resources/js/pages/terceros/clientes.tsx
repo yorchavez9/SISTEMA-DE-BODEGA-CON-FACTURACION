@@ -1,5 +1,11 @@
 import { router } from '@inertiajs/react';
-import { FileSpreadsheet, Plus, UserPlus, UserRoundPen } from 'lucide-react';
+import {
+    FileSpreadsheet,
+    Pencil,
+    Plus,
+    UserPlus,
+    UserRoundPen,
+} from 'lucide-react';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { ImportarExcel } from '@/components/importar-excel';
@@ -16,6 +22,7 @@ import { useModal } from '@/hooks/use-modal';
 import { formatearSoles } from '@/lib/formato';
 import { index } from '@/routes/clientes';
 import type { Paginado } from '@/types/paginacion';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const columnas = (editar: (cliente: Cliente) => void): Columna<Cliente>[] => [
     {
@@ -53,14 +60,14 @@ const columnas = (editar: (cliente: Cliente) => void): Columna<Cliente>[] => [
         titulo: '',
         numerica: true,
         celda: (fila) => (
-            <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => editar(fila)}
-                aria-label={`Editar a ${fila.nombre}`}
-            >
-                Editar
-            </Button>
+            <AccionesFila>
+                <AccionFila
+                    etiqueta="Editar"
+                    icono={Pencil}
+                    onClick={() => editar(fila)}
+                    aria-label={`Editar a ${fila.nombre}`}
+                />
+            </AccionesFila>
         ),
     },
 ];

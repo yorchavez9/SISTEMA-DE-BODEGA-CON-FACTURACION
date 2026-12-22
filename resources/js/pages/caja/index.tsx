@@ -1,5 +1,10 @@
-import { Link } from '@inertiajs/react';
-import { ArrowDownToLine, ArrowUpFromLine, Lock, Wallet } from 'lucide-react';
+import {
+    ArrowDownToLine,
+    ArrowUpFromLine,
+    Eye,
+    Lock,
+    Wallet,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Diferencia } from '@/components/caja/diferencia';
 import { FormularioApertura } from '@/components/caja/formulario-apertura';
@@ -21,6 +26,7 @@ import { useModal } from '@/hooks/use-modal';
 import { formatearFecha, formatearSoles } from '@/lib/formato';
 import { index, show } from '@/routes/caja';
 import type { Paginado } from '@/types/paginacion';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Props = {
     propia: Turno | null;
@@ -104,26 +110,22 @@ export default function Caja({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex flex-wrap justify-end gap-1">
-                    <Button variant="ghost" size="sm" asChild>
-                        <Link
-                            href={show(fila.id)}
-                            aria-label={`Ver turno de ${fila.usuario} en ${fila.caja}`}
-                        >
-                            Ver
-                        </Link>
-                    </Button>
+                <AccionesFila>
                     {fila.cerrada_at === null && !fila.propia && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
+                        <AccionFila
+                            etiqueta="Cerrar caja"
+                            icono={Lock}
                             aria-label={`Cerrar ${fila.caja} de ${fila.usuario}`}
                             onClick={() => cierre.abrir(fila)}
-                        >
-                            Cerrar
-                        </Button>
+                        />
                     )}
-                </div>
+                    <AccionFila
+                        etiqueta="Ver turno"
+                        icono={Eye}
+                        href={show(fila.id)}
+                        aria-label={`Ver turno de ${fila.usuario} en ${fila.caja}`}
+                    />
+                </AccionesFila>
             ),
         },
     ];

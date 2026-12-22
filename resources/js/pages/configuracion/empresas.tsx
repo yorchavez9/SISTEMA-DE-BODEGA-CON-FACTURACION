@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Building2, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, Plus, Search, Settings2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EstadoDeConexion } from '@/components/empresas/facturacion';
 import { FormularioEmpresa } from '@/components/empresas/formulario-empresa';
@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { configuracion } from '@/routes';
 import { destroy, show } from '@/routes/configuracion/empresas';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Fila = {
     id: number;
@@ -132,7 +133,7 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex justify-end gap-1">
+                <AccionesFila>
                     {fila.eliminable && (
                         <Confirmar
                             titulo={`¿Eliminar ${fila.nombre}?`}
@@ -144,24 +145,21 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
                                 })
                             }
                         >
-                            <Button
-                                variant="ghost"
-                                size="icon"
+                            <AccionFila
+                                etiqueta="Eliminar"
+                                icono={Trash2}
+                                tono="peligro"
                                 aria-label={`Eliminar ${fila.nombre}`}
-                            >
-                                <Trash2 />
-                            </Button>
+                            />
                         </Confirmar>
                     )}
-                    <Button variant="ghost" size="sm" asChild>
-                        <Link
-                            href={show(fila.id)}
-                            aria-label={`Configurar ${fila.nombre}`}
-                        >
-                            Configurar <ChevronRight />
-                        </Link>
-                    </Button>
-                </div>
+                    <AccionFila
+                        etiqueta="Configurar"
+                        icono={Settings2}
+                        href={show(fila.id)}
+                        aria-label={`Configurar ${fila.nombre}`}
+                    />
+                </AccionesFila>
             ),
         },
     ];

@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
-import { ArrowLeftRight, PackageCheck, PackageOpen, Plus } from 'lucide-react';
+import {
+    ArrowLeftRight,
+    Ban,
+    Eye,
+    PackageCheck,
+    PackageOpen,
+    Plus,
+} from 'lucide-react';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -19,6 +26,7 @@ import {
     FormularioRecepcion,
 } from './formularios-transferencia';
 import type { Detalle, Transferencia } from './formularios-transferencia';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const VARIANTES = {
     enviada: 'outline',
@@ -107,11 +115,15 @@ export default function Transferencias({ transferencias, destinos }: Props) {
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex justify-end gap-1">
+                <AccionesFila>
                     {fila.estado === 'enviada' && !fila.saliente && (
-                        <Button size="sm" onClick={() => recepcion.abrir(fila)}>
-                            Recibir
-                        </Button>
+                        <AccionFila
+                            etiqueta="Recibir"
+                            icono={PackageCheck}
+                            tono="principal"
+                            aria-label={`Recibir transferencia ${fila.id}`}
+                            onClick={() => recepcion.abrir(fila)}
+                        />
                     )}
                     {fila.estado === 'enviada' && fila.saliente && (
                         <Confirmar
@@ -124,20 +136,21 @@ export default function Transferencias({ transferencias, destinos }: Props) {
                                 })
                             }
                         >
-                            <Button variant="ghost" size="sm">
-                                Anular
-                            </Button>
+                            <AccionFila
+                                etiqueta="Anular"
+                                icono={Ban}
+                                tono="peligro"
+                                aria-label={`Anular transferencia ${fila.id}`}
+                            />
                         </Confirmar>
                     )}
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    <AccionFila
+                        etiqueta="Ver detalle"
+                        icono={Eye}
                         aria-label={`Ver transferencia ${fila.id}`}
                         onClick={() => detalle.abrir(fila)}
-                    >
-                        Ver
-                    </Button>
-                </div>
+                    />
+                </AccionesFila>
             ),
         },
     ];

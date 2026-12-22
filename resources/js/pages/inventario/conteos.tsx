@@ -1,5 +1,5 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
-import { ClipboardList, Plus } from 'lucide-react';
+import { useForm, usePage } from '@inertiajs/react';
+import { ClipboardList, Eye, Plus } from 'lucide-react';
 import { Campo } from '@/components/shared/campo';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -16,6 +16,7 @@ import { formatearFecha } from '@/lib/formato';
 import { index as conteos, show, store } from '@/routes/conteos';
 import { index as inventario } from '@/routes/inventario';
 import type { Paginado } from '@/types/paginacion';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Conteo = {
     id: number;
@@ -149,18 +150,24 @@ export default function Conteos({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <Button
-                    variant={fila.estado === 'abierto' ? 'default' : 'ghost'}
-                    size="sm"
-                    asChild
-                >
-                    <Link
-                        href={show(fila.id)}
-                        aria-label={`Abrir ${fila.nombre}`}
-                    >
-                        {fila.estado === 'abierto' ? 'Seguir contando' : 'Ver'}
-                    </Link>
-                </Button>
+                <AccionesFila>
+                    {fila.estado === 'abierto' ? (
+                        <AccionFila
+                            etiqueta="Seguir contando"
+                            icono={ClipboardList}
+                            tono="principal"
+                            href={show(fila.id)}
+                            aria-label={`Seguir contando ${fila.nombre}`}
+                        />
+                    ) : (
+                        <AccionFila
+                            etiqueta="Ver conteo"
+                            icono={Eye}
+                            href={show(fila.id)}
+                            aria-label={`Ver ${fila.nombre}`}
+                        />
+                    )}
+                </AccionesFila>
             ),
         },
     ];

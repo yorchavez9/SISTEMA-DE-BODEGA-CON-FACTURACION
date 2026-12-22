@@ -1,5 +1,13 @@
 import { Link, router } from '@inertiajs/react';
-import { CircleDollarSign, ReceiptText, Undo2 } from 'lucide-react';
+import {
+    Ban,
+    CircleDollarSign,
+    Eye,
+    FileText,
+    Printer,
+    ReceiptText,
+    Undo2,
+} from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
@@ -21,6 +29,7 @@ import { anularDeuda, index, pdf, ticket } from '@/routes/ventas';
 import type { Paginado } from '@/types/paginacion';
 import { DetalleVenta, FormularioDevolucion } from './detalle-venta';
 import type { Venta } from './detalle-venta';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const ESTADOS = {
     pagada: { texto: 'Pagada', variante: 'default' },
@@ -109,36 +118,28 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex flex-wrap justify-end gap-1">
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Ver detalle"
+                        icono={Eye}
                         aria-label={`Ver ${fila.nombre}`}
                         onClick={() => detalle.abrir(fila)}
-                    >
-                        Ver
-                    </Button>
+                    />
                     {!fila.es_deuda_anterior && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
+                        <AccionFila
+                            etiqueta="Imprimir ticket"
+                            icono={Printer}
                             aria-label={`Ticket de ${fila.nombre}`}
                             onClick={() => imprimir(ticket.url(fila.id))}
-                        >
-                            Ticket
-                        </Button>
+                        />
                     )}
                     {fila.comprobante?.pdf && (
-                        <Button variant="ghost" size="sm" asChild>
-                            <a
-                                href={pdf.url(fila.id)}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={`PDF de ${fila.comprobante.nombre}`}
-                            >
-                                PDF
-                            </a>
-                        </Button>
+                        <AccionFila
+                            etiqueta="Abrir PDF"
+                            icono={FileText}
+                            externo={pdf.url(fila.id)}
+                            aria-label={`PDF de ${fila.comprobante.nombre}`}
+                        />
                     )}
                     {devuelve &&
                         fila.es_deuda_anterior &&
@@ -154,28 +155,26 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                                     })
                                 }
                             >
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
+                                <AccionFila
+                                    etiqueta="Anular deuda"
+                                    icono={Ban}
+                                    tono="peligro"
                                     aria-label={`Anular ${fila.nombre}`}
-                                >
-                                    Anular
-                                </Button>
+                                />
                             </Confirmar>
                         )}
                     {devuelve &&
                         !fila.es_deuda_anterior &&
                         fila.estado !== 'devuelta' && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
+                            <AccionFila
+                                etiqueta="Devolver o anular"
+                                icono={Undo2}
+                                tono="peligro"
                                 aria-label={`Devolver ${fila.nombre}`}
                                 onClick={() => devolucion.abrir(fila)}
-                            >
-                                Devolver
-                            </Button>
+                            />
                         )}
-                </div>
+                </AccionesFila>
             ),
         },
     ];

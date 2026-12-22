@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
-import { Camera, FileSpreadsheet, Package, Plus, Tag } from 'lucide-react';
+import {
+    Camera,
+    FileSpreadsheet,
+    Package,
+    Pencil,
+    Plus,
+    Tag,
+} from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -22,6 +29,7 @@ import { FormularioEtiquetas } from './formulario-etiquetas';
 import type { ProductoEtiqueta } from './formulario-etiquetas';
 import { FormularioProducto } from './formulario-producto';
 import type { OpcionesProducto, Producto } from './formulario-producto';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Filtros = { buscar: string; categoria: string; estado: string };
 
@@ -130,28 +138,32 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
         titulo: '',
         numerica: true,
         celda: (fila) => (
-            <div className="flex justify-end gap-1">
+            <AccionesFila>
                 {!fila.es_servicio && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    <AccionFila
+                        etiqueta="Imprimir etiquetas"
+                        icono={Tag}
                         onClick={() => etiquetas.abrir([fila])}
                         aria-label={`Etiquetas de ${fila.nombre}`}
-                    >
-                        <Tag /> Etiquetas
-                    </Button>
+                    />
                 )}
                 {gestiona && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    <AccionFila
+                        etiqueta="Cambiar foto"
+                        icono={Camera}
+                        onClick={() => foto.abrir(fila)}
+                        aria-label={`Foto de ${fila.nombre}`}
+                    />
+                )}
+                {gestiona && (
+                    <AccionFila
+                        etiqueta="Editar"
+                        icono={Pencil}
                         onClick={() => modal.abrir(fila)}
                         aria-label={`Editar ${fila.nombre}`}
-                    >
-                        Editar
-                    </Button>
+                    />
                 )}
-            </div>
+            </AccionesFila>
         ),
     });
 

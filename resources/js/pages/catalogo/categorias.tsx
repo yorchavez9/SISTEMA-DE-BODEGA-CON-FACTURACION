@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Plus, Tag, Tags } from 'lucide-react';
+import { Pencil, Plus, Tag, Tags } from 'lucide-react';
 import { Campo } from '@/components/shared/campo';
 import { Casilla } from '@/components/shared/casilla';
 import { DataTable } from '@/components/shared/data-table';
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { index, store, update } from '@/routes/categorias';
 import { store as crearMarca, update as guardarMarca } from '@/routes/marcas';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Categoria = {
     id: number;
@@ -168,14 +169,16 @@ export default function Categorias({ categorias, marcas }: Props) {
                                 titulo: '',
                                 numerica: true,
                                 celda: (fila) => (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        aria-label={`Editar ${fila.completo}`}
-                                        onClick={() => categoria.abrir(fila)}
-                                    >
-                                        Editar
-                                    </Button>
+                                    <AccionesFila>
+                                        <AccionFila
+                                            etiqueta="Editar"
+                                            icono={Pencil}
+                                            aria-label={`Editar ${fila.completo}`}
+                                            onClick={() =>
+                                                categoria.abrir(fila)
+                                            }
+                                        />
+                                    </AccionesFila>
                                 ),
                             },
                         ]}
@@ -204,14 +207,14 @@ export default function Categorias({ categorias, marcas }: Props) {
                                 titulo: '',
                                 numerica: true,
                                 celda: (fila) => (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        aria-label={`Editar ${fila.nombre}`}
-                                        onClick={() => marca.abrir(fila)}
-                                    >
-                                        Editar
-                                    </Button>
+                                    <AccionesFila>
+                                        <AccionFila
+                                            etiqueta="Editar"
+                                            icono={Pencil}
+                                            aria-label={`Editar ${fila.nombre}`}
+                                            onClick={() => marca.abrir(fila)}
+                                        />
+                                    </AccionesFila>
                                 ),
                             },
                         ]}

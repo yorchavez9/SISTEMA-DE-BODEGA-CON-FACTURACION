@@ -1,9 +1,9 @@
 import { Link, router } from '@inertiajs/react';
 import {
     ArrowDownToLine,
+    ArrowLeftRight,
     ArrowUpFromLine,
     CalendarClock,
-    ChevronDown,
     ClipboardCheck,
     ClipboardList,
     History,
@@ -33,6 +33,7 @@ import { index as vencimientos } from '@/routes/vencimientos';
 import type { Paginado } from '@/types/paginacion';
 import { FormularioLimites, FormularioMovimiento } from './formularios-stock';
 import type { Existencia } from './formularios-stock';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const OPERACIONES = {
     entrada: { titulo: 'Entrada', icono: ArrowDownToLine },
@@ -146,26 +147,22 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
         titulo: '',
         numerica: true,
         celda: (fila) => (
-            <div className="flex justify-end gap-1">
-                <Button variant="ghost" size="sm" asChild>
-                    <Link
-                        href={kardex(fila.id)}
-                        aria-label={`Kardex de ${fila.nombre}`}
-                    >
-                        <History />
-                        <span className="hidden sm:inline">Kardex</span>
-                    </Link>
-                </Button>
+            <AccionesFila>
+                <AccionFila
+                    etiqueta="Kardex"
+                    icono={History}
+                    href={kardex(fila.id)}
+                    aria-label={`Kardex de ${fila.nombre}`}
+                />
                 {mueve && (
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger asChild>
-                            <Button
-                                variant="outline"
-                                size="sm"
+                            <AccionFila
+                                etiqueta="Mover stock"
+                                icono={ArrowLeftRight}
+                                tono="principal"
                                 aria-label={`Mover stock de ${fila.nombre}`}
-                            >
-                                Mover <ChevronDown />
-                            </Button>
+                            />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             {operaciones.map((operacion) => {
@@ -186,7 +183,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
-            </div>
+            </AccionesFila>
         ),
     });
 

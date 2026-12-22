@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Store, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Store, Trash2 } from 'lucide-react';
 import { Campo } from '@/components/shared/campo';
 import { Interruptor } from '@/components/shared/interruptor';
 import { Confirmar } from '@/components/shared/confirmar';
@@ -19,6 +19,7 @@ import {
     store,
     update,
 } from '@/routes/configuracion/sucursales';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Sucursal = {
     id: number;
@@ -250,15 +251,13 @@ export default function Sucursales({ sucursales, empresas, filtros }: Props) {
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex justify-end gap-1">
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Editar"
+                        icono={Pencil}
                         onClick={() => modal.abrir(fila)}
                         aria-label={`Editar ${fila.nombre}`}
-                    >
-                        Editar
-                    </Button>
+                    />
                     {!fila.usada && (
                         <Confirmar
                             titulo={`¿Eliminar ${fila.nombre}?`}
@@ -270,16 +269,15 @@ export default function Sucursales({ sucursales, empresas, filtros }: Props) {
                                 })
                             }
                         >
-                            <Button
-                                variant="ghost"
-                                size="icon"
+                            <AccionFila
+                                etiqueta="Eliminar"
+                                icono={Trash2}
+                                tono="peligro"
                                 aria-label={`Eliminar ${fila.nombre}`}
-                            >
-                                <Trash2 />
-                            </Button>
+                            />
                         </Confirmar>
                     )}
-                </div>
+                </AccionesFila>
             ),
         },
     ];

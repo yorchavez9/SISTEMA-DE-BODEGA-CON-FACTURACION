@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { HandCoins, MessageCircle, NotebookText } from 'lucide-react';
+import { Eye, HandCoins, MessageCircle, NotebookText } from 'lucide-react';
 import { CamposPago } from '@/components/campos-pago';
 import type { Metodo } from '@/components/campos-pago';
 import { Busqueda } from '@/components/shared/busqueda';
@@ -11,7 +11,6 @@ import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { formatearDia, formatearFecha, formatearSoles } from '@/lib/formato';
@@ -19,6 +18,7 @@ import { abonar, index } from '@/routes/fiados';
 import type { Paginado } from '@/types/paginacion';
 import { Recordatorio } from './recordatorio';
 import type { DeudorRecordable } from './recordatorio';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Deuda = {
     id: number;
@@ -227,27 +227,27 @@ export default function Fiados({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex flex-wrap justify-end gap-1">
-                    <Button size="sm" onClick={() => abono.abrir(fila)}>
-                        Abonar
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Abonar"
+                        icono={HandCoins}
+                        tono="principal"
+                        aria-label={`Abonar a la deuda de ${fila.nombre}`}
+                        onClick={() => abono.abrir(fila)}
+                    />
+                    <AccionFila
+                        etiqueta="Recordar por WhatsApp"
+                        icono={MessageCircle}
                         aria-label={`Recordar a ${fila.nombre}`}
                         onClick={() => recordatorio.abrir(fila)}
-                    >
-                        <MessageCircle /> Recordar
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    />
+                    <AccionFila
+                        etiqueta="Ver deudas"
+                        icono={Eye}
                         aria-label={`Ver deudas de ${fila.nombre}`}
                         onClick={() => detalle.abrir(fila)}
-                    >
-                        Ver
-                    </Button>
-                </div>
+                    />
+                </AccionesFila>
             ),
         },
     ];

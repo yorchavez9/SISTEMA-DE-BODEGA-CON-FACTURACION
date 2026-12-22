@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { CloudUpload, FileText, Plus, Trash2 } from 'lucide-react';
+import { CloudUpload, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Campo } from '@/components/shared/campo';
 import { Interruptor } from '@/components/shared/interruptor';
@@ -18,6 +18,7 @@ import { useModal } from '@/hooks/use-modal';
 import { sincronizar } from '@/routes/configuracion/series';
 import { destroy, store, update } from '@/routes/configuracion/series';
 import type { OpcionesEmpresa, Serie, SucursalDeEmpresa } from './tipos';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type FormularioProps = {
     empresa: number;
@@ -226,15 +227,13 @@ export function PestanaSeries({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex justify-end gap-1">
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Editar"
+                        icono={Pencil}
                         onClick={() => modal.abrir(fila)}
                         aria-label={`Editar la serie ${fila.serie}`}
-                    >
-                        Editar
-                    </Button>
+                    />
                     {!fila.usada && (
                         <Confirmar
                             titulo={`¿Eliminar la serie ${fila.serie}?`}
@@ -250,16 +249,15 @@ export function PestanaSeries({
                                 })
                             }
                         >
-                            <Button
-                                variant="ghost"
-                                size="icon"
+                            <AccionFila
+                                etiqueta="Eliminar"
+                                icono={Trash2}
+                                tono="peligro"
                                 aria-label={`Eliminar la serie ${fila.serie}`}
-                            >
-                                <Trash2 />
-                            </Button>
+                            />
                         </Confirmar>
                     )}
-                </div>
+                </AccionesFila>
             ),
         },
     ];

@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { Plus, Search, UserPlus, UserRoundPen } from 'lucide-react';
+import { Pencil, Plus, Search, UserPlus, UserRoundPen } from 'lucide-react';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Modal } from '@/components/shared/modal';
@@ -14,6 +14,7 @@ import type { SucursalResumen } from '@/types/auth';
 import type { Paginado } from '@/types/paginacion';
 import { FormularioUsuario } from './formulario-usuario';
 import type { Usuario } from './formulario-usuario';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Props = {
     usuarios: Paginado<Usuario>;
@@ -56,14 +57,14 @@ const columnas = (editar: (usuario: Usuario) => void): Columna<Usuario>[] => [
         numerica: true,
         celda: (usuario) =>
             usuario.editable && (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => editar(usuario)}
-                    aria-label={`Editar a ${usuario.nombre}`}
-                >
-                    Editar
-                </Button>
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Editar"
+                        icono={Pencil}
+                        onClick={() => editar(usuario)}
+                        aria-label={`Editar a ${usuario.nombre}`}
+                    />
+                </AccionesFila>
             ),
     },
 ];

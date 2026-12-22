@@ -1,3 +1,4 @@
+import { Ban } from 'lucide-react';
 import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { Campo } from '@/components/shared/campo';
@@ -20,6 +21,7 @@ import {
 import { anular as anularAbono } from '@/routes/abonos';
 import { devolver } from '@/routes/ventas';
 import type { ComprobanteVenta } from './cobro';
+import { AccionFila } from '@/components/shared/accion-fila';
 
 type Detalle = {
     id: number;
@@ -207,9 +209,11 @@ export function DetalleVenta({
                                   })
                               }
                           >
-                              <Button variant="ghost" size="sm">
-                                  Anular
-                              </Button>
+                              <AccionFila
+                                  etiqueta="Anular abono"
+                                  icono={Ban}
+                                  tono="peligro"
+                              />
                           </Confirmar>
                       ),
         },

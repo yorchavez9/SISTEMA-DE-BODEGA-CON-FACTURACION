@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
+import { Pencil, Plus, ShieldCheck, ShieldPlus, Trash2 } from 'lucide-react';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -10,6 +10,7 @@ import { useModal } from '@/hooks/use-modal';
 import { destroy, index } from '@/routes/roles';
 import { FormularioRol } from './formulario-rol';
 import type { Grupos, Rol } from './formulario-rol';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Props = {
     roles: Rol[];
@@ -39,16 +40,14 @@ export default function Roles({ roles, totalPermisos, grupos }: Props) {
             titulo: '',
             numerica: true,
             celda: (rol) => (
-                <>
+                <AccionesFila>
                     {rol.editable && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
+                        <AccionFila
+                            etiqueta="Editar"
+                            icono={Pencil}
                             onClick={() => modal.abrir(rol)}
                             aria-label={`Editar el rol ${rol.nombre}`}
-                        >
-                            Editar
-                        </Button>
+                        />
                     )}
                     {rol.eliminable && (
                         <Confirmar
@@ -57,16 +56,15 @@ export default function Roles({ roles, totalPermisos, grupos }: Props) {
                             accion="Eliminar"
                             onConfirmar={() => router.visit(destroy(rol.id))}
                         >
-                            <Button
-                                variant="ghost"
-                                size="sm"
+                            <AccionFila
+                                etiqueta="Eliminar"
+                                icono={Trash2}
+                                tono="peligro"
                                 aria-label={`Eliminar el rol ${rol.nombre}`}
-                            >
-                                Eliminar
-                            </Button>
+                            />
                         </Confirmar>
                     )}
-                </>
+                </AccionesFila>
             ),
         },
     ];

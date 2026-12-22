@@ -1,3 +1,4 @@
+import { Ban } from 'lucide-react';
 import { router, useForm } from '@inertiajs/react';
 import { CamposPago } from '@/components/campos-pago';
 import type { Metodo } from '@/components/campos-pago';
@@ -7,7 +8,6 @@ import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { alGuardar, Formulario } from '@/components/shared/modal';
 import { Datos } from '@/components/shared/seccion';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
     formatearCantidad,
@@ -17,6 +17,7 @@ import {
 } from '@/lib/formato';
 import { anular, pagar } from '@/routes/compras';
 import { anular as anularPago } from '@/routes/compras/pagos';
+import { AccionFila } from '@/components/shared/accion-fila';
 
 type Detalle = {
     id: number;
@@ -147,9 +148,11 @@ export function DetalleCompra({ compra }: { compra: Compra }) {
                                 })
                             }
                         >
-                            <Button variant="ghost" size="sm">
-                                Anular
-                            </Button>
+                            <AccionFila
+                                etiqueta="Anular pago"
+                                icono={Ban}
+                                tono="peligro"
+                            />
                         </Confirmar>
                     )
                 );

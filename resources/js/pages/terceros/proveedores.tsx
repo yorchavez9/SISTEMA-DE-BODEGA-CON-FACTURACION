@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Plus, Truck } from 'lucide-react';
+import { Pencil, Plus, Truck } from 'lucide-react';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Modal } from '@/components/shared/modal';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { useModal } from '@/hooks/use-modal';
 import { index } from '@/routes/proveedores';
 import type { Paginado } from '@/types/paginacion';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const columnas = (
     editar: (proveedor: Proveedor) => void,
@@ -39,14 +40,14 @@ const columnas = (
         titulo: '',
         numerica: true,
         celda: (fila) => (
-            <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => editar(fila)}
-                aria-label={`Editar a ${fila.nombre}`}
-            >
-                Editar
-            </Button>
+            <AccionesFila>
+                <AccionFila
+                    etiqueta="Editar"
+                    icono={Pencil}
+                    onClick={() => editar(fila)}
+                    aria-label={`Editar a ${fila.nombre}`}
+                />
+            </AccionesFila>
         ),
     },
 ];

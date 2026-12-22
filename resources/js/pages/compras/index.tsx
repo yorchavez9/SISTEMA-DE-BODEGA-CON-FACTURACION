@@ -1,5 +1,13 @@
 import { router } from '@inertiajs/react';
-import { Ban, Banknote, Plus, ReceiptText, ShoppingBasket } from 'lucide-react';
+import {
+    Ban,
+    Banknote,
+    Eye,
+    HandCoins,
+    Plus,
+    ReceiptText,
+    ShoppingBasket,
+} from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -21,6 +29,7 @@ import {
 import type { Compra } from './detalle-compra';
 import { FormularioCompra } from './formulario-compra';
 import type { OpcionesCompra } from './formulario-compra';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const ESTADOS = {
     pagada: { texto: 'Pagada', variante: 'default' },
@@ -106,31 +115,32 @@ export default function Compras({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex flex-wrap justify-end gap-1">
+                <AccionesFila>
                     {Number(fila.saldo) > 0 && (
-                        <Button size="sm" onClick={() => pago.abrir(fila)}>
-                            Pagar
-                        </Button>
+                        <AccionFila
+                            etiqueta="Pagar"
+                            icono={HandCoins}
+                            tono="principal"
+                            aria-label={`Pagar ${fila.documento}`}
+                            onClick={() => pago.abrir(fila)}
+                        />
                     )}
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    <AccionFila
+                        etiqueta="Ver detalle"
+                        icono={Eye}
                         aria-label={`Ver ${fila.documento}`}
                         onClick={() => detalle.abrir(fila)}
-                    >
-                        Ver
-                    </Button>
+                    />
                     {fila.estado !== 'anulada' && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
+                        <AccionFila
+                            etiqueta="Anular"
+                            icono={Ban}
+                            tono="peligro"
                             aria-label={`Anular ${fila.documento}`}
                             onClick={() => anulacion.abrir(fila)}
-                        >
-                            Anular
-                        </Button>
+                        />
                     )}
-                </div>
+                </AccionesFila>
             ),
         },
     ];

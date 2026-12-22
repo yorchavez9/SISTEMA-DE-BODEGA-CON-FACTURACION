@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { CreditCard, Plus, Wallet } from 'lucide-react';
+import { CreditCard, Pencil, Plus, Wallet } from 'lucide-react';
 import { FormularioAjustes } from '@/components/ajustes/formulario-ajustes';
 import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
 import { Numero } from '@/components/ajustes/numero';
@@ -21,6 +21,7 @@ import {
 } from '@/routes/configuracion/cajas';
 import { update as guardarDescuentos } from '@/routes/configuracion/descuentos';
 import { store, update } from '@/routes/configuracion/metodos';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Metodo = {
     id: number;
@@ -257,14 +258,14 @@ export default function Cobro({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => metodo.abrir(fila)}
-                    aria-label={`Editar ${fila.nombre}`}
-                >
-                    Editar
-                </Button>
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Editar"
+                        icono={Pencil}
+                        onClick={() => metodo.abrir(fila)}
+                        aria-label={`Editar ${fila.nombre}`}
+                    />
+                </AccionesFila>
             ),
         },
     ];
@@ -292,14 +293,14 @@ export default function Cobro({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Editar ${fila.nombre} de ${fila.sucursal}`}
-                    onClick={() => caja.abrir(fila)}
-                >
-                    Editar
-                </Button>
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Editar"
+                        icono={Pencil}
+                        aria-label={`Editar ${fila.nombre} de ${fila.sucursal}`}
+                        onClick={() => caja.abrir(fila)}
+                    />
+                </AccionesFila>
             ),
         },
     ];

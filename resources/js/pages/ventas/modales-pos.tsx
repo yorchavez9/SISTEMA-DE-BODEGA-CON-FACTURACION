@@ -1,4 +1,13 @@
-import { Check, FileText, Plus, Printer, Trash2, UserX } from 'lucide-react';
+import {
+    Check,
+    FileText,
+    Plus,
+    Printer,
+    ShoppingCart,
+    Trash2,
+    UserX,
+} from 'lucide-react';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 import { useEffect, useState } from 'react';
 import { Campo } from '@/components/shared/campo';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
@@ -334,22 +343,23 @@ export function ListaEsperas({
                                 {formatearFecha(espera.fecha)}
                             </p>
                         </div>
-                        <div className="flex gap-1">
-                            <Button
-                                variant="ghost"
-                                size="sm"
+                        <AccionesFila>
+                            <AccionFila
+                                etiqueta="Descartar"
+                                icono={Trash2}
+                                tono="peligro"
+                                aria-label={`Descartar ${espera.nota ?? espera.cliente ?? 'la venta ' + espera.id}`}
                                 onClick={() => onQuitar(espera.id)}
-                            >
-                                Descartar
-                            </Button>
-                            <Button
-                                size="sm"
+                            />
+                            <AccionFila
+                                etiqueta="Recuperar en el carrito"
+                                icono={ShoppingCart}
+                                tono="principal"
                                 disabled={bloqueada}
+                                aria-label={`Recuperar ${espera.nota ?? espera.cliente ?? 'la venta ' + espera.id}`}
                                 onClick={() => onRecuperar(espera.id)}
-                            >
-                                Recuperar
-                            </Button>
-                        </div>
+                            />
+                        </AccionesFila>
                     </li>
                 ))}
             </ul>

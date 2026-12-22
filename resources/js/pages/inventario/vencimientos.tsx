@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { CalendarX2 } from 'lucide-react';
+import { CalendarX2, PackageX } from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { Campo } from '@/components/shared/campo';
 import { DataTable } from '@/components/shared/data-table';
@@ -9,7 +9,6 @@ import { alGuardar, Formulario, Modal } from '@/components/shared/modal';
 import { Pagina } from '@/components/shared/pagina';
 import { Paginacion } from '@/components/shared/paginacion';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/hooks/use-modal';
 import { usePermisos } from '@/hooks/use-permisos';
@@ -18,6 +17,7 @@ import { index as inventario } from '@/routes/inventario';
 import { baja } from '@/routes/lotes';
 import { index } from '@/routes/vencimientos';
 import type { Paginado } from '@/types/paginacion';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 type Lote = {
     id: number;
@@ -208,14 +208,15 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <Button
-                    variant={fila.dias < 0 ? 'outline' : 'ghost'}
-                    size="sm"
-                    onClick={() => modal.abrir(fila)}
-                    aria-label={`Dar de baja ${fila.producto}, vence el ${formatearDia(fila.vence_el)}`}
-                >
-                    Dar de baja
-                </Button>
+                <AccionesFila>
+                    <AccionFila
+                        etiqueta="Dar de baja"
+                        icono={PackageX}
+                        tono={fila.dias < 0 ? 'principal' : 'normal'}
+                        onClick={() => modal.abrir(fila)}
+                        aria-label={`Dar de baja ${fila.producto}, vence el ${formatearDia(fila.vence_el)}`}
+                    />
+                </AccionesFila>
             ),
         });
     }

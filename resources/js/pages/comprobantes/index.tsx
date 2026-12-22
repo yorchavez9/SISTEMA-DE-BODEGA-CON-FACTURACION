@@ -1,10 +1,11 @@
 import { Link, router, usePoll } from '@inertiajs/react';
 import {
+    CheckCheck,
+    Eye,
     FileCheck2,
     FilePen,
     Send,
     TriangleAlert,
-    CheckCheck,
 } from 'lucide-react';
 import { Busqueda } from '@/components/shared/busqueda';
 import { Vacio } from '@/components/shared/vacio';
@@ -27,6 +28,7 @@ import { index as conexiones } from '@/routes/conexiones';
 import type { Paginado } from '@/types/paginacion';
 import { DetalleComprobante, FormularioCorreccion } from './detalle';
 import type { Comprobante } from './detalle';
+import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const CADA_MS = 5000;
 
@@ -134,26 +136,23 @@ export default function Comprobantes({
             titulo: '',
             numerica: true,
             celda: (fila) => (
-                <div className="flex flex-wrap justify-end gap-1">
+                <AccionesFila>
                     {fila.acciones.corregir && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
+                        <AccionFila
+                            etiqueta="Corregir y reenviar"
+                            icono={FilePen}
+                            tono="principal"
                             aria-label={`Corregir ${fila.nombre}`}
                             onClick={() => correccion.abrir(fila)}
-                        >
-                            Corregir
-                        </Button>
+                        />
                     )}
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    <AccionFila
+                        etiqueta="Ver detalle"
+                        icono={Eye}
                         aria-label={`Ver ${fila.nombre}`}
                         onClick={() => detalle.abrir(fila)}
-                    >
-                        Ver
-                    </Button>
-                </div>
+                    />
+                </AccionesFila>
             ),
         },
     ];
