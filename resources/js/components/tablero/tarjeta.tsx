@@ -36,7 +36,7 @@ export function Tarjeta({
             )}
         >
             <header className="flex items-center gap-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary-texto">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-primary-texto">
                     <Icono className="size-4" aria-hidden="true" />
                 </span>
                 <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -99,7 +99,7 @@ export function Variacion({
                     numero === 0
                         ? 'bg-muted text-muted-foreground'
                         : bueno
-                          ? 'bg-primary/12 text-primary-texto'
+                          ? 'bg-muted text-primary-texto'
                           : 'bg-destructive/10 text-destructive-foreground',
                 )}
             >

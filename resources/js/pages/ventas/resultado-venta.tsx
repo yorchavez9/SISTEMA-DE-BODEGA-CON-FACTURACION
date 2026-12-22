@@ -355,7 +355,7 @@ function SinComprobante({
 
     return (
         <div className="space-y-5 overflow-y-auto px-6 pt-2 pb-6">
-            <div className="flex flex-col items-center gap-1 rounded-2xl bg-primary/8 px-4 py-6 text-center">
+            <div className="flex flex-col items-center gap-1 rounded-2xl bg-muted px-4 py-6 text-center">
                 <span className="mb-2 flex size-12 animate-in items-center justify-center rounded-full bg-primary text-primary-foreground duration-300 zoom-in-50">
                     <Check
                         className="size-6"
@@ -739,7 +739,7 @@ function Accion({
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="size-9 rounded-xl text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary-texto"
+                        className="size-9 rounded-xl text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-primary-texto"
                         aria-label={
                             motivo ? `${etiqueta}: ${motivo}` : etiqueta
                         }

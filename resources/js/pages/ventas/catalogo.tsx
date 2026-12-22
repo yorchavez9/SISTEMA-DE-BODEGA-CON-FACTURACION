@@ -350,7 +350,7 @@ export function Catalogo({
                                     aria-label="Solo con stock"
                                     pressed={disponibles}
                                     onPressedChange={setDisponibles}
-                                    className="size-9 rounded-lg data-[state=on]:bg-primary/12 data-[state=on]:text-primary-texto"
+                                    className="size-9 rounded-lg data-[state=on]:bg-foreground/8 data-[state=on]:text-primary-texto"
                                 >
                                     <PackageCheck />
                                 </Toggle>
@@ -571,7 +571,7 @@ function Promocion({ producto }: { producto: ProductoPos }) {
 
     return (
         escala && (
-            <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-[0.7rem] font-medium text-primary-texto">
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.7rem] font-medium text-primary-texto">
                 {formatearCantidad(escala.desde)}+ a{' '}
                 {formatearSoles(escala.precio)}
             </span>
@@ -590,7 +590,7 @@ function Presentaciones({
                     <button
                         key={id}
                         type="button"
-                        className="rounded-md bg-background px-2 py-1 text-xs transition-colors hover:bg-primary/12 hover:text-primary-texto focus-visible:foco active:scale-95"
+                        className="rounded-md bg-background px-2 py-1 text-xs transition-colors hover:bg-foreground/8 hover:text-primary-texto focus-visible:foco active:scale-95"
                         aria-label={`Agregar ${producto.nombre}, ${nombre}`}
                         onClick={() => onElegir(producto, id)}
                     >
@@ -618,7 +618,7 @@ const Tarjeta = memo(function Tarjeta({
             className={cn(
                 'group/tarjeta relative flex flex-col overflow-hidden rounded-2xl bg-card transition-colors',
                 !agotado && 'hover:bg-accent',
-                enCarrito > 0 && 'bg-primary/8 hover:bg-primary/12',
+                enCarrito > 0 && 'bg-foreground/8 hover:bg-foreground/10',
             )}
         >
             <button
@@ -690,7 +690,7 @@ const Fila = memo(function Fila({
             className={cn(
                 'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card p-2 pr-3 transition-colors',
                 !agotado && 'hover:bg-accent',
-                enCarrito > 0 && 'bg-primary/8 hover:bg-primary/12',
+                enCarrito > 0 && 'bg-foreground/8 hover:bg-foreground/10',
             )}
         >
             <button

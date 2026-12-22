@@ -143,7 +143,7 @@ export function PanelCarrito({
                 <h2 className="flex items-center gap-2 font-semibold">
                     Venta actual
                     {unidades > 0 && (
-                        <span className="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary-texto tabular-nums">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-primary-texto tabular-nums">
                             {unidades}{' '}
                             {unidades === 1 ? 'producto' : 'productos'}
                         </span>
@@ -177,7 +177,7 @@ export function PanelCarrito({
                         className={cn(
                             'flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
                             cliente
-                                ? 'bg-primary/12 text-primary-texto'
+                                ? 'bg-muted text-primary-texto'
                                 : 'bg-muted text-muted-foreground',
                         )}
                         aria-hidden="true"
@@ -423,7 +423,7 @@ function LineaCarrito({
                 {(escala || descuento) && (
                     <div className="flex flex-wrap gap-1">
                         {descuento && (
-                            <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-[0.7rem] font-medium text-primary-texto">
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.7rem] font-medium text-primary-texto">
                                 −{formatearSoles(linea.descuento)}
                             </span>
                         )}

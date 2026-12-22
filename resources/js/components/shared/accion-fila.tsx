@@ -30,7 +30,7 @@ type AccionFilaProps = Omit<ComponentProps<typeof Button>, 'children'> & {
 const TONOS: Record<Tono, string> = {
     normal: 'text-muted-foreground hover:text-foreground',
     principal:
-        'bg-primary/12 text-primary-texto hover:bg-primary/20 hover:text-primary-texto',
+        'bg-muted text-primary-texto hover:bg-foreground/8 hover:text-primary-texto',
     peligro:
         'text-muted-foreground hover:bg-destructive/10 hover:text-destructive-foreground',
 };

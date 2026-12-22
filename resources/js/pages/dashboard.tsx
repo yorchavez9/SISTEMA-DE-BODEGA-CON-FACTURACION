@@ -277,7 +277,8 @@ function Ritmo({ panel }: { panel: Panel }) {
                         key={clave}
                         className={cn(
                             'rounded-xl bg-background/60 p-3 transition-colors',
-                            panel.filtros.periodo === clave && 'bg-primary/10',
+                            panel.filtros.periodo === clave &&
+                                'bg-foreground/8',
                         )}
                     >
                         <p className="text-xs text-muted-foreground">
@@ -387,7 +388,7 @@ function Sunat({ panel }: { panel: Panel }) {
                     </div>
                     <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         {tasa !== null && (
-                            <span className="rounded-md bg-primary/12 px-1.5 py-0.5 font-medium text-primary-texto">
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-primary-texto">
                                 {tasa}% aceptados
                             </span>
                         )}
@@ -462,7 +463,7 @@ function Cuentas({ panel }: { panel: Panel }) {
                                 <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
                                     {formatearSoles(total)}
                                 </p>
-                                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/15">
+                                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                                     <div
                                         className="h-full rounded-full bg-destructive transition-[width] duration-700"
                                         style={{ width: `${parte}%` }}
@@ -619,7 +620,7 @@ function Clientes({ panel }: { panel: Panel }) {
                             key={id}
                             className="flex items-center gap-3 text-sm"
                         >
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/12 text-xs font-medium text-primary-texto">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-primary-texto">
                                 {iniciales(nombre)}
                             </span>
                             <span className="min-w-0 flex-1">

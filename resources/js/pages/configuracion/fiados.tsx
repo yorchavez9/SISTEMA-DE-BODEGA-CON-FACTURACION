@@ -184,7 +184,7 @@ export default function Fiados({ avisos, predeterminados }: Props) {
                                                         onClick={() =>
                                                             insertar(marca)
                                                         }
-                                                        className="rounded-md bg-primary/10 px-2 py-1 font-mono text-xs text-primary-texto transition-colors hover:bg-primary/18 focus-visible:foco"
+                                                        className="rounded-md bg-muted px-2 py-1 font-mono text-xs text-primary-texto transition-colors hover:bg-foreground/8 focus-visible:foco"
                                                         aria-label={`Insertar ${marca}: ${significado}`}
                                                     >
                                                         {marca}

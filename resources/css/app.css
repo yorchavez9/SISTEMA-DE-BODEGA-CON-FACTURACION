@@ -161,12 +161,12 @@
 :root {
     --radius: 0.625rem;
 
-    --background: oklch(0.985 0.002 55);
-    --foreground: oklch(0.21 0.006 55);
-    --card: oklch(0.965 0.003 55);
-    --card-foreground: oklch(0.21 0.006 55);
-    --popover: oklch(0.995 0.001 55);
-    --popover-foreground: oklch(0.21 0.006 55);
+    --background: oklch(0.985 0 0);
+    --foreground: oklch(0.21 0 0);
+    --card: oklch(0.965 0 0);
+    --card-foreground: oklch(0.21 0 0);
+    --popover: oklch(0.995 0 0);
+    --popover-foreground: oklch(0.21 0 0);
 
     --primary: oklch(0.742 0.179 53.8);
     --primary-foreground: oklch(1 0 0);
@@ -174,12 +174,12 @@
     --primary-texto: oklch(0.52 0.15 48);
     /* Al pasar el cursor el acento gana contraste, no lo pierde. */
     --primary-hover: oklch(0.7 0.18 50);
-    --secondary: oklch(0.945 0.004 55);
-    --secondary-foreground: oklch(0.25 0.006 55);
-    --muted: oklch(0.955 0.003 55);
-    --muted-foreground: oklch(0.5 0.008 55);
-    --accent: oklch(0.94 0.004 55);
-    --accent-foreground: oklch(0.21 0.006 55);
+    --secondary: oklch(0.945 0 0);
+    --secondary-foreground: oklch(0.25 0 0);
+    --muted: oklch(0.955 0 0);
+    --muted-foreground: oklch(0.5 0 0);
+    --accent: oklch(0.94 0 0);
+    --accent-foreground: oklch(0.21 0 0);
     --destructive: oklch(0.577 0.215 27.325);
     --destructive-foreground: oklch(0.52 0.2 27.325);
 
@@ -194,9 +194,9 @@
     --info-foreground: oklch(0.48 0.14 250);
 
     /* Líneas: solo donde ordenan datos (filas de tablas). */
-    --border: oklch(0.93 0.003 55);
+    --border: oklch(0.93 0 0);
     /* Fondo de los campos de formulario. */
-    --input: oklch(0.94 0.004 55);
+    --input: oklch(0.94 0 0);
     --ring: oklch(0.742 0.179 53.8);
 
     --chart-1: oklch(0.742 0.179 53.8);

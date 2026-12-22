@@ -292,7 +292,7 @@ export function CampanaAlertas() {
                                                     'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg',
                                                     critica
                                                         ? 'bg-destructive/12 text-destructive'
-                                                        : 'bg-primary/12 text-primary-texto',
+                                                        : 'bg-muted text-primary-texto',
                                                 )}
                                             >
                                                 <Icono

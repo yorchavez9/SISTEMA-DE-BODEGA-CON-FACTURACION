@@ -58,7 +58,7 @@ export function Modal({
                         desnudo && 'sr-only',
                     )}
                 >
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-primary">
                         <Icono className="size-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 space-y-1">

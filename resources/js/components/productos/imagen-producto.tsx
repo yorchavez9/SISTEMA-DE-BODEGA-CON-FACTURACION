@@ -104,7 +104,7 @@ export function FormularioFoto({
                     onDrop={soltar}
                     className={cn(
                         'flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl bg-muted p-6 text-center transition-colors hover:bg-accent has-focus-visible:foco',
-                        encima && 'bg-primary/10',
+                        encima && 'bg-muted',
                     )}
                 >
                     <ImagePlus

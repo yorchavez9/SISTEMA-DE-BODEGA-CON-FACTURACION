@@ -267,7 +267,7 @@ export default function ConfiguracionLayout({ children }: PropsWithChildren) {
                     <div className="max-w-5xl min-w-0">
                         {actual && !actual.enDetalle && (
                             <header className="mb-8 flex items-start gap-3.5">
-                                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-primary">
                                     <actual.icono
                                         className="size-5"
                                         aria-hidden="true"

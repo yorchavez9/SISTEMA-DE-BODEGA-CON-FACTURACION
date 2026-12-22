@@ -116,7 +116,7 @@ export function ElegirCliente({
                             type="button"
                             className={cn(
                                 'flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-accent focus-visible:foco',
-                                elegido?.id === cliente.id && 'bg-primary/8',
+                                elegido?.id === cliente.id && 'bg-foreground/8',
                             )}
                             onClick={() => onElegir(cliente)}
                         >

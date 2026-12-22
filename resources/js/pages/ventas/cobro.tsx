@@ -323,7 +323,7 @@ export function FormularioCobro({
                         'rounded-xl p-4 transition-colors',
                         credito || falta
                             ? 'bg-muted/70'
-                            : 'bg-primary/12 text-primary-texto',
+                            : 'bg-muted text-primary-texto',
                     )}
                     aria-live="polite"
                 >
@@ -645,7 +645,7 @@ function ModalidadEnvio({
                             className={cn(
                                 'relative flex cursor-pointer items-start gap-3 rounded-xl p-3 transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-ring',
                                 elegida
-                                    ? 'bg-primary/10'
+                                    ? 'bg-foreground/8'
                                     : 'bg-background hover:bg-background/70',
                             )}
                         >

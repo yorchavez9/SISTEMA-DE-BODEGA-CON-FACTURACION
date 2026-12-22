@@ -867,7 +867,7 @@ export function PestanaFacturacion({
                 >
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-3 panel p-5">
-                            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                            <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-primary">
                                 <Rocket
                                     className="size-4.5"
                                     aria-hidden="true"
@@ -897,7 +897,7 @@ export function PestanaFacturacion({
                             </div>
                         </div>
                         <div className="flex flex-col gap-3 panel p-5">
-                            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                            <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-primary">
                                 <PlugZap
                                     className="size-4.5"
                                     aria-hidden="true"

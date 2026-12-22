@@ -33,7 +33,7 @@ export function NavUser() {
                             src={auth.user.avatar}
                             alt={auth.user.name}
                         />
-                        <AvatarFallback className="rounded-full bg-primary/12 font-medium text-primary-texto">
+                        <AvatarFallback className="rounded-full bg-muted font-medium text-primary-texto">
                             {getInitials(auth.user.name)}
                         </AvatarFallback>
                     </Avatar>
