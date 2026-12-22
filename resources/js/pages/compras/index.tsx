@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     Ban,
     Banknote,
@@ -7,6 +7,7 @@ import {
     Plus,
     ReceiptText,
     ShoppingBasket,
+    ShoppingCart,
 } from 'lucide-react';
 import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -17,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useModal } from '@/hooks/use-modal';
 import { formatearDia, formatearSoles } from '@/lib/formato';
-import { index } from '@/routes/compras';
+import { index, sugerido } from '@/routes/compras';
 import type { Paginado } from '@/types/paginacion';
 import {
     DetalleCompra,
@@ -154,9 +155,16 @@ export default function Compras({
             titulo="Compras"
             descripcion="Mercadería que entró a esta sucursal y lo que debes"
             acciones={
-                <Button onClick={() => nueva.abrir()}>
-                    <Plus /> Nueva compra
-                </Button>
+                <>
+                    <Button variant="outline" asChild>
+                        <Link href={sugerido()}>
+                            <ShoppingCart /> Pedido sugerido
+                        </Link>
+                    </Button>
+                    <Button onClick={() => nueva.abrir()}>
+                        <Plus /> Nueva compra
+                    </Button>
+                </>
             }
         >
             <dl className="mb-6 grid gap-3 sm:grid-cols-2">

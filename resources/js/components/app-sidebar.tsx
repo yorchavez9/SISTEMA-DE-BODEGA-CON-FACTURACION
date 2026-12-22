@@ -17,6 +17,7 @@ import {
     Settings,
     ShieldCheck,
     ShoppingBasket,
+    ShoppingCart,
     Tags,
     Truck,
     Users,
@@ -41,7 +42,7 @@ import { index as actividad } from '@/routes/actividad';
 import { index as caja } from '@/routes/caja';
 import { index as categorias } from '@/routes/categorias';
 import { index as clientes } from '@/routes/clientes';
-import { index as compras } from '@/routes/compras';
+import { index as compras, sugerido } from '@/routes/compras';
 import { index as comprobantes } from '@/routes/comprobantes';
 import { index as conteos } from '@/routes/conteos';
 import { index as cotizaciones } from '@/routes/cotizaciones';
@@ -171,9 +172,21 @@ const menu: Menu[] = [
             },
             {
                 titulo: 'Compras',
-                href: compras(),
                 icono: ShoppingBasket,
-                permiso: 'compras.gestionar',
+                enlaces: [
+                    {
+                        titulo: 'Registro de compras',
+                        href: compras(),
+                        icono: ShoppingBasket,
+                        permiso: 'compras.gestionar',
+                    },
+                    {
+                        titulo: 'Pedido sugerido',
+                        href: sugerido(),
+                        icono: ShoppingCart,
+                        permiso: 'compras.gestionar',
+                    },
+                ],
             },
             {
                 titulo: 'Contactos',
