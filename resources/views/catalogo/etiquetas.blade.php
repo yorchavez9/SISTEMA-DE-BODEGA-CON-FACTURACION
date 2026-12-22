@@ -3,10 +3,11 @@
     <head>
         <meta charset="utf-8">
         <title>Etiquetas</title>
+        @vite('resources/css/impresion.css')
         <style>
             @page { size: {{ $formato->esHoja() ? 'A4' : $formato->ancho().'mm '.$formato->alto().'mm' }}; margin: 0; }
             * { box-sizing: border-box; }
-            html, body { margin: 0; color: #000; font-family: 'Segoe UI', Arial, sans-serif; }
+            html, body { margin: 0; color: #000; font-family: 'IBM Plex Sans Variable', 'Segoe UI', Arial, sans-serif; }
             .hoja { display: grid; grid-template-columns: repeat(3, 70mm); grid-auto-rows: 37mm; padding: 0 0 0 0; }
             .hoja .etiqueta { break-inside: avoid; }
             .hoja .etiqueta:nth-child(24n) { break-after: page; }
@@ -14,13 +15,13 @@
             .rollo .etiqueta { break-after: page; }
             .rollo .etiqueta:last-child { break-after: auto; }
             .nombre { width: 100%; font-size: 8pt; font-weight: 600; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-            .detalle { font-weight: 400; }
+            .detalle { font-weight: 600; }
             .precio { font-size: 12pt; font-weight: 700; line-height: 1; }
             .codigo { font-size: 7pt; letter-spacing: .5pt; line-height: 1; }
             svg { display: block; fill: #000; }
         </style>
     </head>
-    <body onload="window.print()">
+    <body onload="document.fonts.ready.then(() => window.print())">
         <main class="{{ $formato->esHoja() ? 'hoja' : 'rollo' }}">
             @foreach ($etiquetas as $etiqueta)
                 <div class="etiqueta">

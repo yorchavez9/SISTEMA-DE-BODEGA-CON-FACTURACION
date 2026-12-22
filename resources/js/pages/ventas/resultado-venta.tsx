@@ -567,7 +567,7 @@ function Visor({ venta, onImprimirTicket, onNuevaVenta }: ResultadoVentaProps) {
                 >
                     {(
                         [
-                            ['ticket', '80 mm'],
+                            ['ticket', `${comprobante.ticket_mm} mm`],
                             ['a4', 'A4'],
                         ] as const
                     ).map(([valor, texto]) => (

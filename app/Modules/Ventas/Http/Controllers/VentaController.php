@@ -220,6 +220,8 @@ class VentaController extends Controller
 
         return [
             'nombre' => $comprobante->nombre(),
+            // El ancho del ticket que entrega pdf(): el visor lo nombra tal cual.
+            'ticket_mm' => Configuracion::impresion()['ancho_mm'],
             'numero' => $comprobante->numero(),
             'estado' => $comprobante->estado->value,
             'estado_nombre' => $situacion['etiqueta'],

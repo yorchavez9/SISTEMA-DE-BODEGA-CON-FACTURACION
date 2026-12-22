@@ -10,10 +10,11 @@
     <head>
         <meta charset="utf-8">
         <title>{{ $venta->nombre() }}</title>
+        @vite('resources/css/impresion.css')
         <style>
             @page { size: {{ $impresion['ancho_mm'] }}mm auto; margin: 0; }
             * { box-sizing: border-box; }
-            body { width: {{ $impresion['ancho_mm'] }}mm; margin: 0 auto; padding: 3mm; font: {{ $impresion['ancho_mm'] === 58 ? 11 : 12 }}px/1.35 'Segoe UI', Arial, sans-serif; color: #000; }
+            body { width: {{ $impresion['ancho_mm'] }}mm; margin: 0 auto; padding: 3mm; font: {{ $impresion['ancho_mm'] === 58 ? 11 : 12 }}px/1.35 'IBM Plex Sans Variable', 'Segoe UI', Arial, sans-serif; font-weight: 600; color: #000; }
             p { margin: 0; }
             .centro { text-align: center; }
             .grande { font-size: 1.3em; font-weight: 700; }
@@ -24,7 +25,7 @@
             td:last-child { padding-left: 2mm; text-align: right; white-space: nowrap; }
         </style>
     </head>
-    <body onload="window.print()">
+    <body onload="document.fonts.ready.then(() => window.print())">
         <div class="centro">
             <p class="grande">{{ $empresa->nombre_comercial ?? $empresa->razon_social ?? config('app.name') }}</p>
             @if ($empresa->nombre_comercial && $empresa->razon_social)<p>{{ $empresa->razon_social }}</p>@endif

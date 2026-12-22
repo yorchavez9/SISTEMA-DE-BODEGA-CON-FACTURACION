@@ -1,0 +1,13 @@
+/*
+ * Lo impreso (ticket, estado de cuenta, etiquetas) con la misma letra que el
+ * sistema: IBM Plex Sans, servida desde el propio sistema. En seminegrita,
+ * que en una impresora térmica sale más nítida que el peso normal.
+ */
+@import '@fontsource-variable/ibm-plex-sans';
+
+body {
+    font-family:
+        'IBM Plex Sans Variable', 'IBM Plex Sans', 'Segoe UI', Arial,
+        sans-serif;
+    font-weight: 600;
+}

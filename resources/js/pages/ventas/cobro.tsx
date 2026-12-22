@@ -64,6 +64,8 @@ export type OpcionesCobro = {
 
 export type ComprobanteVenta = {
     nombre: string;
+    /** Ancho del ticket configurado: 58 u 80 mm. */
+    ticket_mm: number;
     numero: string;
     estado: string;
     /** Estado ante SUNAT, distinto del de la venta. */
