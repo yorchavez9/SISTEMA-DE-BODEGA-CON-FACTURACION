@@ -14,6 +14,9 @@ class AuthenticationTest extends TestCase
 
     public function test_login_screen_can_be_rendered()
     {
+        // Sin ningún usuario, el login lleva al registro del administrador.
+        User::factory()->create();
+
         $response = $this->get(route('login'));
 
         $response->assertOk();

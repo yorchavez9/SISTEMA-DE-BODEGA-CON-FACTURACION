@@ -62,9 +62,13 @@ Guarda una copia de `.env` fuera del equipo: sin su `APP_KEY` no se leen las cre
 ```bash
 php artisan migrate --force
 php artisan seguridad:sincronizar
-php artisan seguridad:crear-admin
 php artisan optimize
 ```
+
+Al abrir el sistema por primera vez, sin ningún usuario, aparece **Bienvenido**:
+quien se registra ahí queda como administrador principal y el registro se
+cierra para siempre. Hazlo apenas termines de instalar, antes de compartir la
+dirección. (Desde la consola, `php artisan seguridad:crear-admin` hace lo mismo.)
 
 Las carpetas `storage` y `bootstrap/cache` deben poder escribirse por el usuario del servidor web.
 

@@ -1,5 +1,5 @@
 import { SincronizarMarca } from '@/components/sincronizar-marca';
-import AuthLayoutTemplate from '@/layouts/auth/auth-simple-layout';
+import AuthLayoutTemplate from '@/layouts/auth/auth-split-layout';
 
 export default function AuthLayout({
     title = '',

@@ -18,6 +18,9 @@ class RutasTest extends TestCase
     /** Abiertas a propósito: el ingreso las muestra antes de iniciar sesión. Solo se leen. */
     private const array PUBLICAS = ['marca/{tipo}'];
 
+    /** El registro del primer administrador: solo sin sesión y con intentos limitados; se cierra al existir un usuario. */
+    private const array PRIMER_ACCESO = ['registro'];
+
     public function test_ninguna_ruta_queda_sin_permiso(): void
     {
         $revisadas = 0;
@@ -29,6 +32,17 @@ class RutasTest extends TestCase
 
             if (in_array($ruta->uri(), self::PUBLICAS, true)) {
                 $this->assertSame(['GET', 'HEAD'], $ruta->methods(), "{$ruta->uri()} es pública: solo puede leerse.");
+
+                continue;
+            }
+
+            if (in_array($ruta->uri(), self::PRIMER_ACCESO, true)) {
+                $capas = $ruta->gatherMiddleware();
+                $this->assertContains('guest', $capas, "{$ruta->uri()} debe ser solo sin sesión.");
+
+                if (in_array('POST', $ruta->methods(), true)) {
+                    $this->assertContains('throttle:5,1', $capas, "{$ruta->uri()} debe limitar los intentos.");
+                }
 
                 continue;
             }
