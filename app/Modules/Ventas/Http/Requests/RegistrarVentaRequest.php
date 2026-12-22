@@ -77,7 +77,7 @@ class RegistrarVentaRequest extends FormRequest
             modoEnvio: $documento === DocumentoVenta::Boleta ? $this->enum('modo_envio', ModoEnvioBoletas::class) : null,
             cliente: $cliente,
             igvTasa: $empresa->igv_tasa,
-            lineas: $this->lineas($empresa->igv_tasa),
+            lineas: $this->lineas($empresa->igv_tasa, $sucursal->id),
             entregas: $this->entregas(),
             venceEl: $this->boolean('credito') ? CarbonImmutable::parse($this->string('vence_el')->toString()) : null,
             cotizacionId: $this->filled('cotizacion_id') ? $this->integer('cotizacion_id') : null,
@@ -138,11 +138,11 @@ class RegistrarVentaRequest extends FormRequest
     }
 
     /** @return list<LineaVenta> */
-    private function lineas(string $igvTasa): array
+    private function lineas(string $igvTasa, int $sucursalId): array
     {
         /** @var list<array{producto_id: int|string, presentacion_id?: int|string|null, cantidad: int|float|string, descuento: int|float|string}> $lineas */
         $lineas = $this->array('lineas');
 
-        return ArmarLineas::desde($lineas, $igvTasa, $this->user());
+        return ArmarLineas::desde($lineas, $igvTasa, $this->user(), $sucursalId);
     }
 }

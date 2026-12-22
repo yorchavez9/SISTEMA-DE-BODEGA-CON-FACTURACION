@@ -3,6 +3,7 @@
 use App\Http\Middleware\ConservarAvisos;
 use App\Modules\Catalogo\Http\Controllers\CategoriaController;
 use App\Modules\Catalogo\Http\Controllers\EtiquetaController;
+use App\Modules\Catalogo\Http\Controllers\PrecioSucursalController;
 use App\Modules\Catalogo\Http\Controllers\ProductoController;
 use App\Modules\Catalogo\Http\Controllers\ProductoImagenController;
 use App\Modules\Inventario\Http\Controllers\ConteoController;
@@ -26,6 +27,8 @@ Route::middleware('auth')->group(function () {
         Route::put('productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
         Route::post('productos/{producto}/imagen', [ProductoImagenController::class, 'subir'])->middleware('throttle:60,1')->name('productos.imagen.subir');
         Route::delete('productos/{producto}/imagen', [ProductoImagenController::class, 'quitar'])->name('productos.imagen.quitar');
+        Route::get('productos/{producto}/precios', [PrecioSucursalController::class, 'ver'])->name('productos.precios');
+        Route::put('productos/{producto}/precios', [PrecioSucursalController::class, 'guardar'])->name('productos.precios.guardar');
 
         Route::get('categorias', [CategoriaController::class, 'index'])->name('categorias.index');
         Route::post('categorias', [CategoriaController::class, 'store'])->name('categorias.store');

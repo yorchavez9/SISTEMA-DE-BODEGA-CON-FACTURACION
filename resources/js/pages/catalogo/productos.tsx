@@ -5,12 +5,14 @@ import {
     Package,
     Pencil,
     Plus,
+    Store,
     Tag,
 } from 'lucide-react';
 import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
 import { Filtro } from '@/components/shared/filtros';
 import { ImportarExcel } from '@/components/importar-excel';
+import { PreciosSucursal } from '@/components/productos/precios-sucursal';
 import {
     FormularioFoto,
     ImagenProducto,
@@ -41,6 +43,7 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
     const importacion = useModal();
     const etiquetas = useModal<ProductoEtiqueta[]>();
     const foto = useModal<Producto>();
+    const precios = useModal<Producto>();
     const gestiona = usePermisos()('productos.gestionar');
 
     const filtrar = (cambio: Partial<Filtros>) =>
@@ -121,6 +124,11 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
             celda: (fila) => (
                 <>
                     {formatearSoles(fila.precio_venta)}
+                    {fila.precios_sucursal > 0 && (
+                        <span className="block text-xs font-semibold text-primary-texto">
+                            Varía por sucursal
+                        </span>
+                    )}
                     {fila.escalas.map(({ desde, precio }) => (
                         <span
                             key={desde}
@@ -158,6 +166,14 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
                         aria-label={`Foto de ${fila.nombre}`}
                     />
                 )}
+                {gestiona && opciones.variasSucursales && (
+                    <AccionFila
+                        etiqueta="Precios por sucursal"
+                        icono={Store}
+                        onClick={() => precios.abrir(fila)}
+                        aria-label={`Precios por sucursal de ${fila.nombre}`}
+                    />
+                )}
                 {gestiona && (
                     <AccionFila
                         etiqueta="Editar"
@@ -173,7 +189,11 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
     return (
         <Pagina
             titulo="Productos"
-            descripcion="Catálogo y precios, comunes a todas las sucursales"
+            descripcion={
+                opciones.variasSucursales
+                    ? 'Catálogo común; cada sucursal puede tener sus precios'
+                    : 'Catálogo y precios de venta'
+            }
             acciones={
                 <>
                     <Button
@@ -253,6 +273,21 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
                     opciones={opciones}
                     onCerrar={modal.cerrar}
                 />
+            </Modal>
+            <Modal
+                abierto={precios.abierto}
+                onCerrar={precios.cerrar}
+                icono={Store}
+                amplio
+                titulo="Precios por sucursal"
+                descripcion={precios.registro?.nombre ?? ''}
+            >
+                {precios.registro && (
+                    <PreciosSucursal
+                        producto={precios.registro.id}
+                        onCerrar={precios.cerrar}
+                    />
+                )}
             </Modal>
             <Modal
                 abierto={foto.abierto}

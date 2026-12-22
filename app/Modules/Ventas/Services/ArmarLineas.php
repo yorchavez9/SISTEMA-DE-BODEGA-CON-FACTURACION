@@ -4,6 +4,7 @@ namespace App\Modules\Ventas\Services;
 
 use App\Models\User;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Services\PreciosSucursal;
 use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Ventas\Exceptions\OperacionDeVentaInvalida;
@@ -22,12 +23,14 @@ final class ArmarLineas
 {
     /**
      * @param  list<array{producto_id: int|string, presentacion_id?: int|string|null, cantidad: int|float|string, descuento: int|float|string}>  $lineas
+     * @param  int  $sucursalId  Donde se vende: manda su precio, si tiene uno propio.
      * @return list<LineaVenta>
      */
-    public static function desde(array $lineas, string $igvTasa, ?User $usuario): array
+    public static function desde(array $lineas, string $igvTasa, ?User $usuario, int $sucursalId): array
     {
         $productos = Producto::query()->with(['unidad', 'presentaciones.unidad', 'escalas'])
             ->findMany(array_column($lineas, 'producto_id'))->keyBy('id');
+        PreciosSucursal::aplicar($productos, $sucursalId);
         $tope = Configuracion::descuentoMaximo();
 
         return array_map(function (array $datos) use ($productos, $igvTasa, $tope, $usuario): LineaVenta {

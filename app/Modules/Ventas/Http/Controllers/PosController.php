@@ -7,6 +7,7 @@ use App\Modules\Caja\Services\CajaService;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Presentacion;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Services\PreciosSucursal;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Configuracion;
@@ -140,6 +141,7 @@ class PosController extends Controller
             ->orderBy('nombre')
             ->orderBy('productos.id')
             ->get();
+        PreciosSucursal::aplicar($productos, $sucursal->id);
         $sucursales = Sucursal::query()->where('activa', true)->pluck('nombre', 'id');
 
         return response()->json($productos->map(fn (Producto $producto): array => [
@@ -148,7 +150,7 @@ class PosController extends Controller
             'unidad' => $producto->unidad->nombre,
             'decimales' => $producto->unidad->permite_decimales,
             'precio' => $producto->precio_venta,
-            'escalas' => $producto->escalas->map->only(['desde', 'precio'])->values(),
+            'escalas' => $producto->escalasVigentes()->map->only(['desde', 'precio'])->values(),
             'disponible' => $producto->existencias->firstWhere('sucursal_id', $sucursal->id)->cantidad ?? '0.000',
             // Desde aquí se muestra como «quedan pocos».
             'minimo' => $producto->existencias->firstWhere('sucursal_id', $sucursal->id)->stock_minimo ?? '0.000',
@@ -179,9 +181,11 @@ class PosController extends Controller
             'lineas.*.cantidad' => ['required', 'decimal:0,3', 'gt:0', 'max:999999'],
             'lineas.*.descuento' => ['required', 'decimal:0,2', 'min:0', 'max:9999999'],
         ]);
-        $empresa = $this->activa->exigir($request->user())->empresa;
+        $sucursal = $this->activa->exigir($request->user());
+        $empresa = $sucursal->empresa;
         $productos = Producto::query()->with(['presentaciones', 'escalas'])
             ->findMany(array_column($datos['lineas'], 'producto_id'))->keyBy('id');
+        PreciosSucursal::aplicar($productos, $sucursal->id);
         $suma = ['bruto' => Dinero::cero(), 'descuento' => Dinero::cero(), 'base' => Dinero::cero(), 'impuesto' => Dinero::cero(), 'icbper' => Dinero::cero(), 'total' => Dinero::cero()];
 
         foreach ($datos['lineas'] as $linea) {

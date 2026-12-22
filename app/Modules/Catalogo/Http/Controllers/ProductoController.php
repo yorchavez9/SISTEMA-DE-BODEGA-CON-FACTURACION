@@ -11,6 +11,7 @@ use App\Modules\Catalogo\Models\Marca;
 use App\Modules\Catalogo\Models\Presentacion;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\UnidadMedida;
+use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Support\Opciones;
 use App\Support\Orden;
@@ -32,6 +33,7 @@ class ProductoController extends Controller
             'filtros' => ['buscar' => $buscar, 'categoria' => (string) $categoria, 'estado' => $estado],
             'productos' => Producto::query()
                 ->with(['categoria.padre', 'marca', 'unidad', 'codigos', 'presentaciones', 'escalas'])
+                ->withCount('preciosSucursal')
                 ->buscar($buscar)
                 ->when($categoria > 0, fn ($consulta) => $consulta->whereIn('categoria_id', Categoria::query()
                     ->where('id', $categoria)->orWhere('parent_id', $categoria)->select('id')))
@@ -49,6 +51,8 @@ class ProductoController extends Controller
                     'unidad' => $producto->unidad->nombre,
                     'codigos' => $producto->codigos->whereNull('presentacion_id')->pluck('codigo')->values(),
                     'escalas' => $producto->escalas->map->only(['desde', 'precio'])->values(),
+                    // Cuántos precios propios de sucursal tiene: se avisa junto al precio.
+                    'precios_sucursal' => $producto->precios_sucursal_count,
                     'presentaciones' => $producto->presentaciones->map(fn (Presentacion $presentacion): array => [
                         ...$presentacion->only(['id', 'nombre', 'unidad_id', 'factor', 'precio_venta']),
                         'codigo' => $producto->codigos->firstWhere('presentacion_id', $presentacion->id)?->codigo,
@@ -61,6 +65,8 @@ class ProductoController extends Controller
             'unidades' => UnidadMedida::query()->orderBy('id')->get()
                 ->map(fn (UnidadMedida $unidad): array => ['valor' => (string) $unidad->id, 'etiqueta' => "{$unidad->nombre} ({$unidad->codigo_sunat})"]),
             'afectaciones' => Opciones::de(AfectacionIgv::class),
+            // Con una sola sucursal no hay precios por sucursal que poner.
+            'variasSucursales' => Sucursal::query()->where('activa', true)->count() > 1,
         ]);
     }
 

@@ -6,6 +6,7 @@ use App\Modules\Catalogo\Enums\AfectacionIgv;
 use App\Modules\Inventario\Models\Existencia;
 use App\Modules\Inventario\Models\MovimientoStock;
 use App\Support\Cantidad;
+use App\Support\Dinero;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Marca|null $marca
  * @property-read UnidadMedida $unidad
  * @property-read Collection<int, PrecioCantidad> $escalas
+ * @property-read int|null $precios_sucursal_count
  */
 #[Fillable([
     'codigo_interno', 'nombre', 'categoria_id', 'marca_id', 'unidad_id', 'tip_afe_igv', 'afecto_icbper',
@@ -83,18 +85,37 @@ class Producto extends Model
         return $this->hasMany(PrecioCantidad::class)->orderBy('desde');
     }
 
+    /** @return HasMany<PrecioSucursal, $this> */
+    public function preciosSucursal(): HasMany
+    {
+        return $this->hasMany(PrecioSucursal::class);
+    }
+
+    /**
+     * Los tramos que abaratan el precio normal. Con el precio de una sucursal
+     * más bajo, los tramos que ya no rebajan nada dejan de aplicar.
+     *
+     * @return Collection<int, PrecioCantidad>
+     */
+    public function escalasVigentes(): Collection
+    {
+        // Sin guardar todavía no tiene tramos: no hay nada que consultar.
+        if (! $this->exists) {
+            return new Collection;
+        }
+
+        $normal = Dinero::de($this->precio_venta);
+
+        return $this->escalas->filter(fn (PrecioCantidad $escala): bool => $normal->esMayorQue(Dinero::de($escala->precio)))->values();
+    }
+
     /**
      * Precio por unidad base para esa cantidad en una línea: el del tramo más
      * alto que alcanza, o el normal. El carrito aplica la misma regla.
      */
     public function precioPara(Cantidad $cantidad): string
     {
-        // Sin guardar todavía no tiene tramos: no hay nada que consultar.
-        if (! $this->exists) {
-            return $this->precio_venta;
-        }
-
-        return $this->escalas
+        return $this->escalasVigentes()
             ->filter(fn (PrecioCantidad $escala): bool => ! Cantidad::de($escala->desde)->esMayorQue($cantidad))
             ->sortByDesc(fn (PrecioCantidad $escala): string => $escala->desde)
             ->first()->precio ?? $this->precio_venta;

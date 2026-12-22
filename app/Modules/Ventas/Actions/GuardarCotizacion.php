@@ -28,7 +28,7 @@ class GuardarCotizacion
             throw new OperacionDeVentaInvalida("Falta elegir el régimen tributario de {$empresa->nombre()} en Configuración.");
         }
 
-        $armadas = ArmarLineas::desde($lineas, $empresa->igv_tasa, $usuario);
+        $armadas = ArmarLineas::desde($lineas, $empresa->igv_tasa, $usuario, $sucursal->id);
         $suma = fn (string $campo): Dinero => array_reduce($armadas, fn (Dinero $total, LineaVenta $linea): Dinero => $total->sumar($linea->{$campo}), Dinero::cero());
 
         if ($suma('total')->esCero()) {

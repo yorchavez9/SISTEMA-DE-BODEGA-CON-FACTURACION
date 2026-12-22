@@ -38,6 +38,8 @@ export type Producto = {
     activo: boolean;
     codigos: string[];
     escalas: { desde: string; precio: string }[];
+    /** Cuántos precios propios tiene en las sucursales. */
+    precios_sucursal: number;
     presentaciones: Presentacion[];
 };
 
@@ -46,6 +48,8 @@ export type OpcionesProducto = {
     marcas: string[];
     unidades: Opcion[];
     afectaciones: Opcion[];
+    /** Hay más de una sucursal activa: se pueden poner precios por sucursal. */
+    variasSucursales: boolean;
 };
 
 type FormularioProductoProps = {

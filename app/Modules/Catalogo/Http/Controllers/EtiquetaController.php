@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Modules\Catalogo\Enums\FormatoEtiqueta;
 use App\Modules\Catalogo\Models\Presentacion;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Catalogo\Services\PreciosSucursal;
+use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Support\Code128;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +29,7 @@ class EtiquetaController extends Controller
     /**
      * Con JSON solo revisa (para avisar antes de imprimir); sin JSON, imprime.
      */
-    public function __invoke(Request $request): View|JsonResponse
+    public function __invoke(Request $request, SucursalActiva $activa): View|JsonResponse
     {
         $datos = $request->validate([
             'lineas' => ['required', 'string', 'max:2000', 'regex:/^\d+(-\d+)?x\d+(,\d+(-\d+)?x\d+)*$/'],
@@ -37,7 +39,8 @@ class EtiquetaController extends Controller
 
         $formato = FormatoEtiqueta::from($datos['formato']);
         $conPrecio = $request->boolean('precio');
-        $etiquetas = $this->etiquetas($datos['lineas'], $formato);
+        // El precio impreso es el de la sucursal donde se está trabajando.
+        $etiquetas = $this->etiquetas($datos['lineas'], $formato, $activa->obtener($request->user())?->id);
 
         if ($request->wantsJson()) {
             return response()->json(['etiquetas' => count($etiquetas)]);
@@ -52,7 +55,7 @@ class EtiquetaController extends Controller
     }
 
     /** @return list<array{nombre: string, detalle: string|null, precio: string, codigo: string, modulo: float}> */
-    private function etiquetas(string $texto, FormatoEtiqueta $formato): array
+    private function etiquetas(string $texto, FormatoEtiqueta $formato, ?int $sucursalId): array
     {
         $pedidas = array_map(function (string $linea): array {
             // La validación ya exigió esta forma; sin ella no se llega aquí.
@@ -74,6 +77,11 @@ class EtiquetaController extends Controller
             ->whereKey(array_column($pedidas, 'producto'))
             ->where('es_servicio', false)
             ->get()->keyBy('id');
+
+        if ($sucursalId !== null) {
+            PreciosSucursal::aplicar($productos, $sucursalId);
+        }
+
         $ancho = $formato->ancho() - 2 * self::MARGEN;
         $etiquetas = [];
 
