@@ -26,6 +26,8 @@ final readonly class DatosVenta
         public array $lineas,
         public array $entregas,
         public ?CarbonImmutable $venceEl,
+        /** La cotización que se está cobrando: queda como vendida. */
+        public ?int $cotizacionId = null,
     ) {}
 
     /** @param  'bruto'|'total'|'base'|'impuesto'|'icbper'|'descuento'  $campo */

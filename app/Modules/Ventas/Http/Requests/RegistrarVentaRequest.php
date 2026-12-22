@@ -2,24 +2,19 @@
 
 namespace App\Modules\Ventas\Http\Requests;
 
-use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Enums\Regimen;
-use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
-use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Ventas\Enums\DocumentoVenta;
 use App\Modules\Ventas\Exceptions\OperacionDeVentaInvalida;
+use App\Modules\Ventas\Services\ArmarLineas;
 use App\Modules\Ventas\Services\DatosVenta;
 use App\Modules\Ventas\Services\LineaVenta;
 use App\Support\Cantidad;
 use App\Support\Dinero;
-use Brick\Math\BigDecimal;
-use Brick\Math\Exception\RoundingNecessaryException;
-use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,6 +34,7 @@ class RegistrarVentaRequest extends FormRequest
             'vence_el' => ['nullable', 'required_if_accepted:credito', 'date_format:Y-m-d', 'after_or_equal:today'],
             // Lo que vio el cajero. No se usa para cobrar: solo detecta precios cambiados.
             'total' => ['required', 'decimal:0,2'],
+            'cotizacion_id' => ['nullable', 'integer'],
             'lineas' => ['required', 'array', 'list', 'max:200'],
             'lineas.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('activo', true)],
             'lineas.*.presentacion_id' => ['nullable', 'integer'],
@@ -84,6 +80,7 @@ class RegistrarVentaRequest extends FormRequest
             lineas: $this->lineas($empresa->igv_tasa),
             entregas: $this->entregas(),
             venceEl: $this->boolean('credito') ? CarbonImmutable::parse($this->string('vence_el')->toString()) : null,
+            cotizacionId: $this->filled('cotizacion_id') ? $this->integer('cotizacion_id') : null,
         );
         $total = $datos->suma('total');
 
@@ -143,55 +140,9 @@ class RegistrarVentaRequest extends FormRequest
     /** @return list<LineaVenta> */
     private function lineas(string $igvTasa): array
     {
-        $productos = Producto::query()->with(['unidad', 'presentaciones.unidad', 'escalas'])
-            ->findMany(array_column($this->array('lineas'), 'producto_id'))->keyBy('id');
-        $tope = Configuracion::descuentoMaximo();
+        /** @var list<array{producto_id: int|string, presentacion_id?: int|string|null, cantidad: int|float|string, descuento: int|float|string}> $lineas */
+        $lineas = $this->array('lineas');
 
-        return array_values(array_map(function (array $datos) use ($productos, $igvTasa, $tope): LineaVenta {
-            $producto = $productos[(int) $datos['producto_id']];
-            $presentacion = null;
-
-            if (filled($datos['presentacion_id'] ?? null)) {
-                $presentacion = $producto->presentaciones->firstWhere('id', (int) $datos['presentacion_id'])
-                    ?? throw new OperacionDeVentaInvalida("Una presentación de {$producto->nombre} ya no existe. Quítala y agrégala de nuevo.");
-            }
-
-            $cantidad = Cantidad::de((string) $datos['cantidad']);
-
-            if (! $cantidad->esEntera() && ($presentacion !== null || ! $producto->unidad->permite_decimales)) {
-                throw new OperacionDeVentaInvalida("{$producto->nombre} se vende en cantidades enteras.");
-            }
-
-            try {
-                $linea = new LineaVenta($producto, $presentacion, $cantidad, Dinero::de((string) $datos['descuento']), $igvTasa, config()->string('bodega.icbper'));
-            } catch (RoundingNecessaryException) {
-                throw new OperacionDeVentaInvalida("Usa como máximo tres decimales en la cantidad de {$producto->nombre}.");
-            }
-
-            $this->comprobarDescuento($linea, $tope);
-
-            if ($linea->base->esNegativo()) {
-                throw new OperacionDeVentaInvalida("El precio de {$producto->nombre} no cubre el impuesto a las bolsas.");
-            }
-
-            return $linea;
-        }, $this->array('lineas')));
-    }
-
-    private function comprobarDescuento(LineaVenta $linea, string $tope): void
-    {
-        if ($linea->descuento->esCero()) {
-            return;
-        }
-
-        if (! $this->user()?->can(Permiso::VentasDescontar->value)) {
-            throw new OperacionDeVentaInvalida('No tienes permiso para dar descuentos.');
-        }
-
-        $maximo = Dinero::de(BigDecimal::of($tope)->multipliedBy($linea->bruto->decimal())->dividedBy(100, Dinero::DECIMALES, RoundingMode::Down));
-
-        if ($linea->descuento->esMayorQue($maximo)) {
-            throw new OperacionDeVentaInvalida("El descuento de {$linea->producto->nombre} supera el {$tope} % permitido: máximo S/ {$maximo}.");
-        }
+        return ArmarLineas::desde($lineas, $igvTasa, $this->user());
     }
 }

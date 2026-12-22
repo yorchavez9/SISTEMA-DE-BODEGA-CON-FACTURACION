@@ -3,6 +3,7 @@
 use App\Http\Middleware\ConservarAvisos;
 use App\Modules\Caja\Http\Controllers\CajaController;
 use App\Modules\Seguridad\Enums\Permiso;
+use App\Modules\Ventas\Http\Controllers\CotizacionController;
 use App\Modules\Ventas\Http\Controllers\FiadoController;
 use App\Modules\Ventas\Http\Controllers\PosController;
 use App\Modules\Ventas\Http\Controllers\VentaController;
@@ -21,6 +22,15 @@ Route::middleware('auth')->group(function () {
         });
 
         Route::delete('espera/{espera}', [PosController::class, 'quitarEspera'])->whereNumber('espera')->name('espera.destroy');
+    });
+
+    // Presupuestos: quien vende los arma, imprime y convierte en venta.
+    Route::prefix('cotizaciones')->name('cotizaciones.')->middleware('can:'.Permiso::PosUsar->value)->group(function () {
+        Route::get('/', [CotizacionController::class, 'index'])->name('index');
+        Route::post('/', [CotizacionController::class, 'store'])->middleware(ConservarAvisos::class)->name('store');
+        Route::get('{cotizacion}/imprimir', [CotizacionController::class, 'imprimir'])->whereNumber('cotizacion')->name('imprimir');
+        Route::post('{cotizacion}/cargar', [CotizacionController::class, 'cargar'])->whereNumber('cotizacion')->middleware(ConservarAvisos::class)->name('cargar');
+        Route::post('{cotizacion}/anular', [CotizacionController::class, 'anular'])->whereNumber('cotizacion')->name('anular');
     });
 
     Route::middleware('can:'.Permiso::VentasCobrar->value)->group(function () {

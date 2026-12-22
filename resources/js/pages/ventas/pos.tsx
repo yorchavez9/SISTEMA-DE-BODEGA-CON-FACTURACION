@@ -7,6 +7,7 @@ import {
     ChevronUp,
     CirclePause,
     CircleCheckBig,
+    ClipboardList,
     Keyboard,
     Package,
     TriangleAlert,
@@ -44,6 +45,11 @@ import { ErrorHttp, pedir } from '@/lib/http';
 import { imprimir } from '@/lib/imprimir';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import {
+    cargar as cargarCotizacion,
+    imprimir as imprimirCotizacion,
+    store as guardarCotizacion,
+} from '@/routes/cotizaciones';
 import { clientes, productos } from '@/routes/pos';
 import {
     destroy as quitarEspera,
@@ -61,12 +67,19 @@ import {
     unidadesEnCarrito,
     useCarrito,
 } from './carrito';
-import type { ClientePos, Linea, LineaGuardada, ProductoPos } from './carrito';
+import type {
+    ClientePos,
+    CotizacionEnCarrito,
+    Linea,
+    LineaGuardada,
+    ProductoPos,
+} from './carrito';
 import { Catalogo } from './catalogo';
 import { FormularioCobro } from './cobro';
 import type { OpcionesCobro, VentaHecha } from './cobro';
 import {
     ElegirCliente,
+    FormularioCotizacion,
     FormularioEspera,
     FormularioLinea,
     ListaEsperas,
@@ -94,6 +107,7 @@ type Ventana =
     | 'hecha'
     | 'espera'
     | 'esperas'
+    | 'cotizar'
     | null;
 
 const avisar = (error: unknown) =>
@@ -161,6 +175,7 @@ function PantallaDeVenta({
         `carrito:${auth.user.id}:${sucursal.id}`,
     );
     const { lineas, cliente } = carrito;
+    const cotizacion = carrito.cotizacion ?? null;
     const [ventana, setVentana] = useState<Ventana>(
         cobra && caja === null && !sin_regimen ? 'caja' : null,
     );
@@ -363,6 +378,81 @@ function PantallaDeVenta({
         }
     };
 
+    const cotizar = async (dias: number, nota: string) => {
+        setOcupado(true);
+
+        try {
+            const guardada = await pedir<{ id: number; numero: string }>(
+                guardarCotizacion(),
+                {
+                    sucursal_id: sucursal.id,
+                    cliente_id: cliente?.id ?? null,
+                    dias,
+                    nota: nota || null,
+                    lineas: paraEnviar(lineas),
+                },
+            );
+            setCarrito(carritoVacio());
+            cerrar();
+            toast.success(`${guardada.numero} guardada.`, {
+                action: {
+                    label: 'Imprimir',
+                    onClick: () =>
+                        imprimir(imprimirCotizacion.url(guardada.id)),
+                },
+            });
+        } catch (error) {
+            avisar(error);
+        } finally {
+            setOcupado(false);
+        }
+    };
+
+    // Desde Cotizaciones › Vender: ?cotizacion=ID carga sus productos una vez.
+    const pedida = useRef(
+        new URLSearchParams(window.location.search).get('cotizacion'),
+    );
+    useEffect(() => {
+        const id = Number(pedida.current);
+        pedida.current = null;
+
+        if (!id) {
+            return;
+        }
+
+        window.history.replaceState(null, '', window.location.pathname);
+
+        if (inicial.current.length > 0) {
+            toast.error(
+                'Cobra o pon en espera la venta actual antes de cargar la cotización.',
+            );
+
+            return;
+        }
+
+        pedir<{
+            id: number;
+            numero: string;
+            total: string;
+            cliente: ClientePos | null;
+            lineas: LineaGuardada[];
+        }>(cargarCotizacion(id), {})
+            .then(async (traida) => {
+                const enCarrito: CotizacionEnCarrito = {
+                    id: traida.id,
+                    numero: traida.numero,
+                    total: traida.total,
+                };
+                setCarrito({
+                    ...carritoVacio(),
+                    cliente: traida.cliente,
+                    cotizacion: enCarrito,
+                });
+                await cargar(traida.lineas);
+            })
+            .catch(avisar);
+    }, [cargar, setCarrito]);
+
     const recuperarEspera = async (id: number) => {
         if (ocupado) {
             return;
@@ -419,6 +509,10 @@ function PantallaDeVenta({
     const carritoProps = {
         lineas,
         cliente,
+        cotizacion,
+        onQuitarCotizacion: () =>
+            setCarrito((actual) => ({ ...actual, cotizacion: null })),
+        onCotizar: () => setVentana('cotizar'),
         documento,
         documentos: cobro.documentos,
         problema,
@@ -708,6 +802,18 @@ function PantallaDeVenta({
                 <FormularioEspera
                     procesando={ocupado}
                     onGuardar={(nota) => void ponerEnEspera(nota)}
+                />
+            </Modal>
+            <Modal
+                abierto={ventana === 'cotizar'}
+                onCerrar={cerrar}
+                icono={ClipboardList}
+                titulo="Guardar como cotización"
+                descripcion={`${cliente?.nombre ?? 'Sin cliente'} · ${formatearSoles(total / 100)}`}
+            >
+                <FormularioCotizacion
+                    procesando={ocupado}
+                    onGuardar={(dias, nota) => void cotizar(dias, nota)}
                 />
             </Modal>
             <Modal

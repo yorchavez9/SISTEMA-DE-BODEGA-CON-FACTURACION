@@ -276,6 +276,7 @@ export function FormularioCobro({
                 uuid: carrito.uuid,
                 sucursal_id: sucursal,
                 cliente_id: carrito.cliente?.id ?? null,
+                cotizacion_id: carrito.cotizacion?.id ?? null,
                 tipo_documento: documento,
                 modo_envio: documento === BOLETA ? modoEnvio : null,
                 credito,

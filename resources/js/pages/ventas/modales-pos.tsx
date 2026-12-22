@@ -350,6 +350,53 @@ export function ListaEsperas({
     );
 }
 
+/** Días de vigencia que se ofrecen; el servidor acepta hasta 90. */
+const VIGENCIAS = ['3', '7', '15', '30'];
+
+export function FormularioCotizacion({
+    procesando,
+    onGuardar,
+}: {
+    procesando: boolean;
+    onGuardar: (dias: number, nota: string) => void;
+}) {
+    const [dias, setDias] = useState('7');
+    const [nota, setNota] = useState('');
+
+    return (
+        <Formulario
+            procesando={procesando}
+            accion="Guardar cotización"
+            onGuardar={() => onGuardar(Number(dias), nota.trim())}
+        >
+            <Seleccion
+                id="vigencia"
+                etiqueta="Válida por"
+                valor={dias}
+                opciones={VIGENCIAS.map((valor) => ({
+                    valor,
+                    etiqueta: `${valor} días`,
+                }))}
+                onCambiar={setDias}
+                ayuda="Guarda los precios de hoy. No aparta stock: se revisa al vender."
+            />
+            <Campo
+                id="nota-cotizacion"
+                etiqueta="Nota para el cliente (opcional)"
+            >
+                <Input
+                    id="nota-cotizacion"
+                    value={nota}
+                    onChange={(e) => setNota(e.target.value)}
+                    maxLength={255}
+                    placeholder="Entrega el sábado en la mañana"
+                    autoComplete="off"
+                />
+            </Campo>
+        </Formulario>
+    );
+}
+
 export function FormularioEspera({
     procesando,
     onGuardar,

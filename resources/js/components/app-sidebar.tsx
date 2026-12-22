@@ -6,6 +6,7 @@ import {
     ChartColumn,
     CircleDollarSign,
     ClipboardCheck,
+    ClipboardList,
     Contact,
     FileCheck2,
     HandCoins,
@@ -43,6 +44,7 @@ import { index as clientes } from '@/routes/clientes';
 import { index as compras } from '@/routes/compras';
 import { index as comprobantes } from '@/routes/comprobantes';
 import { index as conteos } from '@/routes/conteos';
+import { index as cotizaciones } from '@/routes/cotizaciones';
 import { index as fiados } from '@/routes/fiados';
 import { index as inventario } from '@/routes/inventario';
 import { index as vender } from '@/routes/pos';
@@ -92,6 +94,12 @@ const menu: Menu[] = [
                         href: ventas(),
                         icono: ReceiptText,
                         permiso: 'ventas.cobrar',
+                    },
+                    {
+                        titulo: 'Cotizaciones',
+                        href: cotizaciones(),
+                        icono: ClipboardList,
+                        permiso: 'pos.usar',
                     },
                     {
                         titulo: 'Comprobantes',

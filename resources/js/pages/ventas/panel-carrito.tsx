@@ -2,11 +2,13 @@ import {
     Banknote,
     ChevronRight,
     CirclePause,
+    ClipboardList,
     Minus,
     Plus,
     ScanBarcode,
     Trash2,
     UserRound,
+    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Segmentado } from '@/components/ajustes/segmentado';
@@ -27,7 +29,7 @@ import {
     totalCarrito,
     totalDe,
 } from './carrito';
-import type { ClientePos, Linea } from './carrito';
+import type { ClientePos, CotizacionEnCarrito, Linea } from './carrito';
 
 export const RUC = '6';
 export const FACTURA = '01';
@@ -81,6 +83,8 @@ function useImportes(lineas: Linea[]): Importes | null {
 export type PanelCarritoProps = {
     lineas: Linea[];
     cliente: ClientePos | null;
+    cotizacion: CotizacionEnCarrito | null;
+    onQuitarCotizacion: () => void;
     documento: string;
     documentos: Opcion[];
     problema: string | null;
@@ -94,6 +98,7 @@ export type PanelCarritoProps = {
     onQuitar: (linea: Linea) => void;
     onVaciar: () => void;
     onEspera: () => void;
+    onCotizar: () => void;
     onCobrar: () => void;
     /** Dentro del panel móvil: deja sitio al botón de cerrar. */
     enPanel?: boolean;
@@ -108,6 +113,8 @@ const corto = (opcion: Opcion): Opcion => ({
 export function PanelCarrito({
     lineas,
     cliente,
+    cotizacion,
+    onQuitarCotizacion,
     documento,
     documentos,
     problema,
@@ -120,6 +127,7 @@ export function PanelCarrito({
     onQuitar,
     onVaciar,
     onEspera,
+    onCotizar,
     onCobrar,
     enPanel = false,
 }: PanelCarritoProps) {
@@ -168,6 +176,13 @@ export function PanelCarrito({
             </div>
 
             <div className="shrink-0 space-y-2 px-4 pb-3">
+                {cotizacion && (
+                    <Cotizada
+                        cotizacion={cotizacion}
+                        total={total}
+                        onQuitar={onQuitarCotizacion}
+                    />
+                )}
                 <button
                     type="button"
                     className="flex w-full items-center gap-3 rounded-xl bg-background/70 p-2.5 text-left transition-colors hover:bg-background focus-visible:foco"
@@ -317,6 +332,17 @@ export function PanelCarrito({
                     >
                         <CirclePause className="size-5" />
                     </Button>
+                    <Button
+                        variant="secondary"
+                        size="lg"
+                        className="h-14 w-14 shrink-0 rounded-xl"
+                        aria-label="Guardar como cotización"
+                        title="Guardar como cotización"
+                        disabled={unidades === 0}
+                        onClick={onCotizar}
+                    >
+                        <ClipboardList className="size-5" />
+                    </Button>
                     {cobra && (
                         <Button
                             size="lg"
@@ -334,6 +360,53 @@ export function PanelCarrito({
                     )}
                 </div>
             </div>
+        </div>
+    );
+}
+
+/** La cotización que se cobra, y si los precios cambiaron desde que se hizo. */
+function Cotizada({
+    cotizacion,
+    total,
+    onQuitar,
+}: {
+    cotizacion: CotizacionEnCarrito;
+    total: number;
+    onQuitar: () => void;
+}) {
+    const cotizado = Math.round(Number(cotizacion.total) * 100);
+    // Mientras se cargan los productos el total es cero: aún no hay qué comparar.
+    const cambio = total > 0 && total !== cotizado;
+
+    return (
+        <div
+            className={cn(
+                'flex items-start gap-3 rounded-xl p-2.5 text-sm',
+                cambio ? 'bg-aviso/20' : 'bg-background/70',
+            )}
+        >
+            <ClipboardList
+                className="mt-0.5 size-4 shrink-0 text-primary"
+                aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+                <p className="font-medium">Cotización {cotizacion.numero}</p>
+                <p className="text-xs text-muted-foreground">
+                    {cambio
+                        ? `Cotizada en ${formatearSoles(cotizacion.total)}: el total cambió con los precios o productos de hoy.`
+                        : 'Al cobrar quedará como vendida.'}
+                </p>
+            </div>
+            <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 shrink-0 text-muted-foreground"
+                aria-label={`Quitar la cotización ${cotizacion.numero} de esta venta`}
+                title="Quitar la cotización"
+                onClick={onQuitar}
+            >
+                <X />
+            </Button>
         </div>
     );
 }

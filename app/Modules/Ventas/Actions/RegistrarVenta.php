@@ -14,7 +14,9 @@ use App\Modules\Inventario\Services\StockService;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
 use App\Modules\Terceros\Models\Cliente;
+use App\Modules\Ventas\Enums\EstadoCotizacion;
 use App\Modules\Ventas\Exceptions\OperacionDeVentaInvalida;
+use App\Modules\Ventas\Models\Cotizacion;
 use App\Modules\Ventas\Models\Venta;
 use App\Modules\Ventas\Services\Cobro;
 use App\Modules\Ventas\Services\DatosVenta;
@@ -82,6 +84,10 @@ class RegistrarVenta
             'saldo' => (string) $cobro->saldo,
             'vence_el' => $datos->venceEl,
         ]);
+
+        if ($datos->cotizacionId !== null) {
+            $this->cerrarCotizacion($datos->cotizacionId, $sucursal, $venta);
+        }
 
         $costos = $this->descontarStock($usuario, $sucursal, $venta, $datos->lineas);
 
@@ -153,6 +159,19 @@ class RegistrarVenta
     }
 
     /** El límite es por cliente en toda la empresa, no por sucursal. */
+    /** Una cotización se vende una sola vez, en su sucursal y mientras está vigente. */
+    private function cerrarCotizacion(int $id, Sucursal $sucursal, Venta $venta): void
+    {
+        $cotizacion = Cotizacion::query()->where('sucursal_id', $sucursal->id)->lockForUpdate()->find($id)
+            ?? throw new OperacionDeVentaInvalida('La cotización no es de esta sucursal.');
+
+        if (! $cotizacion->abierta()) {
+            throw new OperacionDeVentaInvalida("{$cotizacion->numero()} ya está ".mb_strtolower($cotizacion->situacion()['etiqueta']).'. Quítala del carrito para cobrar.');
+        }
+
+        $cotizacion->update(['estado' => EstadoCotizacion::Aceptada, 'venta_id' => $venta->id]);
+    }
+
     private function comprobarCredito(?Cliente $cliente, Dinero $nuevo): void
     {
         if ($cliente === null) {

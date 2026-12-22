@@ -59,7 +59,11 @@ export type Carrito = {
     uuid: string;
     cliente: ClientePos | null;
     lineas: Linea[];
+    /** La cotización que se está cobrando: al vender queda como vendida. */
+    cotizacion?: CotizacionEnCarrito | null;
 };
+
+export type CotizacionEnCarrito = { id: number; numero: string; total: string };
 
 /** `crypto.randomUUID` solo existe con HTTPS, y una tienda puede usar su red local. */
 function nuevoUuid(): string {
