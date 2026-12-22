@@ -2,7 +2,9 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
     Building2,
+    CloudDownload,
     ImagePlus,
+    Info,
     Power,
     Store,
     Trash2,
@@ -46,6 +48,7 @@ import {
     logo as guardarLogo,
 } from '@/routes/configuracion/empresas';
 import { index as sucursalesIndex } from '@/routes/configuracion/sucursales';
+import { importar } from '@/routes/facturacion-empresa';
 
 const pestanas = [
     { clave: 'datos', titulo: 'Datos' },
@@ -122,22 +125,103 @@ function FormularioLogo({
     );
 }
 
+/** Trae de la API (GET /empresa) los datos fiscales de la cuenta conectada. */
+function TraerDeApi({
+    empresa,
+    reemplaza,
+}: {
+    empresa: number;
+    reemplaza: boolean;
+}) {
+    const [trayendo, setTrayendo] = useState(false);
+    const traer = () =>
+        router.post(
+            importar(empresa),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setTrayendo(true),
+                onFinish: () => setTrayendo(false),
+            },
+        );
+    const boton = (
+        <Button
+            variant="outline"
+            disabled={trayendo}
+            onClick={reemplaza ? undefined : traer}
+        >
+            <CloudDownload />
+            {trayendo ? 'Trayendo…' : 'Traer de la API'}
+        </Button>
+    );
+
+    return reemplaza ? (
+        <Confirmar
+            titulo="¿Traer los datos de la API?"
+            detalle="Los datos fiscales de aquí se reemplazan por los que tiene la API para este RUC. El teléfono y el correo se conservan."
+            accion="Traer datos"
+            onConfirmar={traer}
+        >
+            {boton}
+        </Confirmar>
+    ) : (
+        boton
+    );
+}
+
 function PestanaDatos({
     empresa,
     sucursales,
+    conexion,
+    puedeConexion,
+    onIrAFacturacion,
 }: {
     empresa: DatosEmpresa;
     sucursales: SucursalDeEmpresa[];
+    conexion: Conexion | null;
+    puedeConexion: boolean;
+    onIrAFacturacion: () => void;
 }) {
     const datos = useModal();
     const imagen = useModal();
+    const vacia = !empresa.ruc && !empresa.razon_social;
 
     return (
         <>
+            {vacia && (
+                <div className="flex flex-col gap-3 panel p-5 sm:flex-row sm:items-center">
+                    <Info
+                        className="size-5 shrink-0 text-primary-texto"
+                        aria-hidden="true"
+                    />
+                    <p className="flex-1 text-sm">
+                        {conexion && puedeConexion
+                            ? 'Esta empresa aún no tiene datos. Tráelos de su cuenta en la API con «Traer de la API», o escríbelos con «Editar».'
+                            : puedeConexion
+                              ? 'Esta empresa aún no tiene datos. Escríbelos con «Editar», o conéctala a la API y tráelos desde allí.'
+                              : 'Esta empresa aún no tiene datos. Escríbelos con «Editar».'}
+                    </p>
+                    {!conexion && puedeConexion && (
+                        <Button variant="outline" onClick={onIrAFacturacion}>
+                            Conectar a la API
+                        </Button>
+                    )}
+                </div>
+            )}
             <Seccion
                 titulo="Datos fiscales y de contacto"
                 descripcion="Deben coincidir con su ficha RUC. Si ya está conectada, los fiscales se actualizan también en la API."
-                acciones={<Button onClick={() => datos.abrir()}>Editar</Button>}
+                acciones={
+                    <div className="flex flex-wrap gap-2">
+                        {conexion && puedeConexion && (
+                            <TraerDeApi
+                                empresa={empresa.id}
+                                reemplaza={!vacia}
+                            />
+                        )}
+                        <Button onClick={() => datos.abrir()}>Editar</Button>
+                    </div>
+                }
             >
                 <Datos
                     filas={clavesEmpresa.map((clave) => [
@@ -427,6 +511,9 @@ export default function PaginaEmpresa({
                         <PestanaDatos
                             empresa={empresa}
                             sucursales={sucursales}
+                            conexion={conexion}
+                            puedeConexion={puedeConexion}
+                            onIrAFacturacion={() => setPestana('facturacion')}
                         />
                     )}
                     {pestana === 'facturacion' && (

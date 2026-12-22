@@ -127,6 +127,43 @@ class EmpresasTest extends TestCase
         ])->assertInertiaFlash('toast.type', 'error');
     }
 
+    public function test_trae_de_la_api_los_datos_de_una_empresa_vacia_y_verifica_la_conexion(): void
+    {
+        Empresa::principal()->update(array_fill_keys(['ruc', 'razon_social', 'direccion', 'ubigeo', 'departamento', 'provincia', 'distrito', 'regimen'], null));
+        (new ConexionFacturacion)->forceFill([
+            'empresa_id' => Empresa::principal()->id, 'base_url' => self::API, 'api_key' => 'k', 'api_secret' => 's', 'entorno' => Entorno::Beta,
+        ])->save();
+        Http::fake(['*/empresa' => Http::response(['estado' => 'exito', 'datos' => [
+            'ruc' => self::RUC, 'razon_social' => 'COMERCIAL ROSITA SAC', 'nombre_comercial' => 'Minimarket Rosita', 'direccion' => 'Av. Grau 123',
+            'ubigeo' => '150101', 'departamento' => 'LIMA', 'provincia' => 'LIMA', 'distrito' => 'LIMA', 'entorno' => 'beta',
+            'tax_regime' => 'mype', 'nrus_categoria' => null, 'tasa_igv_vigente' => 10.5,
+        ]])]);
+
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/importar')
+            ->assertInertiaFlash('toast.message', 'Se trajeron sus datos fiscales y su régimen de la API. La conexión quedó verificada.');
+
+        $empresa = Empresa::principal();
+        $this->assertSame([self::RUC, 'COMERCIAL ROSITA SAC', 'Minimarket Rosita', 'Av. Grau 123', '150101'], [$empresa->ruc, $empresa->razon_social, $empresa->nombre_comercial, $empresa->direccion, $empresa->ubigeo]);
+        $this->assertSame([Regimen::Mype, '10.50'], [$empresa->regimen, $empresa->igv_tasa]);
+        $this->assertNotNull($empresa->sincronizada_at);
+        $this->assertNotNull(ConexionFacturacion::deEmpresa($empresa->id)?->verificada_at);
+        $this->assertDatabaseHas('auditorias', ['accion' => AccionAuditada::EmpresaActualizada->value]);
+        Http::assertNotSent(fn (Request $peticion) => $peticion->method() !== 'GET');
+    }
+
+    public function test_no_trae_datos_de_una_cuenta_con_otro_ruc(): void
+    {
+        $this->conectar();
+        Empresa::principal()->update(['razon_social' => 'LA MIA SAC']);
+        Http::fake(['*/empresa' => Http::response(['estado' => 'exito', 'datos' => ['ruc' => self::RUC_B, 'razon_social' => 'OTRA SAC', 'entorno' => 'beta']])]);
+
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/importar')->assertInertiaFlash('toast.type', 'error');
+        $this->assertSame([self::RUC, 'LA MIA SAC'], [Empresa::principal()->ruc, Empresa::principal()->razon_social]);
+
+        $this->actingAs($this->usuarioConRol(RolBase::Cajero));
+        $this->post('/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/importar')->assertForbidden();
+    }
+
     public function test_regenerar_guarda_las_credenciales_nuevas_en_el_acto(): void
     {
         $this->conectar();

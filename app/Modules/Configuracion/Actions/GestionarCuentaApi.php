@@ -3,6 +3,7 @@
 namespace App\Modules\Configuracion\Actions;
 
 use App\Models\User;
+use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Exceptions\ConfiguracionInvalida;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\Serie;
@@ -15,6 +16,9 @@ use App\Modules\Facturacion\Models\ConexionFacturacion;
 use App\Modules\Facturacion\Services\ApiSunatClient;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
+use App\Rules\Ruc;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -110,6 +114,78 @@ class GestionarCuentaApi
     }
 
     /** La API cambia las credenciales y las anteriores dejan de servir en el acto. */
+    /**
+     * Trae a esta empresa los datos fiscales que tiene su cuenta en la API
+     * (GET /empresa) y, si aquí falta, su régimen. Solo si la cuenta es del
+     * mismo RUC o si aquí aún no hay uno. Después prueba la conexión.
+     *
+     * @return array{regimen: bool, verificada: bool, aviso: string|null}
+     */
+    public function importar(User $actor, Empresa $empresa): array
+    {
+        $conexion = $empresa->conexion ?? throw new ConfiguracionInvalida('Primero guarda la conexión con la API en Facturación electrónica.');
+        $datos = $this->api->empresa($conexion);
+        $ruc = is_string($datos['ruc'] ?? null) ? $datos['ruc'] : '';
+
+        if (! Ruc::esValido($ruc)) {
+            throw new FallaDeFacturacion('La API no devolvió un RUC válido. No se cambió nada.');
+        }
+
+        if ($empresa->ruc !== null && $empresa->ruc !== $ruc) {
+            throw new ConfiguracionInvalida("Las credenciales guardadas son del RUC {$ruc}, pero esta empresa tiene el RUC {$empresa->ruc}. No se cambió nada.");
+        }
+
+        if (Empresa::query()->where('ruc', $ruc)->whereKeyNot($empresa->id)->exists()) {
+            throw new ConfiguracionInvalida("Otra empresa ya tiene el RUC {$ruc}. No se cambió nada.");
+        }
+
+        $texto = function (string $campo, int $maximo) use ($datos): ?string {
+            $valor = is_string($datos[$campo] ?? null) ? trim($datos[$campo]) : '';
+
+            return $valor === '' ? null : mb_substr($valor, 0, $maximo);
+        };
+        $ubigeo = $texto('ubigeo', 6);
+
+        // Lo que la API no tiene se conserva tal como está aquí.
+        $nuevos = array_filter([
+            'ruc' => $ruc,
+            'razon_social' => $texto('razon_social', 255),
+            'nombre_comercial' => $texto('nombre_comercial', 255),
+            'direccion' => $texto('direccion', 255),
+            'ubigeo' => $ubigeo !== null && preg_match('/^\d{6}$/D', $ubigeo) === 1 ? $ubigeo : null,
+            'departamento' => $texto('departamento', 60),
+            'provincia' => $texto('provincia', 60),
+            'distrito' => $texto('distrito', 60),
+        ], fn (?string $valor): bool => $valor !== null);
+
+        $regimen = $empresa->regimen === null ? Regimen::tryFrom(is_string($datos['tax_regime'] ?? null) ? $datos['tax_regime'] : '') : null;
+        $tasa = $datos['tasa_igv_vigente'] ?? null;
+        $categoria = $datos['nrus_categoria'] ?? null;
+
+        if ($regimen !== null && is_numeric($tasa)) {
+            $nuevos['regimen'] = $regimen;
+            $nuevos['igv_tasa'] = (string) BigDecimal::of((string) $tasa)->toScale(2, RoundingMode::HalfUp);
+            $nuevos['nrus_categoria'] = $regimen === Regimen::NuevoRus && is_numeric($categoria) ? (int) $categoria : null;
+        } else {
+            $regimen = null;
+        }
+
+        $this->guardar->ejecutar($actor, $empresa, $nuevos, AccionAuditada::EmpresaActualizada, $empresa->nombre(), function () use ($empresa, $regimen): void {
+            if ($regimen !== null) {
+                // Es el mismo que tiene la API: ya están de acuerdo.
+                $empresa->forceFill(['sincronizada_at' => now()])->save();
+            }
+        });
+
+        try {
+            $this->probar->facturacion($empresa->refresh());
+        } catch (ConfiguracionInvalida|FallaDeFacturacion $error) {
+            return ['regimen' => $regimen !== null, 'verificada' => false, 'aviso' => $error->getMessage()];
+        }
+
+        return ['regimen' => $regimen !== null, 'verificada' => true, 'aviso' => null];
+    }
+
     public function regenerar(User $actor, Empresa $empresa): void
     {
         $conexion = $this->cuenta->exigir($empresa);

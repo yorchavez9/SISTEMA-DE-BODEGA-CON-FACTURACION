@@ -60,6 +60,7 @@ Route::middleware('auth')->group(function () {
         ->controller(FacturacionEmpresaController::class)->group(function () {
             Route::put('conexion', 'conexion')->name('conexion');
             Route::post('probar', 'probar')->name('probar');
+            Route::post('importar', 'importar')->name('importar');
             Route::post('registrar', 'registrar')->name('registrar');
             Route::post('certificado', 'certificado')->name('certificado');
             Route::put('sunat', 'sunat')->name('sunat');

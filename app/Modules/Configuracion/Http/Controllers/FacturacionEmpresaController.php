@@ -61,6 +61,16 @@ class FacturacionEmpresaController extends Controller
         return $this->listo("La API respondió con el RUC de {$empresa->nombre()}.");
     }
 
+    public function importar(Request $request, Empresa $empresa, GestionarCuentaApi $accion): RedirectResponse
+    {
+        $resultado = $accion->importar($request->user(), $empresa);
+        $traidos = $resultado['regimen'] ? 'Se trajeron sus datos fiscales y su régimen de la API.' : 'Se trajeron sus datos fiscales de la API.';
+
+        return $resultado['verificada']
+            ? $this->listo("{$traidos} La conexión quedó verificada.")
+            : $this->listo("{$traidos} Pero la conexión no se pudo verificar: {$resultado['aviso']}", 'info');
+    }
+
     public function registrar(Request $request, Empresa $empresa, GestionarCuentaApi $accion): RedirectResponse
     {
         $this->normalizarUrl($request);
