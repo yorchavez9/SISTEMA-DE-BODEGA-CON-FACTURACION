@@ -1,5 +1,10 @@
 @import 'tailwindcss';
 
+/* Una sola familia, servida desde el propio sistema: sin pedir nada a un tercero. */
+@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+
 @import 'tw-animate-css';
 
 @source '../views';
@@ -91,9 +96,27 @@
 
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, system-ui,
+        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
+
+    /* Códigos, series y números de comprobante: el 0 y la O no se confunden. */
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    /*
+     * Toda la interfaz va en seminegrita o negrita. Se remapea la escala de
+     * pesos en vez de perseguir cada clase: font-normal, font-medium y
+     * font-semibold caen en 600, y font-bold en 700.
+     */
+    --font-weight-thin: 600;
+    --font-weight-extralight: 600;
+    --font-weight-light: 600;
+    --font-weight-normal: 600;
+    --font-weight-medium: 600;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --font-weight-extrabold: 700;
+    --font-weight-black: 700;
 
     --radius-xl: calc(var(--radius) + 4px);
     --radius-lg: var(--radius);
@@ -329,7 +352,9 @@
     }
 
     body {
-        @apply bg-background text-foreground;
+        @apply bg-background font-sans font-semibold text-foreground;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
     }
 }
 
