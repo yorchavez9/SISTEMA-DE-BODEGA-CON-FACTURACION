@@ -166,9 +166,6 @@ function PantallaDeVenta({
     );
     const [editada, setEditada] = useState<Linea | null>(null);
     const [hecha, setHecha] = useState<VentaHecha | null>(null);
-    // El comprobante se abre a la vista al terminar; quien vende puede cerrarlo o ampliarlo.
-    const [visor, setVisor] = useState(true);
-    const [completo, setCompleto] = useState(false);
     const [version, setVersion] = useState(0);
     const [ocupado, setOcupado] = useState(false);
     const [documento, setDocumento] = useState(cobro.preferencias.documento);
@@ -334,8 +331,6 @@ function PantallaDeVenta({
 
     const alCobrar = (venta: VentaHecha) => {
         setHecha(venta);
-        setVisor(true);
-        setCompleto(false);
         setVentana('hecha');
         setCarrito(carritoVacio());
         setVersion((actual) => actual + 1);
@@ -670,8 +665,7 @@ function PantallaDeVenta({
             <Modal
                 abierto={ventana === 'cobro' || ventana === 'hecha'}
                 onCerrar={cerrar}
-                visor={visor && resultado?.comprobante != null}
-                completo={completo}
+                desnudo={resultado?.comprobante != null}
                 icono={resultado ? CircleCheckBig : Banknote}
                 titulo={resultado ? `${resultado.nombre} registrada` : 'Cobrar'}
                 descripcion={
@@ -683,10 +677,6 @@ function PantallaDeVenta({
                 {resultado ? (
                     <ResultadoVenta
                         venta={resultado}
-                        visor={visor}
-                        completo={completo}
-                        onVisor={setVisor}
-                        onCompleto={setCompleto}
                         onImprimirTicket={() =>
                             imprimir(ticket.url(resultado.id))
                         }

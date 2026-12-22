@@ -21,10 +21,8 @@ type ModalProps = {
     icono: LucideIcon;
     /** Para formularios con tablas o muchas columnas. */
     amplio?: boolean;
-    /** Para mostrar un documento: casi toda la pantalla, y toda en el celular. */
-    visor?: boolean;
-    /** Con `visor`: ocupa la pantalla entera. */
-    completo?: boolean;
+    /** Solo el contenido, flotando sobre la pantalla: sin marco, sin encabezado visible ni botón de cerrar propio. */
+    desnudo?: boolean;
     children: ReactNode;
 };
 
@@ -39,8 +37,7 @@ export function Modal({
     descripcion,
     icono: Icono,
     amplio = false,
-    visor = false,
-    completo = false,
+    desnudo = false,
     children,
 }: ModalProps) {
     return (
@@ -49,16 +46,18 @@ export function Modal({
                 className={cn(
                     'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0',
                     amplio ? 'sm:max-w-3xl' : 'sm:max-w-xl',
-                    visor &&
-                        'h-[calc(100dvh-2rem)] transition-[max-width,height] duration-300 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none sm:max-w-6xl',
-                    visor &&
-                        completo &&
-                        'h-dvh max-h-dvh w-screen max-w-none rounded-none sm:max-w-none',
+                    desnudo &&
+                        'h-dvh max-h-dvh w-screen max-w-none rounded-none bg-transparent shadow-none sm:max-w-none [&>[data-slot=dialog-cerrar]]:hidden',
                 )}
                 // Un clic fuera por error no debe descartar lo escrito.
                 onInteractOutside={(evento) => evento.preventDefault()}
             >
-                <div className="flex shrink-0 items-center gap-4 px-6 pt-6 pr-12 pb-2">
+                <div
+                    className={cn(
+                        'flex shrink-0 items-center gap-4 px-6 pt-6 pr-12 pb-2',
+                        desnudo && 'sr-only',
+                    )}
+                >
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
                         <Icono className="size-5" aria-hidden="true" />
                     </div>

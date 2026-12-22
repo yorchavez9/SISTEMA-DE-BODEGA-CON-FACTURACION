@@ -2,14 +2,10 @@ import {
     Check,
     Download,
     FileCode2,
-    FileText,
     FileWarning,
-    Maximize2,
-    Minimize2,
     Plus,
     Printer,
     RefreshCw,
-    ScanSearch,
     ShieldCheck,
     X,
 } from 'lucide-react';
@@ -38,11 +34,13 @@ import {
 import { aCentimos } from './carrito';
 import type { ComprobanteVenta, VentaHecha } from './cobro';
 
-type Formato = 'a4' | 'ticket';
+type Formato = 'ticket' | 'a4';
 
-const FORMATO = 'pos.visor.formato';
+const FORMATO = 'pos.visor.hoja';
 const CONSULTAS = 20;
 const CADA_MS = 2500;
+/** Puntos PDF a píxeles de pantalla: la hoja se ve a su tamaño real. */
+const PUNTO = 96 / 72;
 
 const avisar = (error: unknown) =>
     toast.error(
@@ -51,14 +49,12 @@ const avisar = (error: unknown) =>
 
 /**
  * Sigue el comprobante mientras la API o SUNAT trabajan. Pasado un minuto
- * sigue solo en segundo plano; actualizar o consultar vuelve a seguirlo.
+ * sigue solo en segundo plano; actualizar vuelve a seguirlo.
  */
 function useComprobante(venta: VentaHecha) {
     const [actual, setActual] = useState(venta.comprobante);
     const [consultas, setConsultas] = useState(0);
-    const [ocupado, setOcupado] = useState<'actualizar' | 'consultar' | null>(
-        null,
-    );
+    const [ocupado, setOcupado] = useState(false);
     const siguiendo = actual?.en_curso === true && consultas < CONSULTAS;
 
     useEffect(() => {
@@ -76,42 +72,41 @@ function useComprobante(venta: VentaHecha) {
         return () => clearTimeout(espera);
     }, [siguiendo, consultas, venta.id]);
 
-    const traer = useCallback(
-        async (accion: 'actualizar' | 'consultar') => {
-            setOcupado(accion);
+    /** Si SUNAT aún no responde, se le consulta; si ya respondió, solo se relee. */
+    const actualizar = useCallback(async () => {
+        setOcupado(true);
 
-            try {
-                setActual(
-                    await pedir<ComprobanteVenta>(
-                        accion === 'consultar'
-                            ? rutaConsultar(venta.id)
-                            : rutaComprobante(venta.id),
-                    ),
+        try {
+            const consultar = actual?.consultable === true;
+            setActual(
+                await pedir<ComprobanteVenta>(
+                    consultar
+                        ? rutaConsultar(venta.id)
+                        : rutaComprobante(venta.id),
+                ),
+            );
+            setConsultas(0);
+
+            if (consultar) {
+                toast.info(
+                    'Consultando a SUNAT. El estado cambia aquí en cuanto responda.',
                 );
-                setConsultas(0);
-
-                if (accion === 'consultar') {
-                    toast.info(
-                        'Consultando a SUNAT. El estado cambia aquí en cuanto responda.',
-                    );
-                }
-            } catch (error) {
-                avisar(error);
-            } finally {
-                setOcupado(null);
             }
-        },
-        [venta.id],
-    );
+        } catch (error) {
+            avisar(error);
+        } finally {
+            setOcupado(false);
+        }
+    }, [actual?.consultable, venta.id]);
 
-    return { comprobante: actual, siguiendo, ocupado, traer };
+    return { comprobante: actual, siguiendo, ocupado, actualizar };
 }
 
 type Pdf =
-    | { para: string; objeto: string; archivo: Blob; nombre: string }
+    | { para: string; archivo: Blob; nombre: string }
     | { para: string; error: string };
 
-/** El PDF de la API, descargado una vez y mostrado desde la memoria del navegador. */
+/** El PDF de la API, descargado una vez. */
 function usePdf(url: string | null, nombre: string) {
     const [intento, setIntento] = useState(0);
     const [resultado, setResultado] = useState<Pdf | null>(null);
@@ -123,7 +118,6 @@ function usePdf(url: string | null, nombre: string) {
         }
 
         const control = new AbortController();
-        let objeto: string | null = null;
 
         pedirArchivo(url, control.signal)
             .then(({ archivo }) => {
@@ -131,13 +125,7 @@ function usePdf(url: string | null, nombre: string) {
                     throw new Error('La API no devolvió un PDF.');
                 }
 
-                objeto = URL.createObjectURL(archivo);
-                setResultado({
-                    para: clave,
-                    objeto,
-                    archivo,
-                    nombre: `${nombre}.pdf`,
-                });
+                setResultado({ para: clave, archivo, nombre: `${nombre}.pdf` });
             })
             .catch((error: unknown) => {
                 if (!control.signal.aborted) {
@@ -151,343 +139,292 @@ function usePdf(url: string | null, nombre: string) {
                 }
             });
 
-        return () => {
-            control.abort();
-
-            if (objeto) {
-                URL.revokeObjectURL(objeto);
-            }
-        };
+        return () => control.abort();
     }, [clave, url, nombre]);
 
     const vigente = resultado?.para === clave ? resultado : null;
 
     return {
-        pdf: vigente && 'objeto' in vigente ? vigente : null,
+        pdf: vigente && 'archivo' in vigente ? vigente : null,
         error: vigente && 'error' in vigente ? vigente.error : null,
-        cargando: clave !== null && vigente === null,
         reintentar: () => setIntento((actual) => actual + 1),
     };
 }
 
-function formatoGuardado(): Formato {
-    try {
-        return localStorage.getItem(FORMATO) === 'ticket' ? 'ticket' : 'a4';
-    } catch {
-        return 'a4';
-    }
+/** pdf.js se carga solo cuando hay un comprobante que mostrar. */
+async function cargarPdfjs() {
+    const [pdfjs, trabajador] = await Promise.all([
+        import('pdfjs-dist'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]);
+    pdfjs.GlobalWorkerOptions.workerSrc = trabajador.default;
+
+    return pdfjs;
 }
 
-/** Algunos celulares no muestran un PDF dentro de la página. */
-const muestraPdf = () =>
-    typeof navigator === 'undefined' || navigator.pdfViewerEnabled !== false;
+/**
+ * Dibuja cada hoja del PDF a su tamaño real (80 mm se ven como 80 mm), centrada
+ * y con margen. Si no cabe en la pantalla, se reduce.
+ */
+function Hojas({
+    archivo,
+    titulo,
+    onError,
+}: {
+    archivo: Blob;
+    titulo: string;
+    onError: (mensaje: string) => void;
+}) {
+    const marco = useRef<HTMLDivElement>(null);
+    const destino = useRef<HTMLDivElement>(null);
+    const [espacio, setEspacio] = useState(0);
+    const [listo, setListo] = useState<Blob | null>(null);
 
-type ResultadoVentaProps = {
-    venta: VentaHecha;
-    /** El PDF a la vista; con él cerrado queda el resumen de la venta. */
-    visor: boolean;
-    completo: boolean;
-    onVisor: (visor: boolean) => void;
-    onCompleto: (completo: boolean) => void;
-    onImprimirTicket: () => void;
-    onNuevaVenta: () => void;
-};
+    useEffect(() => {
+        const elemento = marco.current;
 
-/** Lo que ve quien vende al terminar: el vuelto, el comprobante y su estado ante SUNAT. */
-export function ResultadoVenta({
-    venta,
-    visor,
-    completo,
-    onVisor,
-    onCompleto,
-    onImprimirTicket,
-    onNuevaVenta,
-}: ResultadoVentaProps) {
-    const { comprobante, siguiendo, ocupado, traer } = useComprobante(venta);
+        if (!elemento) {
+            return;
+        }
 
-    if (comprobante === null || !visor) {
-        return (
-            <div className="space-y-5 overflow-y-auto px-6 pt-2 pb-6">
-                <Avisos venta={venta} />
-                <Vuelto venta={venta} />
-                {comprobante && (
-                    <div
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/70 p-4"
-                        aria-live="polite"
-                    >
-                        <div className="min-w-0 space-y-1">
-                            <p className="font-medium">{comprobante.nombre}</p>
-                            <EstadoComprobante
-                                estado={comprobante.estado}
-                                nombre={comprobante.estado_nombre}
-                                tono={comprobante.tono}
-                            />
-                        </div>
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => onVisor(true)}
-                        >
-                            <FileText /> Ver comprobante
-                        </Button>
-                    </div>
-                )}
-                <div className="grid gap-2 sm:grid-cols-2">
-                    <Button
-                        variant="secondary"
-                        size="lg"
-                        className="h-12"
-                        onClick={onImprimirTicket}
-                    >
-                        <Printer /> Imprimir ticket
-                    </Button>
-                    <Button
-                        size="lg"
-                        className="h-12"
-                        onClick={onNuevaVenta}
-                        autoFocus
-                    >
-                        <Plus /> Nueva venta
-                        <kbd className="ml-1 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 font-sans text-xs">
-                            Enter
-                        </kbd>
-                    </Button>
-                </div>
-            </div>
+        const observador = new ResizeObserver(([entrada]) =>
+            setEspacio(Math.floor(entrada.contentRect.width)),
         );
-    }
+        observador.observe(elemento);
+
+        return () => observador.disconnect();
+    }, []);
+
+    useEffect(() => {
+        const hojas = destino.current;
+
+        if (espacio === 0 || !hojas) {
+            return;
+        }
+
+        let vigente = true;
+
+        (async () => {
+            const pdfjs = await cargarPdfjs();
+            const documento = await pdfjs.getDocument({
+                data: new Uint8Array(await archivo.arrayBuffer()),
+            }).promise;
+            const dibujadas: HTMLElement[] = [];
+
+            for (let numero = 1; numero <= documento.numPages; numero++) {
+                const pagina = await documento.getPage(numero);
+                const base = pagina.getViewport({ scale: 1 });
+                const ticket = base.width < 400;
+                // Margen blanco alrededor del texto: el PDF no queda pegado al borde.
+                const margen = ticket ? 20 : 36;
+                const ancho = Math.min(
+                    base.width * PUNTO,
+                    espacio - margen * 2,
+                );
+                const nitidez = window.devicePixelRatio || 1;
+                const vista = pagina.getViewport({
+                    scale: (ancho / base.width) * nitidez,
+                });
+                const lienzo = document.createElement('canvas');
+                lienzo.width = Math.floor(vista.width);
+                lienzo.height = Math.floor(vista.height);
+                lienzo.style.width = `${ancho}px`;
+                lienzo.style.height = `${vista.height / nitidez}px`;
+                lienzo.setAttribute('role', 'img');
+                lienzo.setAttribute(
+                    'aria-label',
+                    `${titulo}, hoja ${numero} de ${documento.numPages}`,
+                );
+                await pagina.render({ canvas: lienzo, viewport: vista })
+                    .promise;
+
+                const hoja = document.createElement('div');
+                hoja.className = 'rounded-xl bg-white shadow-2xl';
+                hoja.style.padding = `${margen}px`;
+                hoja.append(lienzo);
+                dibujadas.push(hoja);
+            }
+
+            await documento.loadingTask.destroy();
+
+            if (vigente) {
+                hojas.replaceChildren(...dibujadas);
+                setListo(archivo);
+            }
+        })().catch(() => {
+            if (vigente) {
+                onError('No se pudo mostrar el PDF en este dispositivo.');
+            }
+        });
+
+        return () => {
+            vigente = false;
+        };
+    }, [archivo, espacio, titulo, onError]);
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3 sm:gap-4 sm:px-6 sm:pb-6 lg:flex-row">
-            <Visor
-                venta={venta}
-                comprobante={comprobante}
-                siguiendo={siguiendo}
-                ocupado={ocupado}
-                completo={completo}
-                onTraer={(accion) => void traer(accion)}
-                onCompleto={onCompleto}
-                onCerrarVista={() => {
-                    onCompleto(false);
-                    onVisor(false);
-                }}
-                onImprimirTicket={onImprimirTicket}
-                onNuevaVenta={onNuevaVenta}
-            />
-            <aside
+        <div ref={marco} className="w-full">
+            <div
+                ref={destino}
                 className={cn(
-                    'order-first scrollbar-none shrink-0 space-y-3 overflow-y-auto max-lg:max-h-[38dvh] lg:order-last lg:w-80',
-                    // A pantalla completa manda el documento.
-                    completo && 'hidden lg:hidden',
+                    'mx-auto flex w-fit flex-col items-center gap-4 transition-opacity duration-300',
+                    listo === archivo ? 'opacity-100' : 'opacity-0',
                 )}
-                aria-label="Resumen de la venta"
-            >
-                <Avisos venta={venta} />
-                <Vuelto venta={venta} compacto />
-                <EstadoSunat
-                    comprobante={comprobante}
-                    fiada={Number(venta.saldo) > 0}
-                    siguiendo={siguiendo}
-                />
-                <Button
-                    variant="secondary"
-                    className="hidden w-full lg:flex"
-                    onClick={onImprimirTicket}
-                >
-                    <Printer /> Imprimir ticket de venta
-                </Button>
-            </aside>
+            />
+            {listo !== archivo && (
+                <Estado icono={null} titulo="Preparando el comprobante…" />
+            )}
         </div>
     );
 }
 
-function Avisos({ venta }: { venta: VentaHecha }) {
-    return venta.repetida ? (
-        <p className="rounded-xl bg-muted/70 p-3 text-sm">
-            Esta venta ya se había registrado en el primer intento. No se cobró
-            dos veces.
-        </p>
-    ) : null;
+/** Imprime el PDF de la API sin abrir otra pestaña. */
+function imprimirPdf(archivo: Blob, alternativa: () => void) {
+    document.getElementById('impresion-pdf')?.remove();
+    const url = URL.createObjectURL(archivo);
+    const marco = document.createElement('iframe');
+    marco.id = 'impresion-pdf';
+    marco.title = 'Impresión del comprobante';
+    marco.style.cssText =
+        'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+    marco.onload = () => {
+        try {
+            marco.contentWindow?.focus();
+            marco.contentWindow?.print();
+        } catch {
+            alternativa();
+        }
+    };
+    marco.src = url;
+    document.body.append(marco);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-function Vuelto({
-    venta,
-    compacto = false,
-}: {
+function formatoGuardado(): Formato {
+    try {
+        return localStorage.getItem(FORMATO) === 'a4' ? 'a4' : 'ticket';
+    } catch {
+        return 'ticket';
+    }
+}
+
+type ResultadoVentaProps = {
     venta: VentaHecha;
-    compacto?: boolean;
-}) {
+    onImprimirTicket: () => void;
+    onNuevaVenta: () => void;
+};
+
+/**
+ * Al terminar: con comprobante electrónico, solo su PDF y sus acciones;
+ * con nota de venta, el vuelto y el ticket.
+ */
+export function ResultadoVenta({
+    venta,
+    onImprimirTicket,
+    onNuevaVenta,
+}: ResultadoVentaProps) {
+    useEffect(() => {
+        if (venta.repetida) {
+            toast.info(
+                'Esta venta ya se había registrado en el primer intento. No se cobró dos veces.',
+            );
+        }
+    }, [venta.repetida]);
+
+    return venta.comprobante ? (
+        <Visor
+            venta={venta}
+            onImprimirTicket={onImprimirTicket}
+            onNuevaVenta={onNuevaVenta}
+        />
+    ) : (
+        <SinComprobante
+            venta={venta}
+            onImprimirTicket={onImprimirTicket}
+            onNuevaVenta={onNuevaVenta}
+        />
+    );
+}
+
+function SinComprobante({
+    venta,
+    onImprimirTicket,
+    onNuevaVenta,
+}: ResultadoVentaProps) {
     const fiada = Number(venta.saldo) > 0;
 
     return (
-        <div
-            className={cn(
-                'flex items-center gap-4 rounded-2xl bg-primary/8 text-center',
-                compacto
-                    ? 'px-4 py-3 text-left lg:flex-col lg:items-center lg:gap-1 lg:py-5 lg:text-center'
-                    : 'flex-col gap-1 px-4 py-6',
-            )}
-        >
-            <span
-                className={cn(
-                    'flex shrink-0 animate-in items-center justify-center rounded-full bg-primary text-primary-foreground duration-300 zoom-in-50',
-                    compacto ? 'size-9 lg:mb-2 lg:size-11' : 'mb-2 size-12',
-                )}
-            >
-                <Check
-                    className={compacto ? 'size-5' : 'size-6'}
-                    strokeWidth={2.5}
-                    aria-hidden="true"
-                />
-            </span>
-            <div className="min-w-0 flex-1 lg:flex-none">
+        <div className="space-y-5 overflow-y-auto px-6 pt-2 pb-6">
+            <div className="flex flex-col items-center gap-1 rounded-2xl bg-primary/8 px-4 py-6 text-center">
+                <span className="mb-2 flex size-12 animate-in items-center justify-center rounded-full bg-primary text-primary-foreground duration-300 zoom-in-50">
+                    <Check
+                        className="size-6"
+                        strokeWidth={2.5}
+                        aria-hidden="true"
+                    />
+                </span>
                 <p className="text-sm text-muted-foreground">
                     {fiada ? 'Queda debiendo' : 'Vuelto'}
                 </p>
-                <p
-                    className={cn(
-                        'font-semibold tracking-tight tabular-nums',
-                        compacto ? 'text-2xl lg:text-4xl' : 'text-5xl',
-                    )}
-                >
+                <p className="text-5xl font-semibold tracking-tight tabular-nums">
                     {formatearSoles(fiada ? venta.saldo : venta.vuelto)}
                 </p>
-                <p className="mt-0.5 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                     Total {formatearSoles(venta.total)}
                     {aCentimos(venta.redondeo) > 0 &&
                         ` · redondeo ${formatearSoles(venta.redondeo)}`}
                 </p>
             </div>
-        </div>
-    );
-}
-
-/** El estado tributario va aparte del comercial: la venta ya está cobrada. */
-function EstadoSunat({
-    comprobante,
-    fiada,
-    siguiendo,
-}: {
-    comprobante: ComprobanteVenta;
-    fiada: boolean;
-    siguiendo: boolean;
-}) {
-    return (
-        <div
-            className="space-y-3 rounded-2xl bg-muted/60 p-4 text-sm"
-            aria-live="polite"
-        >
-            <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="font-medium">{comprobante.nombre}</p>
-                    <p className="text-xs text-muted-foreground">
-                        {[comprobante.modo_envio, comprobante.entorno]
-                            .filter(Boolean)
-                            .join(' · ')}
-                    </p>
-                </div>
-                <ShieldCheck
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                />
-            </div>
-            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
-                <dt className="text-muted-foreground">Venta</dt>
-                <dd className="justify-self-end font-medium">
-                    {fiada ? 'Fiada' : 'Pagada'}
-                </dd>
-                <dt className="text-muted-foreground">SUNAT</dt>
-                <dd className="flex items-center gap-2 justify-self-end">
-                    {siguiendo && (
-                        <Spinner
-                            className="size-3.5 text-muted-foreground"
-                            aria-label="Esperando respuesta"
-                        />
-                    )}
-                    <EstadoComprobante
-                        estado={comprobante.estado}
-                        nombre={comprobante.estado_nombre}
-                        tono={comprobante.tono}
-                    />
-                </dd>
-            </dl>
-            {comprobante.situacion === 'resumen' && (
-                <p className="text-xs text-muted-foreground">
-                    SUNAT la recibe con el resumen diario. Hasta su respuesta
-                    sigue pendiente, aunque el PDF ya vale para el cliente.
-                </p>
-            )}
-            {comprobante.mensaje && (
-                <p
-                    className={cn(
-                        'text-xs',
-                        comprobante.tono === 'peligro'
-                            ? 'text-destructive-foreground'
-                            : 'text-muted-foreground',
-                    )}
+            <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                    variant="secondary"
+                    size="lg"
+                    className="h-12"
+                    onClick={onImprimirTicket}
                 >
-                    {comprobante.codigo && comprobante.codigo !== '0' && (
-                        <span className="font-medium">
-                            Código {comprobante.codigo}:{' '}
-                        </span>
-                    )}
-                    {comprobante.mensaje}
-                </p>
-            )}
-            {comprobante.observaciones.length > 0 && (
-                <div className="space-y-1 rounded-xl bg-aviso/15 p-3 text-xs">
-                    <p className="font-medium text-aviso-foreground">
-                        Observaciones de SUNAT
-                    </p>
-                    <ul className="list-disc space-y-0.5 pl-4">
-                        {comprobante.observaciones.map((nota) => (
-                            <li key={nota}>{nota}</li>
-                        ))}
-                    </ul>
-                </div>
-            )}
+                    <Printer /> Imprimir ticket
+                </Button>
+                <Button
+                    size="lg"
+                    className="h-12"
+                    onClick={onNuevaVenta}
+                    autoFocus
+                >
+                    <Plus /> Nueva venta
+                    <kbd className="ml-1 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 font-sans text-xs">
+                        Enter
+                    </kbd>
+                </Button>
+            </div>
         </div>
     );
 }
 
-type VisorProps = {
-    venta: VentaHecha;
-    comprobante: ComprobanteVenta;
-    siguiendo: boolean;
-    ocupado: 'actualizar' | 'consultar' | null;
-    completo: boolean;
-    onTraer: (accion: 'actualizar' | 'consultar') => void;
-    onCompleto: (completo: boolean) => void;
-    onCerrarVista: () => void;
-    onImprimirTicket: () => void;
-    onNuevaVenta: () => void;
-};
-
-function Visor({
-    venta,
-    comprobante,
-    siguiendo,
-    ocupado,
-    completo,
-    onTraer,
-    onCompleto,
-    onCerrarVista,
-    onImprimirTicket,
-    onNuevaVenta,
-}: VisorProps) {
+function Visor({ venta, onImprimirTicket, onNuevaVenta }: ResultadoVentaProps) {
+    const {
+        comprobante: actual,
+        siguiendo,
+        ocupado,
+        actualizar,
+    } = useComprobante(venta);
+    const comprobante = actual as ComprobanteVenta;
     const [formato, setFormato] = useState<Formato>(formatoGuardado);
-    const [visible, setVisible] = useState<string | null>(null);
     const [bajando, setBajando] = useState<'xml' | 'cdr' | null>(null);
-    const marco = useRef<HTMLIFrameElement>(null);
-    const { pdf, error, cargando, reintentar } = usePdf(
-        comprobante.pdf ? rutaPdf.url(venta.id, { query: { formato } }) : null,
+    const [fallo, setFallo] = useState<string | null>(null);
+    const { pdf, error, reintentar } = usePdf(
+        comprobante.pdf
+            ? rutaPdf.url(venta.id, {
+                  query: formato === 'a4' ? { formato: 'a4' } : {},
+              })
+            : null,
         `${comprobante.numero}${formato === 'ticket' ? '-ticket' : ''}`,
     );
-    const enPagina = muestraPdf();
+    const alFallar = useCallback((mensaje: string) => setFallo(mensaje), []);
 
     const elegirFormato = (nuevo: string) => {
         if (nuevo === 'a4' || nuevo === 'ticket') {
             setFormato(nuevo);
+            setFallo(null);
 
             try {
                 localStorage.setItem(FORMATO, nuevo);
@@ -516,104 +453,56 @@ function Visor({
         }
     };
 
-    const imprimirPdf = () => {
-        const ventana = marco.current?.contentWindow;
-
-        if (!pdf || !enPagina || !ventana) {
-            onImprimirTicket();
-
-            return;
-        }
-
-        try {
-            ventana.focus();
-            ventana.print();
-        } catch {
-            onImprimirTicket();
-        }
-    };
-
+    const problema = error ?? fallo;
     const sinPdf = 'El PDF estará listo cuando la API registre el comprobante.';
-    const listo = pdf !== null && visible === pdf.objeto;
 
     return (
-        <section
-            className="relative isolate flex min-h-64 flex-1 flex-col overflow-hidden rounded-2xl bg-muted/60 lg:min-h-0"
-            aria-label={`Vista previa de ${comprobante.nombre}`}
-        >
-            <ToggleGroup
-                type="single"
-                aria-label="Formato del PDF"
-                value={formato}
-                onValueChange={elegirFormato}
-                className="absolute top-3 left-3 z-10 rounded-lg bg-background/90 p-1 backdrop-blur"
-            >
-                {(
-                    [
-                        ['a4', 'A4'],
-                        ['ticket', 'Ticket'],
-                    ] as const
-                ).map(([valor, texto]) => (
-                    <ToggleGroupItem
-                        key={valor}
-                        value={valor}
-                        className="h-7 rounded-md px-3 text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                    >
-                        {texto}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-                {pdf && enPagina ? (
-                    <iframe
-                        ref={marco}
-                        key={pdf.objeto}
-                        title={`PDF de ${comprobante.nombre}`}
-                        src={`${pdf.objeto}#view=FitH&toolbar=0&navpanes=0`}
-                        onLoad={() => setVisible(pdf.objeto)}
-                        className={cn(
-                            'size-full bg-background transition-opacity duration-300',
-                            listo ? 'opacity-100' : 'opacity-0',
-                        )}
+        <div className="relative flex h-full min-h-0 flex-col">
+            <div className="scrollbar-none flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-4 pt-6 pb-32 sm:pt-10">
+                {pdf && !fallo ? (
+                    <Hojas
+                        key={`${formato}-${pdf.nombre}`}
+                        archivo={pdf.archivo}
+                        titulo={comprobante.nombre}
+                        onError={alFallar}
                     />
-                ) : pdf ? (
-                    <Estado
-                        icono={FileText}
-                        titulo="Tu PDF está listo"
-                        detalle="Este dispositivo no muestra PDF dentro de la página. Descárgalo para verlo o compartirlo."
-                    >
-                        <Button
-                            onClick={() =>
-                                guardarArchivo(pdf.archivo, pdf.nombre)
-                            }
-                        >
-                            <Download /> Descargar PDF
-                        </Button>
-                    </Estado>
-                ) : error ? (
+                ) : problema ? (
                     <Estado
                         icono={FileWarning}
                         titulo="No se pudo mostrar el PDF"
-                        detalle={error}
+                        detalle={problema}
                     >
-                        <Button variant="secondary" onClick={reintentar}>
-                            <RefreshCw /> Reintentar
-                        </Button>
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {pdf && (
+                                <Button
+                                    variant="secondary"
+                                    onClick={() =>
+                                        guardarArchivo(pdf.archivo, pdf.nombre)
+                                    }
+                                >
+                                    <Download /> Descargar PDF
+                                </Button>
+                            )}
+                            <Button
+                                variant="secondary"
+                                onClick={() => {
+                                    setFallo(null);
+                                    reintentar();
+                                }}
+                            >
+                                <RefreshCw /> Reintentar
+                            </Button>
+                        </div>
                     </Estado>
                 ) : comprobante.pdf || siguiendo ? (
                     <Estado
                         icono={null}
                         titulo={
-                            cargando
-                                ? 'Cargando el PDF…'
+                            comprobante.pdf
+                                ? 'Cargando el comprobante…'
                                 : 'Generando el comprobante…'
                         }
-                        detalle={
-                            cargando
-                                ? 'Lo trae la API de facturación.'
-                                : `La API está registrando ${comprobante.nombre}.`
-                        }
+                        detalle={`${comprobante.nombre} · lo genera la API de facturación.`}
                     />
                 ) : (
                     <Estado
@@ -625,18 +514,73 @@ function Visor({
                         }
                     />
                 )}
-                {pdf && enPagina && !listo && (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                        <Spinner className="size-6 text-muted-foreground" />
-                    </div>
-                )}
             </div>
 
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-4 right-4 size-10 rounded-full flotante"
+                        onClick={onNuevaVenta}
+                        aria-label="Cerrar"
+                    >
+                        <X />
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>Cerrar (Esc)</TooltipContent>
+            </Tooltip>
+
+            {/* En el celular la barra no alcanza: el estado flota arriba. */}
+            <EstadoSunat
+                comprobante={comprobante}
+                esperando={siguiendo || ocupado}
+                className="absolute top-4 left-4 max-w-[calc(100%-5rem)] rounded-full flotante p-1.5 sm:hidden"
+            />
             <div
                 role="toolbar"
                 aria-label="Acciones del comprobante"
-                className="absolute bottom-3 left-1/2 z-10 scrollbar-none flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 animate-in items-center gap-0.5 overflow-x-auto rounded-2xl flotante bg-popover/95 p-1.5 backdrop-blur duration-300 fade-in-0 slide-in-from-bottom-4"
+                className="absolute bottom-4 left-1/2 scrollbar-none flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 animate-in items-center gap-1 overflow-x-auto rounded-2xl flotante p-1.5 duration-300 fade-in-0 slide-in-from-bottom-4"
             >
+                <EstadoSunat
+                    comprobante={comprobante}
+                    esperando={siguiendo || ocupado}
+                    className="pr-1 pl-1.5 max-sm:hidden"
+                />
+                <Accion
+                    icono={RefreshCw}
+                    etiqueta={
+                        comprobante.consultable
+                            ? 'Consultar estado ante SUNAT'
+                            : 'Actualizar estado'
+                    }
+                    cargando={ocupado}
+                    onClick={() => void actualizar()}
+                />
+                <Separador />
+                <ToggleGroup
+                    type="single"
+                    aria-label="Tamaño del comprobante"
+                    value={formato}
+                    onValueChange={elegirFormato}
+                    className="shrink-0 rounded-xl bg-muted p-0.5"
+                >
+                    {(
+                        [
+                            ['ticket', '80 mm'],
+                            ['a4', 'A4'],
+                        ] as const
+                    ).map(([valor, texto]) => (
+                        <ToggleGroupItem
+                            key={valor}
+                            value={valor}
+                            className="h-8 rounded-lg px-2.5 text-xs whitespace-nowrap data-[state=on]:bg-background data-[state=on]:shadow-none"
+                        >
+                            {texto}
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+                <Separador />
                 <Accion
                     icono={Download}
                     etiqueta="Descargar PDF"
@@ -663,51 +607,14 @@ function Visor({
                     cargando={bajando === 'cdr'}
                     onClick={() => void bajar('cdr')}
                 />
-                <Separador />
                 <Accion
                     icono={Printer}
-                    etiqueta={
-                        pdf && enPagina
-                            ? 'Imprimir comprobante'
-                            : 'Imprimir ticket'
+                    etiqueta="Imprimir"
+                    onClick={() =>
+                        pdf
+                            ? imprimirPdf(pdf.archivo, onImprimirTicket)
+                            : onImprimirTicket()
                     }
-                    onClick={imprimirPdf}
-                />
-                <Separador />
-                <Accion
-                    icono={ScanSearch}
-                    etiqueta="Consultar estado ante SUNAT"
-                    motivo={
-                        comprobante.consultable
-                            ? null
-                            : comprobante.situacion === 'resumen'
-                              ? 'Se consulta con el resumen diario, en Comprobantes.'
-                              : 'No hay nada que consultar: SUNAT ya dio su respuesta final.'
-                    }
-                    cargando={ocupado === 'consultar'}
-                    onClick={() => onTraer('consultar')}
-                />
-                <Accion
-                    icono={RefreshCw}
-                    etiqueta="Actualizar estado"
-                    cargando={ocupado === 'actualizar'}
-                    onClick={() => onTraer('actualizar')}
-                />
-                <Separador />
-                <Accion
-                    icono={completo ? Minimize2 : Maximize2}
-                    etiqueta={
-                        completo
-                            ? 'Salir de pantalla completa'
-                            : 'Pantalla completa'
-                    }
-                    className="max-sm:hidden"
-                    onClick={() => onCompleto(!completo)}
-                />
-                <Accion
-                    icono={X}
-                    etiqueta="Cerrar la vista previa"
-                    onClick={onCerrarVista}
                 />
                 <Tooltip>
                     <TooltipTrigger asChild>
@@ -724,7 +631,79 @@ function Visor({
                     <TooltipContent>Nueva venta (Enter)</TooltipContent>
                 </Tooltip>
             </div>
-        </section>
+        </div>
+    );
+}
+
+function EstadoSunat({
+    comprobante,
+    esperando,
+    className,
+}: {
+    comprobante: ComprobanteVenta;
+    esperando: boolean;
+    className?: string;
+}) {
+    return (
+        <div
+            className={cn('flex shrink-0 items-center gap-1.5', className)}
+            aria-live="polite"
+        >
+            {esperando && (
+                <Spinner
+                    className="size-3.5 text-muted-foreground"
+                    aria-label="Esperando a SUNAT"
+                />
+            )}
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span tabIndex={0} className="min-w-0 rounded-full">
+                        <EstadoComprobante
+                            estado={comprobante.estado}
+                            nombre={`SUNAT: ${comprobante.estado_nombre}`}
+                            tono={comprobante.tono}
+                            className="h-7 max-w-full truncate px-2.5"
+                        />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-72">
+                    <EstadoDetalle comprobante={comprobante} />
+                </TooltipContent>
+            </Tooltip>
+        </div>
+    );
+}
+
+/** Lo que dijo SUNAT, al pasar sobre el estado. */
+function EstadoDetalle({ comprobante }: { comprobante: ComprobanteVenta }) {
+    return (
+        <div className="space-y-1.5 py-0.5">
+            <p className="font-medium">
+                {comprobante.nombre}
+                <span className="font-normal opacity-80">
+                    {' · '}
+                    {[comprobante.modo_envio, comprobante.entorno]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </span>
+            </p>
+            {comprobante.situacion === 'resumen' && (
+                <p className="opacity-80">
+                    SUNAT la recibe con el resumen diario. Hasta su respuesta
+                    sigue pendiente, aunque el PDF ya vale para el cliente.
+                </p>
+            )}
+            {comprobante.mensaje && (
+                <p className="opacity-80">{comprobante.mensaje}</p>
+            )}
+            {comprobante.observaciones.length > 0 && (
+                <ul className="list-disc pl-4 opacity-80">
+                    {comprobante.observaciones.map((nota) => (
+                        <li key={nota}>{nota}</li>
+                    ))}
+                </ul>
+            )}
+        </div>
     );
 }
 
@@ -732,7 +711,7 @@ function Separador() {
     return (
         <span
             aria-hidden="true"
-            className="mx-1 h-5 w-px shrink-0 bg-foreground/10"
+            className="mx-0.5 h-5 w-px shrink-0 bg-foreground/10"
         />
     );
 }
@@ -743,7 +722,6 @@ function Accion({
     etiqueta,
     motivo = null,
     cargando = false,
-    className,
     onClick,
 }: {
     icono: LucideIcon;
@@ -751,16 +729,13 @@ function Accion({
     /** Por qué no se puede todavía. */
     motivo?: string | null;
     cargando?: boolean;
-    className?: string;
     onClick: () => void;
 }) {
-    const deshabilitada = motivo !== null || cargando;
-
     return (
         <Tooltip>
             <TooltipTrigger asChild>
                 {/* Un botón deshabilitado no recibe el puntero: el aviso va en su envoltura. */}
-                <span className={cn('inline-flex shrink-0', className)}>
+                <span className="inline-flex shrink-0">
                     <Button
                         variant="ghost"
                         size="icon"
@@ -768,7 +743,7 @@ function Accion({
                         aria-label={
                             motivo ? `${etiqueta}: ${motivo}` : etiqueta
                         }
-                        disabled={deshabilitada}
+                        disabled={motivo !== null || cargando}
                         onClick={onClick}
                     >
                         {cargando ? <Spinner /> : <Icono />}
@@ -791,15 +766,15 @@ function Estado({
 }: {
     icono: LucideIcon | null;
     titulo: string;
-    detalle: string;
+    detalle?: string;
     children?: ReactNode;
 }) {
     return (
         <div
-            className="flex max-w-sm animate-in flex-col items-center gap-3 p-6 pb-20 text-center duration-300 fade-in-0"
+            className="mx-auto mt-[18vh] flex max-w-sm animate-in flex-col items-center gap-3 rounded-2xl bg-background p-6 text-center duration-300 fade-in-0"
             role="status"
         >
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-background text-muted-foreground">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
                 {Icono ? (
                     <Icono className="size-6" aria-hidden="true" />
                 ) : (
@@ -808,7 +783,9 @@ function Estado({
             </span>
             <div className="space-y-1">
                 <p className="font-medium">{titulo}</p>
-                <p className="text-sm text-muted-foreground">{detalle}</p>
+                {detalle && (
+                    <p className="text-sm text-muted-foreground">{detalle}</p>
+                )}
             </div>
             {children}
         </div>
