@@ -14,6 +14,7 @@ use App\Support\Respaldo\Respaldo;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
@@ -25,6 +26,9 @@ use Illuminate\Support\Str;
 class RevisarSistemaCommand extends Command
 {
     private const int HORAS_SIN_RESPALDO = 30;
+
+    /** Las de las cuentas de prueba y las primeras que se prueban para entrar. */
+    private const array CONTRASENAS_CONOCIDAS = ['password', '12345678', '123456789', 'admin123', 'bodega123', 'qwerty123'];
 
     private int $fallas = 0;
 
@@ -67,6 +71,9 @@ class RevisarSistemaCommand extends Command
         $this->comprobar(config()->boolean('session.encrypt'), 'Las sesiones se guardan cifradas', 'Pon SESSION_ENCRYPT=true: las sesiones se guardan en la base de datos.', grave: false);
         $this->comprobar(config('logging.channels.'.config('logging.default').'.level', 'debug') !== 'debug', 'El registro no guarda detalles de depuración', 'Pon LOG_LEVEL=warning.', grave: false);
 
+        $correo = config()->string('mail.default');
+        $this->comprobar(! in_array($correo, ['log', 'array'], true), 'Los correos salen', "MAIL_MAILER={$correo}: no salen los comprobantes por correo ni la recuperación de contraseña. Configura MAIL_*.", grave: false);
+        $this->comprobar(config('mail.from.address') !== 'hello@example.com', 'El remitente de los correos es tuyo', 'MAIL_FROM_ADDRESS sigue con el ejemplo: pon un correo de la bodega.', grave: false);
         $this->comprobar(is_file(public_path('build/manifest.json')), 'Pantallas compiladas', 'Falta compilar las pantallas: npm ci && npm run build.');
         $this->comprobar(app()->configurationIsCached(), 'Configuración en caché', 'Ejecuta php artisan optimize después de cada actualización.', grave: false);
         $this->comprobar(! config()->boolean('inertia.ssr.enabled'), 'Sin servidor de renderizado aparte', 'Pon INERTIA_SSR_ENABLED=false: no hace falta y sería un proceso más que vigilar.', grave: false);
@@ -151,6 +158,13 @@ class RevisarSistemaCommand extends Command
 
         $this->comprobar($administradores->isNotEmpty(), 'Hay administradores activos', 'No hay ningún administrador activo. Crea uno con php artisan seguridad:crear-admin.');
         $this->comprobar($sinDosPasos === [], 'Los administradores usan verificación en dos pasos', 'Sin verificación en dos pasos: '.implode(', ', $sinDosPasos).'. Actívala en su perfil, Seguridad.', grave: false);
+
+        $activos = User::query()->where('activo', true)->get();
+        $dePrueba = $activos->filter(fn (User $usuario): bool => Str::endsWith(Str::lower($usuario->email), ['@bodega.test', '@example.com', '.test']))->pluck('email')->all();
+        $conocidas = $activos->filter(fn (User $usuario): bool => collect(self::CONTRASENAS_CONOCIDAS)->contains(fn (string $clave): bool => Hash::check($clave, $usuario->password)))->pluck('email')->all();
+
+        $this->comprobar($dePrueba === [], 'No quedan cuentas de prueba', 'Cuentas de prueba activas: '.implode(', ', $dePrueba).'. Desactívalas en Administración, Usuarios.');
+        $this->comprobar($conocidas === [], 'Ninguna cuenta usa una contraseña conocida', 'Con una contraseña fácil de adivinar: '.implode(', ', $conocidas).'. Cámbiala desde su perfil o en Administración, Usuarios.');
     }
 
     private function titulo(string $texto): void

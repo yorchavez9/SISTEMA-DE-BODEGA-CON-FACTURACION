@@ -49,4 +49,29 @@ class RevisarSistemaTest extends TestCase
         ConexionFacturacion::query()->update(['entorno' => Entorno::Produccion]);
         $this->artisan('sistema:revisar')->expectsOutputToContain('Principal no tiene serie de boleta ni de factura en production.')->assertFailed();
     }
+
+    public function test_avisa_de_cuentas_de_prueba_contrasenas_conocidas_y_correo_sin_configurar(): void
+    {
+        config(['mail.default' => 'log']);
+        $prueba = $this->usuarioConRol(RolBase::Cajero);
+        $prueba->update(['email' => 'cajero@bodega.test', 'password' => 'ClaveLarga-2026']);
+        $facil = $this->usuarioConRol(RolBase::Administrador);
+        $facil->update(['email' => 'rosa@bodegarosita.pe', 'password' => 'password']);
+        $bien = $this->usuarioConRol(RolBase::Cajero);
+        $bien->update(['email' => 'juan@bodegarosita.pe', 'password' => 'OtraClave-Segura-9']);
+
+        $this->artisan('sistema:revisar')
+            ->expectsOutputToContain('Cuentas de prueba activas: cajero@bodega.test.')
+            ->expectsOutputToContain('Con una contraseña fácil de adivinar: rosa@bodegarosita.pe.')
+            ->expectsOutputToContain('MAIL_MAILER=log')
+            ->assertFailed();
+
+        // Desactivadas ya no cuentan.
+        $prueba->forceFill(['activo' => false])->save();
+        $facil->update(['password' => 'Nueva-Clave-Larga-7']);
+        $this->artisan('sistema:revisar')
+            ->expectsOutputToContain('No quedan cuentas de prueba')
+            ->expectsOutputToContain('Ninguna cuenta usa una contraseña conocida')
+            ->assertFailed();
+    }
 }

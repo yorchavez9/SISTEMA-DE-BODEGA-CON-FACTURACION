@@ -140,8 +140,12 @@ empresa; después ese menú lleva directo a ella):
 7. **Datos iniciales:** productos, stock y deudas desde Excel (Productos y
    Clientes, *Cargar desde Excel*). Empieza con 5 o 10 filas.
 8. **Seguridad:** verificación en dos pasos de los administradores (perfil,
-   Seguridad).
-9. `php artisan sistema:revisar` sin nada por corregir.
+   Seguridad). Nunca ejecutes `UsuariosDePruebaSeeder` en producción; si
+   alguna cuenta de prueba quedó, desactívala, y que nadie use una
+   contraseña conocida como «password». **Correo:** `MAIL_*` con un remitente
+   de la bodega, o no salen los comprobantes ni la recuperación de contraseña.
+9. `php artisan sistema:revisar` sin nada por corregir: también avisa de
+   cuentas de prueba, contraseñas conocidas y correo sin configurar.
 10. Prueba la impresora de tickets (58 u 80 mm, en Configuración › Tickets) y
     el lector de códigos en cada caja.
 11. Abre caja, vende, emite la primera boleta real, comprueba en Comprobantes
