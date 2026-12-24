@@ -154,3 +154,20 @@ empresa; después ese menú lleva directo a ella):
 - `php artisan cola:estado` y `php artisan inventario:verificar` se pueden ejecutar a mano.
 - Errores: `storage/logs/laravel.log`. Cuando algo falla, la pantalla de error muestra un código de referencia: búscalo en ese archivo.
 - Copias: ver `docs/RESPALDOS.md`. Restaura una de prueba cada pocos meses.
+
+## Impresión directa del ticket (computadora de la caja)
+
+El navegador siempre muestra su ventana de impresión, salvo que se abra con
+`--kiosk-printing`: entonces imprime en la impresora predeterminada sin
+preguntar. No se instala nada. Los pasos, con la ubicación lista para copiar,
+están en **Configuración → Tickets → Imprimir sin preguntar**:
+
+1. Impresora térmica como predeterminada en Windows.
+2. Acceso directo con `"…\chrome.exe" --kiosk-printing --app=https://tu-dominio/vender`
+   (o `msedge.exe`).
+3. Cerrar el navegador antes de abrirlo desde el acceso directo; si ya está
+   abierto, la opción no se toma.
+4. Activar «Imprimir al terminar cada venta».
+
+El cajón de dinero se abre desde el controlador de la impresora (opción
+«Cash drawer» o «Cajón» del fabricante).

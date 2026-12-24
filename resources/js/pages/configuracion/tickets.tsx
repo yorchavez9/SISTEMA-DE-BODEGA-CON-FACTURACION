@@ -1,6 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { FormularioAjustes } from '@/components/ajustes/formulario-ajustes';
 import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
+import { ImpresionDirecta } from '@/components/ajustes/impresion-directa';
 import { Segmentado } from '@/components/ajustes/segmentado';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -134,6 +135,9 @@ export default function Tickets({ impresion, predeterminada }: Props) {
                 <div className="flex justify-center panel p-6 xl:sticky xl:top-20 xl:w-80">
                     <VistaTicket ancho={data.ancho_mm} mensaje={data.mensaje} />
                 </div>
+            </div>
+            <div className="mt-10 xl:max-w-[calc(100%-22.5rem)]">
+                <ImpresionDirecta />
             </div>
         </>
     );
