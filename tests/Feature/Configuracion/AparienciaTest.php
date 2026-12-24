@@ -87,8 +87,8 @@ class AparienciaTest extends TestCase
         $this->post('/configuracion/apariencia/logo', ['imagen' => UploadedFile::fake()->image('enorme.png', 6001, 40)])->assertSessionHasErrors('imagen');
         $this->post('/configuracion/apariencia/logo', ['imagen' => UploadedFile::fake()->image('pesado.png', 64, 64)->size(10241)])->assertSessionHasErrors('imagen');
         $this->post('/configuracion/apariencia/logo', ['imagen' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf')])->assertSessionHasErrors('imagen');
-        $this->post('/configuracion/apariencia/icono', ['imagen' => UploadedFile::fake()->image('icono.jpg', 32, 32)])->assertSessionHasErrors('imagen');
-        $this->post('/configuracion/apariencia/icono', ['imagen' => UploadedFile::fake()->image('icono.png', 32, 32)->size(300)])->assertSessionHasErrors('imagen');
+        $this->post('/configuracion/apariencia/icono', ['imagen' => UploadedFile::fake()->image('icono.gif', 32, 32)])->assertSessionHasErrors('imagen');
+        $this->post('/configuracion/apariencia/icono', ['imagen' => UploadedFile::fake()->image('icono.png', 32, 32)->size(10241)])->assertSessionHasErrors('imagen');
         $this->post('/configuracion/apariencia/otro', ['imagen' => UploadedFile::fake()->image('x.png', 32, 32)])->assertNotFound();
 
         $this->assertNull(Configuracion::marca()['logo']);
@@ -110,6 +110,19 @@ class AparienciaTest extends TestCase
         $this->assertSame(IMAGETYPE_PNG, $tipo);
         $this->assertSame([512, 384], [$ancho, $alto]);
         $this->assertLessThanOrEqual(1024 * 1024, filesize($guardado));
+    }
+
+    public function test_un_icono_pesado_queda_cuadrado_y_liviano(): void
+    {
+        $this->post('/configuracion/apariencia/icono', ['imagen' => $this->imagenConRuido(1600, 1200)])->assertSessionHasNoErrors();
+
+        $ruta = (string) Configuracion::marca()['icono'];
+        $guardado = Storage::disk('local')->path($ruta);
+        [$ancho, $alto, $tipo] = (array) getimagesize($guardado);
+
+        $this->assertSame(IMAGETYPE_PNG, $tipo);
+        $this->assertSame([128, 128], [$ancho, $alto]);
+        $this->assertLessThanOrEqual(256 * 1024, filesize($guardado));
     }
 
     public function test_el_logo_de_la_empresa_tambien_se_optimiza(): void

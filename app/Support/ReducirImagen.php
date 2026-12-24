@@ -18,7 +18,8 @@ final class ReducirImagen
     /** Por debajo de este lado ya no se reduce más para ganar peso. */
     private const int LADO_MINIMO = 256;
 
-    public static function aPng(UploadedFile $archivo, int $lado, string $campo = 'imagen'): UploadedFile
+    /** Con `cuadrado`, la imagen se centra en un lienzo cuadrado y transparente (para íconos). */
+    public static function aPng(UploadedFile $archivo, int $lado, string $campo = 'imagen', bool $cuadrado = false): UploadedFile
     {
         $original = @imagecreatefromstring((string) file_get_contents($archivo->getRealPath()));
 
@@ -27,7 +28,7 @@ final class ReducirImagen
         }
 
         do {
-            $contenido = self::png($original, $lado);
+            $contenido = self::png($original, $lado, $cuadrado);
             $lado = (int) floor($lado * 0.75);
         } while (strlen($contenido) > self::PESO_MAXIMO && $lado >= self::LADO_MINIMO);
 
@@ -44,19 +45,21 @@ final class ReducirImagen
         return new UploadedFile($ruta, $nombre.'.png', 'image/png', test: true);
     }
 
-    private static function png(\GdImage $original, int $lado): string
+    private static function png(\GdImage $original, int $lado, bool $cuadrado): string
     {
         $ancho = imagesx($original);
         $alto = imagesy($original);
         $escala = min(1, $lado / max($ancho, $alto));
         $nuevoAncho = max(1, (int) round($ancho * $escala));
         $nuevoAlto = max(1, (int) round($alto * $escala));
+        $lienzoAncho = $cuadrado ? max($nuevoAncho, $nuevoAlto) : $nuevoAncho;
+        $lienzoAlto = $cuadrado ? $lienzoAncho : $nuevoAlto;
 
-        $reducida = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
+        $reducida = imagecreatetruecolor($lienzoAncho, $lienzoAlto);
         imagealphablending($reducida, false);
         imagesavealpha($reducida, true);
         imagefill($reducida, 0, 0, (int) imagecolorallocatealpha($reducida, 0, 0, 0, 127));
-        imagecopyresampled($reducida, $original, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
+        imagecopyresampled($reducida, $original, intdiv($lienzoAncho - $nuevoAncho, 2), intdiv($lienzoAlto - $nuevoAlto, 2), 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
 
         ob_start();
         imagepng($reducida, null, 9);

@@ -43,8 +43,8 @@ const imagenes: Record<
     },
     icono: {
         titulo: 'Ícono de la pestaña',
-        accept: 'image/png,image/x-icon,image/vnd.microsoft.icon,.ico',
-        ayuda: 'PNG o ICO de hasta 256 KB, cuadrado. Se ve a 16 píxeles: usa una figura simple, sin texto fino.',
+        accept: 'image/png,image/jpeg,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico',
+        ayuda: 'PNG, JPG o WEBP de hasta 10 MB (se optimiza al subirlo) o ICO de hasta 256 KB. Se ve a 16 píxeles: usa una figura simple, sin texto fino.',
         quitar: 'La pestaña del navegador volverá a mostrar el ícono original.',
     },
 };
