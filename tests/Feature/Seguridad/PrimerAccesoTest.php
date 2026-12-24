@@ -4,6 +4,8 @@ namespace Tests\Feature\Seguridad;
 
 use App\Models\User;
 use App\Modules\Seguridad\Enums\RolBase;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\UsuariosDePruebaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -24,6 +26,33 @@ class PrimerAccesoTest extends TestCase
 
         $this->get('/login')->assertRedirect('/registro');
         $this->get('/registro')->assertInertia(fn (AssertableInertia $pagina) => $pagina->component('auth/registro')->has('requisitos'));
+    }
+
+    public function test_una_instalacion_nueva_empieza_por_el_registro_del_administrador(): void
+    {
+        // Incluso en desarrollo: db:seed ya no crea usuarios de prueba.
+        $this->seed(DatabaseSeeder::class);
+        $this->assertDatabaseCount('users', 0);
+        $this->get('/login')->assertRedirect('/registro');
+
+        $this->post('/registro', $this->datos())->assertRedirect('/dashboard');
+        $this->post('/logout');
+
+        $this->get('/registro')->assertRedirect('/login');
+        $this->post('/registro', [...$this->datos(), 'email' => 'otro@bodega.pe'])->assertForbidden();
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_los_usuarios_de_prueba_solo_se_crean_si_se_piden_y_en_desarrollo(): void
+    {
+        $this->app['env'] = 'production';
+        $this->artisan('db:seed', ['--class' => UsuariosDePruebaSeeder::class, '--force' => true])->assertSuccessful();
+        $this->assertDatabaseCount('users', 0);
+
+        $this->app['env'] = 'local';
+        $this->seed(UsuariosDePruebaSeeder::class);
+        $this->assertTrue(User::query()->where('email', 'admin@bodega.test')->sole()->hasRole(RolBase::Administrador->value));
+        $this->get('/registro')->assertRedirect('/login');
     }
 
     public function test_el_primer_registro_crea_al_administrador_y_entra(): void

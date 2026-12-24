@@ -98,24 +98,26 @@ Este comando hace todo lo siguiente, en orden:
 
 > **Importante:** no pierdas ni cambies `APP_KEY` una vez instalado. Con ella se cifran las credenciales guardadas; si cambia, habrá que volver a ingresarlas.
 
-### 2.5 Crear los usuarios
+### 2.5 Crear el administrador principal
 
-Para desarrollo, crea los usuarios de prueba:
+La primera vez que se abre el sistema, sin ningún usuario, aparece **Bienvenido**: quien se registra ahí queda como administrador principal y el registro se cierra para siempre. Las demás cuentas las crea el administrador en **Administración → Usuarios**.
+
+También se puede crear desde la consola:
 
 ```bash
-php artisan db:seed
+php artisan seguridad:crear-admin
+```
+
+Solo para desarrollo, si prefieres saltarte el registro, hay usuarios de prueba (`APP_ENV=local`):
+
+```bash
+php artisan db:seed --class=UsuariosDePruebaSeeder
 ```
 
 | Usuario              | Contraseña | Rol           |
 | -------------------- | ---------- | ------------- |
 | `admin@bodega.test`  | `password` | Administrador |
 | `cajero@bodega.test` | `password` | Cajero        |
-
-Estos usuarios solo se crean con `APP_ENV=local`. Sin `db:seed`, al abrir el sistema sin ningún usuario aparece **Bienvenido**: quien se registra ahí queda como administrador principal y el registro se cierra. También se puede crear desde la consola:
-
-```bash
-php artisan seguridad:crear-admin
-```
 
 ### 2.6 Datos de demostración (opcional)
 
