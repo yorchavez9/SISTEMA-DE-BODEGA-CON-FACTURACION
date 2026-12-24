@@ -6,7 +6,7 @@ export function Diferencia({ monto }: { monto: string }) {
     const valor = Number(monto);
 
     if (valor === 0) {
-        return <Badge variant="outline">Cuadra</Badge>;
+        return <Badge>Cuadra</Badge>;
     }
 
     return (

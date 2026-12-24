@@ -74,7 +74,7 @@ export default function Empresas({ empresas }: { empresas: Fila[] }) {
                         <span className="block truncate font-medium">
                             {fila.nombre}
                         </span>
-                        <span className="block text-sm text-muted-foreground tabular-nums">
+                        <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground tabular-nums">
                             {fila.ruc ? `RUC ${fila.ruc}` : 'Sin RUC'}
                         </span>
                     </span>

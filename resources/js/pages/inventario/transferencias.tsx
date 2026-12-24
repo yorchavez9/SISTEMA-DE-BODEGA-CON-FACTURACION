@@ -47,7 +47,7 @@ const columnasDetalle: Columna<Detalle>[] = [
             <>
                 {fila.producto}
                 {fila.motivo_diferencia && (
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.motivo_diferencia}
                     </span>
                 )}
@@ -90,7 +90,7 @@ export default function Transferencias({ transferencias, destinos }: Props) {
             celda: (fila) => (
                 <>
                     {formatearFecha(fila.fecha)}
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         N.º {fila.id} · {fila.envia}
                     </span>
                 </>

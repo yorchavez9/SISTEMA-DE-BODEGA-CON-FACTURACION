@@ -107,7 +107,7 @@ const columnasDetalle: Columna<Detalle>[] = [
         celda: (fila) => (
             <>
                 {fila.descripcion}
-                <span className="block text-sm text-muted-foreground">
+                <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                     {formatearCantidad(fila.cantidad)} × {fila.presentacion} a{' '}
                     {formatearSoles(fila.precio_unitario)}
                     {Number(fila.descuento) > 0 &&
@@ -186,7 +186,7 @@ export function DetalleVenta({
             celda: (fila) => (
                 <span className="whitespace-normal">
                     {fila.titulo}
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.detalle}
                     </span>
                 </span>

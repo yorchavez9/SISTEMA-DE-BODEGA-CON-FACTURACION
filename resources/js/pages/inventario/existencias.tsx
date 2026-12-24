@@ -85,7 +85,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
             celda: (fila) => (
                 <>
                     <span className="font-medium">{fila.nombre}</span>
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.codigo_interno}
                         {!fila.activo && ' · Inactivo'}
                     </span>
@@ -105,7 +105,7 @@ export default function Existencias({ existencias, filtros, resumen }: Props) {
             celda: (fila) => (
                 <>
                     {formatearCantidad(fila.cantidad)}
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.unidad}
                     </span>
                     {fila.nivel !== 'normal' && (

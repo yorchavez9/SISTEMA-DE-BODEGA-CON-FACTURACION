@@ -43,7 +43,7 @@ const columnas: Columna<Movimiento>[] = [
         celda: (fila) => (
             <span className="whitespace-normal">
                 {fila.concepto}
-                <span className="block text-sm text-muted-foreground">
+                <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                     {fila.tipo} · {formatearFecha(fila.fecha)} · {fila.usuario}
                 </span>
             </span>

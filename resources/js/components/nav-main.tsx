@@ -68,8 +68,12 @@ function leerAbiertos(): string[] {
 }
 
 /** Activo: solo el texto y el ícono en el color principal, sin fondo. */
+/*
+ * Lo que no está elegido queda un paso atrás; lo elegido lleva una superficie
+ * suave, el texto pleno y el icono del color de acento.
+ */
 const activo =
-    'data-[active=true]:bg-transparent data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:hover:bg-transparent data-[active=true]:hover:text-primary data-[active=true]:[&_svg]:text-primary';
+    'text-foreground/70 hover:text-foreground [&_svg]:text-foreground/55 hover:[&_svg]:text-foreground/80 data-[active=true]:bg-foreground/7 data-[active=true]:text-foreground data-[active=true]:hover:bg-foreground/9 data-[active=true]:[&_svg]:text-primary';
 
 /** Navegación por secciones; los módulos se despliegan en submenús. */
 export function NavMain({ secciones }: { secciones: Seccion[] }) {
@@ -187,7 +191,7 @@ export function NavMain({ secciones }: { secciones: Seccion[] }) {
                             key={enlace.titulo}
                             asChild
                             data-active={esActual(enlace)}
-                            className="cursor-pointer data-[active=true]:bg-transparent data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&_svg]:text-primary"
+                            className="cursor-pointer data-[active=true]:bg-foreground/7 data-[active=true]:[&_svg]:text-primary"
                         >
                             <Link href={enlace.href} prefetch>
                                 <enlace.icono />
@@ -215,11 +219,11 @@ export function NavMain({ secciones }: { secciones: Seccion[] }) {
                     <CollapsibleTrigger asChild>
                         <SidebarMenuButton
                             data-contiene={contiene}
-                            className="data-[contiene=true]:font-medium data-[contiene=true]:[&>svg:first-child]:text-primary"
+                            className="text-foreground/70 hover:text-foreground data-[contiene=true]:text-foreground [&>svg:first-child]:text-foreground/55 data-[contiene=true]:[&>svg:first-child]:text-primary"
                         >
                             <modulo.icono />
                             <span>{modulo.titulo}</span>
-                            <ChevronRight className="ml-auto text-muted-foreground transition-transform duration-200 ease-out group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none" />
+                            <ChevronRight className="ml-auto size-3.5! text-muted-foreground/70 transition-transform duration-200 ease-out group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none" />
                         </SidebarMenuButton>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none">
@@ -252,7 +256,7 @@ export function NavMain({ secciones }: { secciones: Seccion[] }) {
         <div ref={lista} className="flex flex-col">
             {secciones.map((seccion) => (
                 <SidebarGroup key={seccion.titulo} className="py-1">
-                    <SidebarGroupLabel className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                    <SidebarGroupLabel className="h-7 text-[11px] font-medium tracking-[0.08em] text-muted-foreground/70 uppercase">
                         {seccion.titulo}
                     </SidebarGroupLabel>
                     <SidebarMenu className="gap-0.5">

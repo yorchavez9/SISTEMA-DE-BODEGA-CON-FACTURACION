@@ -44,7 +44,7 @@ export function Modal({
         <Dialog open={abierto} onOpenChange={(abrir) => !abrir && onCerrar()}>
             <DialogContent
                 className={cn(
-                    'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0',
+                    'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 max-sm:max-h-[92dvh] max-sm:rounded-b-none',
                     amplio ? 'sm:max-w-3xl' : 'sm:max-w-xl',
                     desnudo &&
                         'h-dvh max-h-dvh w-screen max-w-none rounded-none bg-transparent shadow-none sm:max-w-none [&>[data-slot=dialog-cerrar]]:hidden',
@@ -101,7 +101,7 @@ export function Formulario({
             <div className="relative min-h-0 space-y-5 overflow-y-auto px-6 py-5">
                 {children}
             </div>
-            <div className="flex shrink-0 justify-end gap-2 px-6 pt-2 pb-6">
+            <div className="flex shrink-0 justify-end gap-2 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-sm:[&>*]:flex-1">
                 <DialogClose asChild>
                     <Button type="button" variant="outline">
                         Cancelar

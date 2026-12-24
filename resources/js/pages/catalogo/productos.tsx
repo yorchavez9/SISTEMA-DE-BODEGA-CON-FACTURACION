@@ -88,7 +88,7 @@ export default function Productos({ productos, filtros, ...opciones }: Props) {
                     )}
                     <div className="min-w-0">
                         <span className="font-medium">{fila.nombre}</span>
-                        <span className="block text-sm text-muted-foreground">
+                        <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                             {[fila.codigo_interno, fila.marca]
                                 .filter(Boolean)
                                 .join(' · ')}

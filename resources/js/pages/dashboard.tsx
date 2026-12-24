@@ -296,7 +296,7 @@ function Ritmo({ panel }: { panel: Panel }) {
                         className={cn(
                             'rounded-xl bg-background/70 p-3 transition-colors',
                             panel.filtros.periodo === clave &&
-                                'bg-primary/12 text-primary-texto',
+                                'bg-foreground/8',
                         )}
                     >
                         <p className="text-xs text-muted-foreground">

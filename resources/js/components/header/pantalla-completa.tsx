@@ -40,7 +40,7 @@ export function PantallaCompleta() {
         <Button
             variant="ghost"
             size="icon"
-            className="shrink-0"
+            className="hidden shrink-0 sm:inline-flex"
             onClick={alternar}
             aria-label={etiqueta}
             aria-pressed={activa}

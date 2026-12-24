@@ -160,7 +160,7 @@ export default function PedidoSugerido({
                 <>
                     {formatearCantidad(fila.stock)}
                     {Number(fila.minimo) > 0 && (
-                        <span className="block text-sm text-muted-foreground">
+                        <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                             mín. {formatearCantidad(fila.minimo)}
                         </span>
                     )}
@@ -204,7 +204,7 @@ export default function PedidoSugerido({
                         {cantidadAPedir(fila)}
                     </span>
                     {fila.paquetes !== null && (
-                        <span className="block text-sm text-muted-foreground">
+                        <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                             {formatearCantidad(fila.pedir)} {fila.unidad}
                         </span>
                     )}
@@ -224,7 +224,7 @@ export default function PedidoSugerido({
                           fila.importe !== null ? (
                               <>
                                   {formatearSoles(fila.importe)}
-                                  <span className="block text-sm text-muted-foreground">
+                                  <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                                       {formatearSoles(fila.costo ?? 0)} c/u
                                   </span>
                               </>

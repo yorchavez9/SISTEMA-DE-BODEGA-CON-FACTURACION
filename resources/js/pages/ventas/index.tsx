@@ -38,7 +38,7 @@ import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
 
 const ESTADOS = {
     pagada: { texto: 'Pagada', variante: 'default' },
-    fiada: { texto: 'Fiada', variante: 'outline' },
+    fiada: { texto: 'Fiada', variante: 'aviso' },
     devuelta_parcial: { texto: 'Devuelta en parte', variante: 'secondary' },
     devuelta: { texto: 'Devuelta', variante: 'secondary' },
     anulada: { texto: 'Anulada', variante: 'secondary' },
@@ -79,7 +79,7 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
             celda: (fila) => (
                 <>
                     <span className="font-medium">{fila.nombre}</span>
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {formatearFecha(fila.fecha)} · {fila.usuario}
                     </span>
                 </>
@@ -91,7 +91,7 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
             celda: (fila) => (
                 <>
                     {fila.cliente ?? 'Sin cliente'}
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.comprobante?.nombre ??
                             (fila.sin_emitir
                                 ? `${fila.documento} sin emitir`

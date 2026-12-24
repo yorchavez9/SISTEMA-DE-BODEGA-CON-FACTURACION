@@ -128,7 +128,7 @@ export function ElegirCliente({
                             </span>
                             <span className="min-w-0 flex-1">
                                 {cliente.nombre}
-                                <span className="block text-sm text-muted-foreground">
+                                <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                                     {cliente.num_doc
                                         ? `${cliente.tipo_nombre} ${cliente.num_doc}`
                                         : 'Sin documento'}

@@ -179,14 +179,14 @@ function MenuLateral({ grupos }: { grupos: Secciones }) {
                                         seccion.actual ? 'page' : undefined
                                     }
                                     className={cn(
-                                        'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:foco-interno',
+                                        'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground/70 transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:foco-interno',
                                         seccion.actual &&
-                                            'font-medium text-primary-texto hover:text-primary-texto',
+                                            'bg-foreground/7 text-foreground hover:bg-foreground/9',
                                     )}
                                 >
                                     <seccion.icono
                                         className={cn(
-                                            'size-4 shrink-0',
+                                            'size-4 shrink-0 text-foreground/55',
                                             seccion.actual && 'text-primary',
                                         )}
                                         aria-hidden="true"
@@ -263,9 +263,9 @@ export default function ConfiguracionLayout({ children }: PropsWithChildren) {
 
     return (
         <ProteccionCambios>
-            <div className="p-4 md:p-6">
-                <div className="mb-6 space-y-0.5 lg:mb-8">
-                    <h1 className="text-xl font-semibold tracking-tight">
+            <div className="mx-auto w-full max-w-screen-2xl p-4 md:p-6">
+                <div className="mb-6 space-y-1 lg:mb-8">
+                    <h1 className="text-xl font-bold tracking-tight md:text-2xl">
                         Configuración
                     </h1>
                     <p className="text-sm text-muted-foreground">

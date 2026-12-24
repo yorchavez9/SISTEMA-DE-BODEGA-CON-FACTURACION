@@ -3,21 +3,13 @@ import { cn } from '@/lib/utils';
 
 export type TonoEstado = 'exito' | 'aviso' | 'peligro' | 'info' | 'neutro';
 
-const TONOS: Record<TonoEstado, string> = {
-    exito: 'bg-exito/15 text-exito-foreground',
-    aviso: 'bg-aviso/20 text-aviso-foreground',
-    peligro: 'bg-destructive/12 text-destructive-foreground',
-    info: 'bg-info/15 text-info-foreground',
-    neutro: 'bg-muted text-muted-foreground',
-};
-
-const PUNTOS: Record<TonoEstado, string> = {
-    exito: 'bg-exito',
-    aviso: 'bg-aviso',
-    peligro: 'bg-destructive',
-    info: 'bg-info animate-pulse',
-    neutro: 'bg-muted-foreground/60',
-};
+const VARIANTES = {
+    exito: 'exito',
+    aviso: 'aviso',
+    peligro: 'destructive',
+    info: 'info',
+    neutro: 'neutro',
+} as const;
 
 /** Tono por defecto cuando el servidor no lo envía. */
 function deEstado(estado: string): TonoEstado {
@@ -50,17 +42,12 @@ export function EstadoComprobante({
 
     return (
         <Badge
-            variant="outline"
+            variant={VARIANTES[elegido]}
             className={cn(
-                'gap-1.5 border-transparent font-medium',
-                TONOS[elegido],
+                elegido === 'info' && 'before:animate-pulse',
                 className,
             )}
         >
-            <span
-                aria-hidden="true"
-                className={cn('size-1.5 rounded-full', PUNTOS[elegido])}
-            />
             {nombre}
         </Badge>
     );

@@ -42,7 +42,7 @@ const columnasDeuda: Columna<Deuda>[] = [
         celda: (fila) => (
             <>
                 {fila.nombre}
-                <span className="block text-sm text-muted-foreground">
+                <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                     {fila.sucursal} · {formatearFecha(fila.fecha)}
                 </span>
             </>
@@ -188,7 +188,7 @@ export default function Fiados({
                 <>
                     <span className="font-medium">{fila.nombre}</span>
                     {fila.telefono && (
-                        <span className="block text-sm text-muted-foreground">
+                        <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                             {fila.telefono}
                         </span>
                     )}

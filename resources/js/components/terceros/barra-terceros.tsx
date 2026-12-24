@@ -42,7 +42,7 @@ export function Identidad({ nombre, tipo_nombre, num_doc }: Identificado) {
     return (
         <>
             <span className="font-medium">{nombre}</span>
-            <span className="block text-sm text-muted-foreground">
+            <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                 {num_doc ? `${tipo_nombre} ${num_doc}` : 'Sin documento'}
             </span>
         </>

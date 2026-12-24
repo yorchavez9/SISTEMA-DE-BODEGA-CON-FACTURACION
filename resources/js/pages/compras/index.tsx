@@ -80,7 +80,7 @@ export default function Compras({
             celda: (fila) => (
                 <>
                     <span className="font-medium">{fila.proveedor}</span>
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.documento} · {formatearDia(fila.fecha)}
                     </span>
                     {fila.sunat && (
@@ -107,7 +107,7 @@ export default function Compras({
                         {ESTADOS[fila.estado].texto}
                     </Badge>
                     {fila.vence_el && Number(fila.saldo) > 0 && (
-                        <span className="block text-sm text-muted-foreground">
+                        <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                             Vence {formatearDia(fila.vence_el)}
                         </span>
                     )}

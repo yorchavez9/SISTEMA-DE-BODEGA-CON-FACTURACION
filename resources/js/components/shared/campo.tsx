@@ -17,7 +17,9 @@ export function Campo({ id, etiqueta, error, ayuda, children }: CampoProps) {
             <Label htmlFor={id}>{etiqueta}</Label>
             {children}
             {ayuda && !error && (
-                <p className="text-sm text-muted-foreground">{ayuda}</p>
+                <p className="-mt-0.5 text-[13px] leading-snug text-muted-foreground">
+                    {ayuda}
+                </p>
             )}
             <InputError message={error} />
         </div>

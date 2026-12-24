@@ -20,7 +20,7 @@ export function SelectorSucursal() {
 
     if (disponibles.length < 2) {
         return (
-            <p className="ml-auto flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+            <p className="ml-auto hidden min-w-0 items-center gap-2 text-sm text-muted-foreground sm:flex">
                 <Store className="size-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                     {disponibles[0]?.nombre ?? 'Sin sucursal asignada'}

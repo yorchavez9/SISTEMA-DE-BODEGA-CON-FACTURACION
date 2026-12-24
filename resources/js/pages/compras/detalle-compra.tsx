@@ -110,11 +110,11 @@ const columnasDetalle: Columna<Detalle>[] = [
         celda: (fila) => (
             <>
                 {fila.producto}
-                <span className="block text-sm text-muted-foreground">
+                <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                     {formatearCantidad(fila.cantidad)} × {fila.presentacion}
                 </span>
                 {fila.vence_el && (
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         Vence el {formatearDia(fila.vence_el)}
                         {fila.lote && ` · lote ${fila.lote}`}
                     </span>
@@ -155,7 +155,7 @@ export function DetalleCompra({ compra }: { compra: Compra }) {
                     {fila.metodo}
                     {fila.caja && `, de ${fila.caja}`}
                     {fila.referencia && ` · ${fila.referencia}`}
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {formatearFecha(fila.fecha)} · {fila.usuario}
                     </span>
                 </>

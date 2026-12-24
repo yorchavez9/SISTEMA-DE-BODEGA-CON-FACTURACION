@@ -57,7 +57,7 @@ export default function Caja({
             celda: (fila) => (
                 <>
                     <span className="font-medium">{fila.caja}</span>
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.usuario}
                     </span>
                 </>
@@ -70,7 +70,7 @@ export default function Caja({
             celda: (fila) => (
                 <>
                     {formatearFecha(fila.abierta_at)}
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.cerrada_at
                             ? formatearFecha(fila.cerrada_at)
                             : 'Sin cerrar'}

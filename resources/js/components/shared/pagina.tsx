@@ -17,11 +17,16 @@ export function Pagina({
     children,
 }: PaginaProps) {
     return (
-        <div className="p-4 md:p-6">
+        <div className="mx-auto w-full max-w-screen-2xl p-4 md:p-6">
             <Head title={titulo} />
             <div className="flex flex-wrap items-start justify-between gap-x-4">
                 <Heading title={titulo} description={descripcion} />
-                {acciones && <div className="mb-6 flex gap-2">{acciones}</div>}
+                {acciones && (
+                    // En el celular los botones se reparten el ancho, sin salirse.
+                    <div className="mb-6 flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
+                        {acciones}
+                    </div>
+                )}
             </div>
             {children}
         </div>

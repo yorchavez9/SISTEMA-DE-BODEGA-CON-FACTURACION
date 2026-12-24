@@ -540,7 +540,7 @@ function Existencia({
                 aria-hidden="true"
                 className={cn(
                     'size-1.5 shrink-0 rounded-full',
-                    tono === 'normal' && 'bg-primary/70',
+                    tono === 'normal' && 'bg-exito',
                     tono === 'aviso' && 'bg-aviso',
                     tono === 'agotado' && 'bg-destructive',
                     producto.es_servicio && 'bg-muted-foreground/50',

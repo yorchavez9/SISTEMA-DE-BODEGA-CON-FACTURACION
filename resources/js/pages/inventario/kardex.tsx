@@ -44,7 +44,7 @@ const columnas: Columna<Movimiento>[] = [
         celda: (fila) => (
             <>
                 {formatearFecha(fila.fecha)}
-                <span className="block text-sm text-muted-foreground">
+                <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                     {fila.usuario}
                 </span>
             </>
@@ -57,7 +57,7 @@ const columnas: Columna<Movimiento>[] = [
             <>
                 {fila.tipo}
                 {fila.motivo && (
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.motivo}
                     </span>
                 )}

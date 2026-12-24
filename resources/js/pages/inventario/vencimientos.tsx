@@ -54,7 +54,7 @@ function Plazo({ dias, aviso }: { dias: number; aviso: number }) {
     }
 
     return (
-        <Badge variant={dias <= aviso ? 'outline' : 'secondary'}>
+        <Badge variant={dias <= aviso ? 'aviso' : 'secondary'}>
             En {dias} {dias === 1 ? 'día' : 'días'}
         </Badge>
     );
@@ -167,7 +167,7 @@ export default function Vencimientos({ lotes, filtros, resumen, dias }: Props) {
             celda: (fila) => (
                 <>
                     <span className="font-medium">{fila.producto}</span>
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
                         {fila.codigo_interno}
                         {fila.lote && ` · lote ${fila.lote}`}
                     </span>
