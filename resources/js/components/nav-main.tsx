@@ -28,6 +28,7 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { toUrl } from '@/lib/utils';
 
 export type Enlace = {
     titulo: string;
@@ -75,13 +76,29 @@ export function NavMain({ secciones }: { secciones: Seccion[] }) {
     const { isCurrentOrParentUrl, currentUrl } = useCurrentUrl();
     const { state, isMobile, setOpenMobile } = useSidebar();
     const compacto = state === 'collapsed' && !isMobile;
-    const esActual = (enlace: Enlace) =>
-        isCurrentOrParentUrl(enlace.prefijo ?? enlace.href);
-    const contieneActual = (modulo: Modulo) => modulo.enlaces.some(esActual);
-
     const modulos = secciones.flatMap(({ entradas }) =>
         entradas.filter(esModulo),
     );
+    const largo = (enlace: Enlace) =>
+        new URL(toUrl(enlace.prefijo ?? enlace.href), 'http://x').pathname
+            .length;
+    const coincide = (enlace: Enlace) =>
+        isCurrentOrParentUrl(enlace.prefijo ?? enlace.href);
+    // En /compras/sugerido coinciden /compras y /compras/sugerido: vale el más preciso.
+    const masPreciso = modulos
+        .flatMap(({ enlaces }) => enlaces)
+        .filter(coincide)
+        .reduce<Enlace | null>(
+            (mejor, enlace) =>
+                mejor === null || largo(enlace) > largo(mejor) ? enlace : mejor,
+            null,
+        );
+    const esActual = (enlace: Enlace) =>
+        coincide(enlace) &&
+        (masPreciso === null ||
+            !modulos.some(({ enlaces }) => enlaces.includes(enlace)) ||
+            largo(enlace) >= largo(masPreciso));
+    const contieneActual = (modulo: Modulo) => modulo.enlaces.some(esActual);
     const delActual = modulos.find(contieneActual)?.titulo;
 
     const [abiertos, setAbiertos] = useState<string[]>(() => {

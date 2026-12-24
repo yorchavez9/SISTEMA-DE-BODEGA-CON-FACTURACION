@@ -9,6 +9,7 @@ import {
     ClipboardList,
     Contact,
     FileCheck2,
+    GitCompareArrows,
     HandCoins,
     History,
     LayoutGrid,
@@ -42,7 +43,7 @@ import { index as actividad } from '@/routes/actividad';
 import { index as caja } from '@/routes/caja';
 import { index as categorias } from '@/routes/categorias';
 import { index as clientes } from '@/routes/clientes';
-import { index as compras, sugerido } from '@/routes/compras';
+import { conciliar, index as compras, sugerido } from '@/routes/compras';
 import { index as comprobantes } from '@/routes/comprobantes';
 import { index as conteos } from '@/routes/conteos';
 import { index as cotizaciones } from '@/routes/cotizaciones';
@@ -184,6 +185,12 @@ const menu: Menu[] = [
                         titulo: 'Pedido sugerido',
                         href: sugerido(),
                         icono: ShoppingCart,
+                        permiso: 'compras.gestionar',
+                    },
+                    {
+                        titulo: 'Conciliar con SUNAT',
+                        href: conciliar(),
+                        icono: GitCompareArrows,
                         permiso: 'compras.gestionar',
                     },
                 ],

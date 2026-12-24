@@ -29,6 +29,12 @@ class ApiSunatClient
 {
     private const int LARGO_LOG = 20_000;
 
+    /** Código de proceso de SUNAT para exportar la propuesta del RCE. */
+    private const string SIRE_EXPORTAR_PROPUESTA = '10';
+
+    /** Tope de páginas de 200 comprobantes: 10 000 en un mes. */
+    private const int SIRE_PAGINAS = 50;
+
     /** Campos que nunca quedan en el registro de llamadas. */
     private const array SECRETOS = ['sol_pass', 'client_secret', 'contrasena_certificado', 'api_key', 'api_secret', 'token'];
 
@@ -192,6 +198,77 @@ class ApiSunatClient
     public function consultarCpe(ConexionFacturacion $conexion, array $comprobante): array
     {
         return $this->enviar($conexion, 'GET', 'consultar-cpe?'.Arr::query($comprobante));
+    }
+
+    /**
+     * Activa el SIRE de la empresa en la API: ella pide el token a SUNAT con
+     * el usuario SOL y las credenciales que tiene registradas.
+     */
+    public function activarSire(ConexionFacturacion $conexion): void
+    {
+        $this->enviar($conexion, 'POST', '/sire/activar');
+    }
+
+    /**
+     * Pide a SUNAT la propuesta del Registro de Compras de un periodo. SUNAT
+     * la prepara aparte: devuelve el número de ticket.
+     *
+     * @param  string  $periodo  aaaamm
+     * @return array<string, mixed>
+     */
+    public function pedirPropuestaSire(ConexionFacturacion $conexion, string $periodo): array
+    {
+        return $this->enviar($conexion, 'GET', "/sire/rce/{$periodo}/propuesta");
+    }
+
+    /**
+     * El último pedido de la propuesta de un periodo, si lo hay.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function ultimoTicketSire(ConexionFacturacion $conexion, string $periodo): ?array
+    {
+        $datos = $this->enviar($conexion, 'GET', '/sire/tickets?'.Arr::query([
+            'per_tributario' => $periodo,
+            'cod_proceso' => self::SIRE_EXPORTAR_PROPUESTA,
+            'por_pagina' => 1,
+        ]));
+        $ticket = $datos['data'][0] ?? null;
+
+        return is_array($ticket) ? $ticket : null;
+    }
+
+    /**
+     * Pregunta a SUNAT cómo va el ticket.
+     *
+     * @return array<string, mixed>
+     */
+    public function refrescarTicketSire(ConexionFacturacion $conexion, string $ticket): array
+    {
+        return $this->enviar($conexion, 'POST', '/sire/tickets/'.rawurlencode($ticket).'/refrescar');
+    }
+
+    /**
+     * Los comprobantes de compra que SUNAT tiene del periodo, ya descargados
+     * por la API. Recorre todas sus páginas.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function comprobantesSire(ConexionFacturacion $conexion, string $periodo): array
+    {
+        $filas = [];
+
+        for ($pagina = 1; $pagina <= self::SIRE_PAGINAS; $pagina++) {
+            $datos = $this->enviar($conexion, 'GET', "/sire/rce/{$periodo}/comprobantes?".Arr::query(['por_pagina' => 200, 'page' => $pagina]));
+            $lista = $datos['comprobantes']['data'] ?? [];
+            array_push($filas, ...array_values(array_filter(is_array($lista) ? $lista : [], is_array(...))));
+
+            if ($pagina >= (int) ($datos['comprobantes']['last_page'] ?? 1)) {
+                break;
+            }
+        }
+
+        return $filas;
     }
 
     /**

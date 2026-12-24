@@ -70,6 +70,21 @@ class ApiSunatFalsa
     /** @var list<int> Guías reenviadas con POST /guias-remision/{id}/enviar. */
     public array $guiasReenviadas = [];
 
+    /** SIRE activado en la API (POST /sire/activar). */
+    public bool $sireActivo = false;
+
+    /** Mensaje con que SUNAT rechaza el token del SIRE al activar. */
+    public ?string $sireRechazo = null;
+
+    /** Al refrescar, SUNAT ya terminó (true) o sigue preparando la propuesta. */
+    public bool $sireTermina = true;
+
+    /** @var list<array<string, mixed>> Tickets de la propuesta, como los presenta la API. */
+    public array $sireTickets = [];
+
+    /** @var array<string, list<array<string, mixed>>> Comprobantes que SUNAT entrega, por periodo, al terminar. */
+    public array $sireComprobantes = [];
+
     public static function activar(): self
     {
         $api = new self;
@@ -187,6 +202,7 @@ class ApiSunatFalsa
             $ruta === '/resumenes' => $this->resumir($datos),
             $ruta === '/anulaciones' => $this->baja($datos),
             $ruta === '/consultar-cpe' && $peticion->method() === 'GET' => $this->consultarCpe($datos),
+            str_starts_with($ruta, '/sire/') => $this->sire($peticion->method(), $ruta, $datos),
             $ruta === '/guias-remision' && $peticion->method() === 'POST' => $this->crearGuia($datos),
             preg_match('#^/guias-remision/(\d+)/(estado|enviar|pdf)$#', $ruta, $partes) === 1 => $this->guia((int) $partes[1], $partes[2]),
             preg_match('#^/(?:resumenes|anulaciones)/(\d+)/estado$#', $ruta, $partes) === 1 => $this->estadoTramite((int) $partes[1]),
@@ -454,6 +470,72 @@ class ApiSunatFalsa
         return is_string($this->cpe)
             ? [['estado' => 'error', 'mensaje' => $this->cpe], 422]
             : $this->exito([...$this->cpe, 'consultado_por_ruc' => '20000000001', ...$datos]);
+    }
+
+    /**
+     * El SIRE, como lo arma la API: activación, ticket de la propuesta y
+     * comprobantes que guarda al descargar el archivo de SUNAT.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array{array<string, mixed>, int}
+     */
+    private function sire(string $metodo, string $ruta, array $datos): array
+    {
+        if ($ruta === '/sire/activar' && $metodo === 'POST') {
+            if ($this->sireRechazo !== null) {
+                return [['estado' => 'error', 'mensaje' => $this->sireRechazo, 'errores' => ['sunat_code' => 'invalid_client']], 401];
+            }
+
+            $this->sireActivo = true;
+
+            return $this->exito(['sire_enabled' => true]);
+        }
+
+        if (! $this->sireActivo) {
+            return [['estado' => 'error', 'mensaje' => 'SIRE no está activado para esta empresa. Llama primero a POST /v1/sire/activar con credenciales válidas.', 'codigo_error' => 'sire_no_activado'], 403];
+        }
+
+        if (preg_match('#^/sire/rce/(\d{6})/propuesta$#', $ruta, $partes) === 1 && $metodo === 'GET') {
+            $ticket = ['num_ticket' => '2026'.str_pad((string) (count($this->sireTickets) + 1), 8, '0', STR_PAD_LEFT), 'per_tributario' => $partes[1], 'cod_proceso' => '10',
+                'estado' => '01', 'estado_descripcion' => 'Pendiente', 'finalizado' => false, 'exitoso' => false, 'archivo_disponible' => false, 'cnt_cp_informados' => null, 'created_at' => now()->toIso8601String()];
+            array_unshift($this->sireTickets, $ticket);
+
+            return $this->exito(['num_ticket' => $ticket['num_ticket'], 'per_tributario' => $partes[1], 'estado' => '01'], 202);
+        }
+
+        if ($ruta === '/sire/tickets' && $metodo === 'GET') {
+            $lista = array_values(array_filter($this->sireTickets, fn (array $ticket): bool => $ticket['per_tributario'] === ($datos['per_tributario'] ?? null) && $ticket['cod_proceso'] === ($datos['cod_proceso'] ?? null)));
+
+            return $this->exito(['data' => array_slice($lista, 0, (int) ($datos['por_pagina'] ?? 20)), 'current_page' => 1, 'last_page' => 1]);
+        }
+
+        if (preg_match('#^/sire/tickets/(\d+)/refrescar$#', $ruta, $partes) === 1 && $metodo === 'POST') {
+            foreach ($this->sireTickets as &$ticket) {
+                if ($ticket['num_ticket'] === $partes[1] && ! $ticket['finalizado'] && $this->sireTermina) {
+                    $ticket = [...$ticket, 'estado' => '05', 'estado_descripcion' => 'Terminado', 'finalizado' => true, 'exitoso' => true, 'archivo_disponible' => true,
+                        'cnt_cp_informados' => count($this->sireComprobantes[$ticket['per_tributario']] ?? [])];
+                }
+
+                if ($ticket['num_ticket'] === $partes[1]) {
+                    return $this->exito($ticket);
+                }
+            }
+
+            return [['estado' => 'error', 'mensaje' => 'No encontrado'], 404];
+        }
+
+        if (preg_match('#^/sire/rce/(\d{6})/comprobantes$#', $ruta, $partes) === 1 && $metodo === 'GET') {
+            $listo = array_filter($this->sireTickets, fn (array $ticket): bool => $ticket['per_tributario'] === $partes[1] && $ticket['exitoso']) !== [];
+            $filas = $listo ? ($this->sireComprobantes[$partes[1]] ?? []) : [];
+            $porPagina = (int) ($datos['por_pagina'] ?? 50);
+            $pagina = (int) ($datos['page'] ?? 1);
+
+            return $this->exito(['totales' => ['total_comprobantes' => count($filas)], 'comprobantes' => [
+                'data' => array_slice($filas, ($pagina - 1) * $porPagina, $porPagina), 'current_page' => $pagina, 'last_page' => max(1, (int) ceil(count($filas) / $porPagina)),
+            ]]);
+        }
+
+        return [['estado' => 'error', 'mensaje' => "Ruta no simulada: {$ruta}"], 404];
     }
 
     /**

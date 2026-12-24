@@ -1125,7 +1125,7 @@ Compras puede esperar al hito C porque los ingresos se cubren con entradas de in
 |---|---|
 | Precios distintos por sucursal | Ninguno. **Hecho (2026-12-22)** |
 | Guías para reparto o traslado | `/guias-remision`. **Hecho para traslados entre sucursales (2026-12-22)**; el reparto a clientes sigue pendiente |
-| Conciliación de compras con SUNAT | `/sire/rce/*` |
+| Conciliación de compras con SUNAT | `/sire/rce/*`. **Hecho (2026-12-24)**: propuesta del RCE frente a las compras registradas |
 | Validación de facturas de proveedores | `/consultar-cpe`. **Hecho (2026-12-22)** |
 | Cotizaciones | `/cotizaciones`, o interno. **Hecho (2026-12-22)**, interno |
 | Impresión térmica directa y cajón de dinero | Ninguno |
