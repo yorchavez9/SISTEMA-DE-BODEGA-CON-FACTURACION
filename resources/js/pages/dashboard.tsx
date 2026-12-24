@@ -282,15 +282,15 @@ function Ritmo({ panel }: { panel: Panel }) {
     ];
 
     return (
-        <Tarjeta titulo="Ritmo de ventas" icono={Zap}>
+        <Tarjeta titulo="Ritmo de ventas" icono={Zap} tono="rosa">
             <div className="grid grid-cols-2 gap-2">
                 {tramos.map(({ clave, nombre, valor }) => (
                     <div
                         key={clave}
                         className={cn(
-                            'rounded-xl bg-background/60 p-3 transition-colors',
+                            'rounded-xl bg-background/70 p-3 transition-colors',
                             panel.filtros.periodo === clave &&
-                                'bg-foreground/8',
+                                'bg-primary/12 text-primary-texto',
                         )}
                     >
                         <p className="text-xs text-muted-foreground">
@@ -311,7 +311,7 @@ function Utilidad({ panel }: { panel: Panel }) {
     const margen = utilidad.margen === null ? null : Number(utilidad.margen);
 
     return (
-        <Tarjeta titulo="Rentabilidad" icono={Sparkles}>
+        <Tarjeta titulo="Rentabilidad" icono={Sparkles} tono="verde">
             <div className="flex items-center gap-4">
                 {margen !== null && (
                     <div className="relative">
@@ -353,6 +353,7 @@ function Sunat({ panel }: { panel: Panel }) {
         <Tarjeta
             titulo="Comprobantes ante SUNAT"
             icono={BadgeCheck}
+            tono="azul"
             enlace={
                 sunat.con_problemas > 0
                     ? comprobantes({ query: { filtro: 'problemas' } })
@@ -443,7 +444,7 @@ function Cuentas({ panel }: { panel: Panel }) {
     ].filter((lado) => !!lado);
 
     return (
-        <Tarjeta titulo="Cuentas pendientes" icono={Scale}>
+        <Tarjeta titulo="Cuentas pendientes" icono={Scale} tono="rosa">
             <div className="space-y-5">
                 {lados.map(
                     ({
@@ -641,7 +642,7 @@ const COLOR_DOCUMENTO: Record<string, string> = {
 /** Con qué documento y con qué medio de pago se vendió. */
 function ComoSeVendio({ panel }: { panel: Panel }) {
     return (
-        <Tarjeta titulo="Cómo se vendió" icono={ReceiptText}>
+        <Tarjeta titulo="Cómo se vendió" icono={ReceiptText} tono="violeta">
             <div className="space-y-6">
                 {panel.documentos && (
                     <Reparto
@@ -680,6 +681,7 @@ function Clientes({ panel }: { panel: Panel }) {
         <Tarjeta
             titulo="Clientes frecuentes"
             icono={Users}
+            tono="aqua"
             enlace={clientes()}
             accion="Clientes"
         >
@@ -691,6 +693,7 @@ function Clientes({ panel }: { panel: Panel }) {
                     detalle: `${veces} ${veces === 1 ? 'compra' : 'compras'}`,
                 }))}
                 vacio="Ninguna venta con cliente identificado en este período."
+                tono="aqua"
             />
         </Tarjeta>
     );
@@ -728,6 +731,7 @@ function Flujo({ panel }: { panel: Panel }) {
         <Tarjeta
             titulo="Caja del período"
             icono={Banknote}
+            tono="verde"
             enlace={caja()}
             accion="Ir a Caja"
         >
@@ -908,6 +912,7 @@ function Actividad({ panel }: { panel: Panel }) {
         <Tarjeta
             titulo="Actividad reciente"
             icono={Receipt}
+            tono="azul"
             enlace={ventas()}
             accion="Todas las ventas"
         >
@@ -1105,6 +1110,7 @@ export default function Dashboard({
                             <Tarjeta
                                 titulo="Rendimiento por sucursal"
                                 icono={Store}
+                                tono="aqua"
                             >
                                 <GraficoBarras
                                     datos={panel.rendimiento}

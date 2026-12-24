@@ -2,17 +2,30 @@ import type { InertiaLinkProps } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { formatearSoles } from '@/lib/formato';
 import { cn } from '@/lib/utils';
 
+/** Colores de la paleta de gráficos para el icono de cada bloque. */
+export type Tono = 'naranja' | 'azul' | 'aqua' | 'violeta' | 'rosa' | 'verde';
+
+const TONOS: Record<Tono, string> = {
+    naranja: 'var(--chart-1)',
+    azul: 'var(--chart-2)',
+    aqua: 'var(--chart-3)',
+    violeta: 'var(--chart-4)',
+    rosa: 'var(--chart-5)',
+    verde: 'var(--exito)',
+};
+
 /**
- * Bloque del panel: superficie suave, título con icono tonal y, si lo hay,
+ * Bloque del panel: superficie suave, título con icono de color y, si lo hay,
  * un acceso al detalle. Sin bordes ni sombras: el espacio separa.
  */
 export function Tarjeta({
     titulo,
     icono: Icono,
+    tono = 'naranja',
     enlace,
     accion = 'Ver detalle',
     extra,
@@ -21,6 +34,7 @@ export function Tarjeta({
 }: {
     titulo: string;
     icono: LucideIcon;
+    tono?: Tono;
     enlace?: NonNullable<InertiaLinkProps['href']>;
     accion?: string;
     extra?: ReactNode;
@@ -36,7 +50,10 @@ export function Tarjeta({
             )}
         >
             <header className="flex items-center gap-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-primary-texto">
+                <span
+                    className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-(--tono)/18 text-(--tono)"
+                    style={{ '--tono': TONOS[tono] } as CSSProperties}
+                >
                     <Icono className="size-4" aria-hidden="true" />
                 </span>
                 <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -118,7 +135,9 @@ export function Variacion({
 export function ListaProporcional({
     filas,
     vacio,
+    tono = 'naranja',
 }: {
+    tono?: Tono;
     filas: {
         clave: string | number;
         nombre: string;
@@ -138,7 +157,10 @@ export function ListaProporcional({
     const mayor = Math.max(...filas.map(({ total }) => Number(total)), 1);
 
     return (
-        <ol className="space-y-3.5">
+        <ol
+            className="space-y-3.5"
+            style={{ '--tono': TONOS[tono] } as CSSProperties}
+        >
             {filas.map(({ clave, nombre, total, detalle }, posicion) => (
                 <li key={clave} className="group">
                     <div className="flex items-baseline gap-3 text-sm">
@@ -160,9 +182,9 @@ export function ListaProporcional({
                             {formatearSoles(total)}
                         </span>
                     </div>
-                    <div className="mt-1.5 ml-7 h-1.5 overflow-hidden rounded-full bg-muted-foreground/10">
+                    <div className="mt-1.5 ml-7 h-2 overflow-hidden rounded-full bg-(--tono)/12">
                         <div
-                            className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out group-first:bg-primary group-[&:not(:first-child)]:bg-primary/60"
+                            className="h-full rounded-full bg-linear-to-r from-(--tono)/75 to-(--tono) transition-[width] duration-700 ease-out"
                             style={{
                                 width: `${Math.max((Number(total) / mayor) * 100, 2)}%`,
                             }}

@@ -69,6 +69,26 @@ export function GraficoVentas({ serie }: { serie: Serie }) {
                 data={datos}
                 margin={{ left: 0, right: 4, top: 8, bottom: 0 }}
             >
+                <defs>
+                    <linearGradient
+                        id="relleno-ventas"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                    >
+                        <stop
+                            offset="0%"
+                            stopColor="var(--color-ventas)"
+                            stopOpacity={0.35}
+                        />
+                        <stop
+                            offset="100%"
+                            stopColor="var(--color-ventas)"
+                            stopOpacity={0.02}
+                        />
+                    </linearGradient>
+                </defs>
                 <CartesianGrid vertical={false} strokeDasharray="3 4" />
                 <XAxis
                     dataKey="clave"
@@ -107,9 +127,9 @@ export function GraficoVentas({ serie }: { serie: Serie }) {
                     dataKey="ventas"
                     type="monotone"
                     stroke="var(--color-ventas)"
-                    strokeWidth={2}
-                    fill="var(--color-ventas)"
-                    fillOpacity={0.12}
+                    strokeWidth={2.5}
+                    fill="url(#relleno-ventas)"
+                    fillOpacity={1}
                     activeDot={{ r: 4, strokeWidth: 0 }}
                     animationDuration={700}
                 />
