@@ -1,3 +1,4 @@
+import type { EstadoGuia } from '@/components/inventario/guia-remision';
 import { Ban } from 'lucide-react';
 import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
@@ -72,6 +73,8 @@ export type Venta = {
     comprobante: ComprobanteVenta | null;
     modo_envio: string | null;
     cliente: string | null;
+    /** La última guía de remisión del reparto. */
+    guia: { nombre: string; estado: EstadoGuia; estado_nombre: string } | null;
     usuario: string;
     fecha: string;
     vence_el: string | null;

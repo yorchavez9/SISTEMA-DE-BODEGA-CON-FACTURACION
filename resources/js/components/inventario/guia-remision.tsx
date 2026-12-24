@@ -3,6 +3,7 @@ import { FileText, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'sonner';
+import { Segmentado } from '@/components/ajustes/segmentado';
 import { Campo } from '@/components/shared/campo';
 import { EstadoComprobante } from '@/components/shared/estado-comprobante';
 import type { TonoEstado } from '@/components/shared/estado-comprobante';
@@ -19,6 +20,9 @@ import {
 } from '@/routes/guias';
 import { guia as rutaGuia } from '@/routes/transferencias';
 import { emitir as rutaEmitir } from '@/routes/transferencias/guia';
+import { guia as rutaGuiaVenta } from '@/routes/ventas';
+import { emitir as rutaEmitirVenta } from '@/routes/ventas/guia';
+import * as rutasGuiaVenta from '@/routes/ventas/guias';
 
 export type EstadoGuia =
     | 'por_emitir'
@@ -45,7 +49,17 @@ type DatosGuia = {
     conductor_apellidos: string;
     conductor_licencia: string;
     nota: string;
+    /** Solo en el reparto de una venta. */
+    m1l?: boolean;
+    llegada_direccion?: string;
+    llegada_ubigeo?: string;
+    destinatario?: string;
 };
+
+/** De dónde sale la guía: un traslado entre sucursales o el reparto de una venta. */
+export type FuenteGuia =
+    | { tipo: 'traslado'; id: number; origen: string }
+    | { tipo: 'venta'; id: number };
 
 type Guia = {
     id: number;
@@ -65,6 +79,9 @@ type Respuesta = {
     /** Se trabaja en la sucursal de donde sale: ahí se emite y se corrige. */
     es_origen: boolean;
     puede_emitir: boolean;
+    /** Por qué la venta no puede llevar guía. */
+    motivo?: string | null;
+    destinatario?: string | null;
     sugerido: Omit<
         DatosGuia,
         'fecha_traslado' | 'peso_total' | 'num_bultos' | 'nota'
@@ -78,16 +95,19 @@ const mensajeDe = (fallo: unknown) =>
 
 const hoy = () => new Date().toLocaleDateString('en-CA');
 
-/** Guía de remisión del traslado: su estado o el formulario para emitirla. */
+/** Guía de remisión de un traslado o de un reparto: su estado o el formulario para emitirla. */
 export function GuiaRemision({
-    transferencia,
-    origen,
+    fuente,
     onCerrar,
 }: {
-    transferencia: number;
-    origen: string;
+    fuente: FuenteGuia;
     onCerrar: () => void;
 }) {
+    const reparto = fuente.tipo === 'venta';
+    const listado = reparto ? 'ventas' : 'transferencias';
+    const rutas = reparto
+        ? rutasGuiaVenta
+        : { consultar: rutaConsultar, corregir: rutaCorregir, pdf: rutaPdf };
     const [datos, setDatos] = useState<Respuesta | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [corrigiendo, setCorrigiendo] = useState(false);
@@ -96,7 +116,13 @@ export function GuiaRemision({
     useEffect(() => {
         const control = new AbortController();
 
-        pedir<Respuesta>(rutaGuia(transferencia), undefined, control.signal)
+        pedir<Respuesta>(
+            fuente.tipo === 'venta'
+                ? rutaGuiaVenta(fuente.id)
+                : rutaGuia(fuente.id),
+            undefined,
+            control.signal,
+        )
             .then(setDatos)
             .catch((fallo) => {
                 if (!control.signal.aborted) {
@@ -105,7 +131,7 @@ export function GuiaRemision({
             });
 
         return () => control.abort();
-    }, [transferencia]);
+    }, [fuente.tipo, fuente.id]);
 
     if (datos === null) {
         return (
@@ -125,12 +151,13 @@ export function GuiaRemision({
         setDatos({ ...datos, guia: nueva, puede_emitir: false });
         setCorrigiendo(false);
         toast.success(mensaje);
-        router.reload({ only: ['transferencias'] });
+        router.reload({ only: [listado] });
     };
 
     if (mostrarFormulario) {
         return (
             <FormularioGuia
+                destinatario={reparto ? (datos.destinatario ?? '') : null}
                 iniciales={
                     corrigiendo && guia
                         ? guia.datos
@@ -152,11 +179,13 @@ export function GuiaRemision({
                 enviar={(valores) =>
                     corrigiendo && guia
                         ? pedir<{ guia: Guia; mensaje: string }>(
-                              rutaCorregir(guia.id),
+                              rutas.corregir(guia.id),
                               valores,
                           )
                         : pedir<{ guia: Guia; mensaje: string }>(
-                              rutaEmitir(transferencia),
+                              fuente.tipo === 'venta'
+                                  ? rutaEmitirVenta(fuente.id)
+                                  : rutaEmitir(fuente.id),
                               valores,
                           )
                 }
@@ -168,8 +197,9 @@ export function GuiaRemision({
     if (guia === null) {
         return (
             <p className="px-6 pt-2 pb-6 text-sm text-muted-foreground">
-                La guía se emite en {origen} mientras la mercadería está en
-                camino.
+                {fuente.tipo === 'venta'
+                    ? (datos.motivo ?? 'Esta venta no puede llevar guía.')
+                    : `La guía se emite en ${fuente.origen} mientras la mercadería está en camino.`}
             </p>
         );
     }
@@ -179,10 +209,10 @@ export function GuiaRemision({
 
         try {
             const respuesta = await pedir<{ guia: Guia }>(
-                rutaConsultar(guia.id),
+                rutas.consultar(guia.id),
             );
             setDatos({ ...datos, guia: respuesta.guia });
-            router.reload({ only: ['transferencias'] });
+            router.reload({ only: [listado] });
         } catch (fallo) {
             toast.error(mensajeDe(fallo));
         } finally {
@@ -201,9 +231,17 @@ export function GuiaRemision({
                 />
             </div>
             <p className="text-sm text-muted-foreground">
-                Traslado del {formatearDia(guia.fecha_traslado)} ·{' '}
-                {guia.datos.placa} · {guia.datos.conductor_nombres}{' '}
-                {guia.datos.conductor_apellidos} · {guia.datos.peso_total} kg
+                {[
+                    `Traslado del ${formatearDia(guia.fecha_traslado)}`,
+                    guia.datos.destinatario,
+                    guia.datos.llegada_direccion,
+                    guia.datos.m1l ? 'Moto o auto' : null,
+                    guia.datos.placa,
+                    `${guia.datos.conductor_nombres} ${guia.datos.conductor_apellidos}`.trim(),
+                    `${guia.datos.peso_total} kg`,
+                ]
+                    .filter(Boolean)
+                    .join(' · ')}
             </p>
             {guia.mensaje && (
                 <p
@@ -245,7 +283,7 @@ export function GuiaRemision({
                 {guia.pdf && (
                     <Button variant="outline" asChild>
                         <a
-                            href={rutaPdf.url(guia.id)}
+                            href={rutas.pdf.url(guia.id)}
                             target="_blank"
                             rel="noopener noreferrer"
                         >
@@ -262,17 +300,23 @@ export function GuiaRemision({
 }
 
 function FormularioGuia({
+    destinatario,
     iniciales,
     aviso,
     enviar,
     onListo,
 }: {
+    /** Nulo en un traslado: el destinatario es la misma empresa. */
+    destinatario: string | null;
     iniciales: DatosGuia;
     aviso: string | null;
     enviar: (valores: DatosGuia) => Promise<{ guia: Guia; mensaje: string }>;
     onListo: (guia: Guia, mensaje: string) => void;
 }) {
+    const reparto = destinatario !== null;
     const [valores, setValores] = useState(iniciales);
+    // En moto o auto (M1/L) basta la placa, y es opcional.
+    const sinConductor = reparto && valores.m1l === true;
     const [error, setError] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
 
@@ -320,6 +364,27 @@ function FormularioGuia({
             accion="Emitir guía"
         >
             {aviso && <p className="text-sm font-semibold">{aviso}</p>}
+            {reparto && (
+                <>
+                    <p className="text-sm">
+                        <span className="text-muted-foreground">Para </span>
+                        <span className="font-medium">{destinatario}</span>
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
+                        {campo('llegada_direccion', 'Dirección de entrega', {
+                            required: true,
+                            maxLength: 500,
+                            placeholder: 'Jr. Las Flores 123, Mz B Lt 4',
+                        })}
+                        {campo('llegada_ubigeo', 'Ubigeo del distrito', {
+                            required: true,
+                            inputMode: 'numeric',
+                            maxLength: 6,
+                            placeholder: '150101',
+                        })}
+                    </div>
+                </>
+            )}
             <div className="grid gap-4 sm:grid-cols-3">
                 {campo('fecha_traslado', 'Fecha del traslado', {
                     type: 'date',
@@ -334,34 +399,66 @@ function FormularioGuia({
                     inputMode: 'numeric',
                 })}
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-                {campo('placa', 'Placa del vehículo', {
-                    required: true,
-                    placeholder: 'ABC123',
-                })}
-                {campo('conductor_dni', 'DNI del conductor', {
-                    inputMode: 'numeric',
-                    required: true,
-                    maxLength: 8,
-                })}
-                {campo('conductor_licencia', 'Licencia de conducir', {
-                    required: true,
-                    placeholder: 'Q12345678',
-                })}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-                {campo('conductor_nombres', 'Nombres del conductor', {
-                    required: true,
-                })}
-                {campo('conductor_apellidos', 'Apellidos del conductor', {
-                    required: true,
-                })}
-            </div>
+            {reparto && (
+                <Campo id="guia-vehiculo" etiqueta="Vehículo">
+                    <div className="flex">
+                        <Segmentado
+                            id="guia-vehiculo"
+                            etiqueta="Vehículo"
+                            valor={valores.m1l ? 'm1l' : 'otro'}
+                            opciones={[
+                                { valor: 'm1l', etiqueta: 'Moto o auto' },
+                                { valor: 'otro', etiqueta: 'Otro vehículo' },
+                            ]}
+                            onCambiar={(valor) =>
+                                setValores({ ...valores, m1l: valor === 'm1l' })
+                            }
+                        />
+                    </div>
+                </Campo>
+            )}
+            {sinConductor ? (
+                <div className="grid gap-4 sm:grid-cols-3">
+                    {campo('placa', 'Placa (opcional)', {
+                        placeholder: '1234AB',
+                    })}
+                </div>
+            ) : (
+                <>
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        {campo('placa', 'Placa del vehículo', {
+                            required: true,
+                            placeholder: 'ABC123',
+                        })}
+                        {campo('conductor_dni', 'DNI del conductor', {
+                            inputMode: 'numeric',
+                            required: true,
+                            maxLength: 8,
+                        })}
+                        {campo('conductor_licencia', 'Licencia de conducir', {
+                            required: true,
+                            placeholder: 'Q12345678',
+                        })}
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {campo('conductor_nombres', 'Nombres del conductor', {
+                            required: true,
+                        })}
+                        {campo(
+                            'conductor_apellidos',
+                            'Apellidos del conductor',
+                            {
+                                required: true,
+                            },
+                        )}
+                    </div>
+                </>
+            )}
             {campo('nota', 'Observación (opcional)', { maxLength: 500 })}
             <p className="text-sm text-muted-foreground">
-                Traslado entre establecimientos de la misma empresa (motivo 04)
-                con vehículo propio. Las direcciones salen de las sucursales y
-                los productos, del traslado.
+                {reparto
+                    ? 'Reparto de una venta (motivo 01) con transporte propio. Los productos salen de la venta, sin lo devuelto. En moto o auto pequeño (categorías M1 y L) no hacen falta los datos del conductor.'
+                    : 'Traslado entre establecimientos de la misma empresa (motivo 04) con vehículo propio. Las direcciones salen de las sucursales y los productos, del traslado.'}
             </p>
             {error && (
                 <p

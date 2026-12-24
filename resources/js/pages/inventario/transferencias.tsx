@@ -245,8 +245,11 @@ export default function Transferencias({ transferencias, destinos }: Props) {
                 >
                     <GuiaRemision
                         key={guia.registro.id}
-                        transferencia={guia.registro.id}
-                        origen={guia.registro.origen}
+                        fuente={{
+                            tipo: 'traslado',
+                            id: guia.registro.id,
+                            origen: guia.registro.origen,
+                        }}
                         onCerrar={guia.cerrar}
                     />
                 </Modal>

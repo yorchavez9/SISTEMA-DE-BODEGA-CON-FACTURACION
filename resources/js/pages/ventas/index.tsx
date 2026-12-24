@@ -7,8 +7,13 @@ import {
     Printer,
     ReceiptText,
     Send,
+    Truck,
     Undo2,
 } from 'lucide-react';
+import {
+    GuiaRemision,
+    TONOS_GUIA,
+} from '@/components/inventario/guia-remision';
 import { Confirmar } from '@/components/shared/confirmar';
 import { DataTable, ordenElegido } from '@/components/shared/data-table';
 import { EnviarComprobante } from '@/components/ventas/enviar-comprobante';
@@ -52,6 +57,7 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
     const detalle = useModal<Venta>();
     const devolucion = useModal<Venta>();
     const envio = useModal<Venta>();
+    const guia = useModal<Venta>();
     // Tras anular un abono, el detalle abierto debe mostrar los datos nuevos.
     const abierta =
         ventas.data.find(({ id }) => id === detalle.registro?.id) ??
@@ -110,6 +116,13 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                             tono={fila.comprobante.tono}
                         />
                     )}
+                    {fila.guia && (
+                        <EstadoComprobante
+                            estado={fila.guia.estado}
+                            nombre={`${fila.guia.nombre}: ${fila.guia.estado_nombre}`}
+                            tono={TONOS_GUIA[fila.guia.estado]}
+                        />
+                    )}
                 </div>
             ),
         },
@@ -154,6 +167,17 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                             icono={Send}
                             aria-label={`Enviar ${fila.comprobante.nombre} al cliente`}
                             onClick={() => envio.abrir(fila)}
+                        />
+                    )}
+                    {(fila.guia !== null ||
+                        (!fila.es_deuda_anterior &&
+                            fila.cliente !== null &&
+                            fila.estado !== 'devuelta')) && (
+                        <AccionFila
+                            etiqueta="Guía de remisión"
+                            icono={Truck}
+                            aria-label={`Guía de remisión de ${fila.nombre}`}
+                            onClick={() => guia.abrir(fila)}
                         />
                     )}
                     {devuelve &&
@@ -268,6 +292,22 @@ export default function Ventas({ ventas, filtros, metodos }: Props) {
                         venta={devolucion.registro}
                         metodos={metodos}
                         onCerrar={devolucion.cerrar}
+                    />
+                </Modal>
+            )}
+            {guia.registro && (
+                <Modal
+                    abierto={guia.abierto}
+                    onCerrar={guia.cerrar}
+                    icono={Truck}
+                    amplio
+                    titulo="Guía de remisión"
+                    descripcion={`Reparto de la ${guia.registro.nombre}${guia.registro.cliente ? ` a ${guia.registro.cliente}` : ''}`}
+                >
+                    <GuiaRemision
+                        key={guia.registro.id}
+                        fuente={{ tipo: 'venta', id: guia.registro.id }}
+                        onCerrar={guia.cerrar}
                     />
                 </Modal>
             )}

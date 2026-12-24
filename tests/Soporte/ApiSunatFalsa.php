@@ -392,18 +392,24 @@ class ApiSunatFalsa
 
     /**
      * Con las reglas de StoreDispatchGuideRequest que tocan a una guía
-     * remitente por traslado entre establecimientos con vehículo propio.
+     * remitente con transporte privado: traslado entre establecimientos
+     * (motivo 04) o venta (01), con el indicador M1L o vehículo y conductor.
      *
      * @param  array<string, mixed>  $datos
      * @return array{array<string, mixed>, int}
      */
     private function crearGuia(array $datos): array
     {
+        $m1l = in_array('SUNAT_Envio_IndicadorTrasladoVehiculoM1L', (array) ($datos['indicadores'] ?? []), true);
         $errores = array_filter([
             'serie' => preg_match('/^T[A-Z0-9]{3}$/', (string) ($datos['serie'] ?? '')) === 1 ? null : 'Aún no tienes ninguna serie registrada para guías de remisión.',
             'destinatario.num_doc' => ($datos['cod_traslado'] ?? null) === '04' && data_get($datos, 'destinatario.num_doc') !== Empresa::principal()->ruc ? 'Para el motivo 04 el destinatario debe ser el mismo emisor.' : null,
-            'vehiculo' => ($datos['mod_traslado'] ?? null) === '02' && preg_match('/^[A-Z0-9]{6,8}$/', (string) data_get($datos, 'vehiculo.placa')) !== 1 ? 'El vehículo es requerido para transporte privado.' : null,
-            'conductor' => ($datos['mod_traslado'] ?? null) === '02' && blank(data_get($datos, 'conductor.licencia')) ? 'Al menos un conductor es requerido para transporte privado.' : null,
+            'destinatario.tipo_doc' => in_array(data_get($datos, 'destinatario.tipo_doc'), ['1', '4', '6', '7'], true) ? null : 'El tipo de documento del destinatario no es válido.',
+            'destinatario.num_doc_emisor' => ($datos['cod_traslado'] ?? null) === '01' && data_get($datos, 'destinatario.num_doc') === Empresa::principal()->ruc ? 'Para el motivo 01 el destinatario no puede ser el mismo emisor (remitente).' : null,
+            'vehiculo' => ($datos['mod_traslado'] ?? null) === '02' && ! $m1l && preg_match('/^[A-Z0-9]{6,8}$/', (string) data_get($datos, 'vehiculo.placa')) !== 1 ? 'El vehículo es requerido para transporte privado.' : null,
+            'vehiculo.placa' => isset($datos['vehiculo']) && preg_match('/^[A-Z0-9]{6,8}$/', (string) data_get($datos, 'vehiculo.placa')) !== 1 ? 'Placa inválida.' : null,
+            'conductor' => ($datos['mod_traslado'] ?? null) === '02' && ! $m1l && blank(data_get($datos, 'conductor.licencia')) ? 'Al menos un conductor es requerido para transporte privado.' : null,
+            'doc_relacionado' => isset($datos['doc_relacionado']) && (! array_is_list($datos['doc_relacionado']) || blank(data_get($datos, 'doc_relacionado.0.numero'))) ? 'Documento relacionado inválido.' : null,
             'peso_total' => is_numeric($datos['peso_total'] ?? null) && $datos['peso_total'] > 0 ? null : 'El peso es obligatorio.',
             'items' => is_array($datos['items'] ?? null) && $datos['items'] !== [] ? null : 'Faltan los ítems.',
             'partida_ubigeo' => strlen((string) ($datos['partida_ubigeo'] ?? '')) === 6 && strlen((string) ($datos['llegada_ubigeo'] ?? '')) === 6 ? null : 'El ubigeo tiene 6 dígitos.',

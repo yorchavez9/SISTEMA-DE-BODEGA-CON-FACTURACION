@@ -11,6 +11,7 @@ use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Facturacion\Actions\AtenderComprobante;
 use App\Modules\Facturacion\Enums\EstadoComprobante;
 use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Facturacion\Services\EmisorElectronico;
 use App\Modules\Facturacion\Services\RepresentacionImpresa;
 use App\Modules\Seguridad\Enums\AccionAuditada;
@@ -71,7 +72,7 @@ class VentaController extends Controller
             'filtros' => ['buscar' => $buscar, 'filtro' => $filtro, 'fecha' => $fecha],
             'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get(['id', 'nombre']),
             'ventas' => Venta::query()
-                ->with(['cliente', 'usuario', 'detalles.producto.unidad', 'pagos.metodo', 'abonos.metodo', 'abonos.usuario', 'devoluciones.metodo', 'devoluciones.usuario', 'comprobante'])
+                ->with(['cliente', 'usuario', 'detalles.producto.unidad', 'pagos.metodo', 'abonos.metodo', 'abonos.usuario', 'devoluciones.metodo', 'devoluciones.usuario', 'comprobante', 'guias'])
                 ->where('sucursal_id', $sucursal->id)
                 ->when($request->user()->cannot(Permiso::VentasVerTodas->value), fn ($consulta) => $consulta->where('user_id', $request->user()->id))
                 ->when($buscar !== '', fn ($consulta) => $consulta->where(fn ($grupo) => $grupo
@@ -344,6 +345,12 @@ class VentaController extends Controller
             'comprobante' => $this->comprobante($venta),
             'modo_envio' => $venta->modo_envio?->etiqueta(),
             'cliente' => $venta->cliente?->nombre,
+            // La última guía del reparto: una rechazada se reemplaza por otra.
+            'guia' => $venta->relationLoaded('guias') ? $venta->guias->sortByDesc('id')->map(fn (GuiaRemision $guia): array => [
+                'nombre' => $guia->nombre(),
+                'estado' => $guia->estado->value,
+                'estado_nombre' => $guia->estado->etiqueta(),
+            ])->first() : null,
             'usuario' => $venta->usuario->name,
             'fecha' => $venta->created_at->toIso8601String(),
             'vence_el' => $venta->vence_el?->toDateString(),

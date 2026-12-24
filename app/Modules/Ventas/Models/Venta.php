@@ -7,6 +7,7 @@ use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Facturacion\Models\Comprobante;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Ventas\Enums\DocumentoVenta;
 use App\Support\Dinero;
@@ -117,6 +118,12 @@ class Venta extends Model
     public function comprobantes(): HasMany
     {
         return $this->hasMany(Comprobante::class);
+    }
+
+    /** @return HasMany<GuiaRemision, $this> Guías del reparto al cliente. */
+    public function guias(): HasMany
+    {
+        return $this->hasMany(GuiaRemision::class);
     }
 
     public function nombre(): string

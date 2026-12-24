@@ -3,6 +3,7 @@
 use App\Http\Middleware\ConservarAvisos;
 use App\Http\Middleware\EvitarDobleEnvio;
 use App\Modules\Caja\Http\Controllers\CajaController;
+use App\Modules\Facturacion\Http\Controllers\GuiaRemisionController;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Ventas\Http\Controllers\CotizacionController;
 use App\Modules\Ventas\Http\Controllers\FiadoController;
@@ -49,6 +50,12 @@ Route::middleware('auth')->group(function () {
         Route::get('ventas/{venta}/archivos/{tipo}', [VentaController::class, 'archivo'])->whereIn('tipo', ['xml', 'cdr'])->middleware(ConservarAvisos::class)->name('ventas.archivo');
         Route::get('ventas/{venta}/envio', [VentaController::class, 'envio'])->name('ventas.envio');
         Route::post('ventas/{venta}/envio/correo', [VentaController::class, 'enviarCorreo'])->middleware('throttle:10,1')->name('ventas.envio.correo');
+        Route::get('ventas/{venta}/guia', [GuiaRemisionController::class, 'verDeVenta'])->name('ventas.guia');
+        Route::post('ventas/{venta}/guia', [GuiaRemisionController::class, 'emitirDeVenta'])->middleware('throttle:20,1')->name('ventas.guia.emitir');
+        // Las mismas acciones que en un traslado, con el permiso de quien vende.
+        Route::put('ventas/guias/{guia}', [GuiaRemisionController::class, 'corregir'])->middleware('throttle:20,1')->name('ventas.guias.corregir');
+        Route::post('ventas/guias/{guia}/consultar', [GuiaRemisionController::class, 'consultar'])->middleware('throttle:30,1')->name('ventas.guias.consultar');
+        Route::get('ventas/guias/{guia}/pdf', [GuiaRemisionController::class, 'pdf'])->middleware('throttle:30,1')->name('ventas.guias.pdf');
         Route::post('ventas/{venta}/comprobante/consultar', [VentaController::class, 'consultar'])->middleware('throttle:20,1')->name('ventas.consultar');
         Route::get('fiados', [FiadoController::class, 'index'])->name('fiados.index');
         Route::post('fiados/{cliente}/abonos', [FiadoController::class, 'abonar'])->middleware(EvitarDobleEnvio::class)->name('fiados.abonar');
