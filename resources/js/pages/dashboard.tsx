@@ -869,13 +869,13 @@ function Atencion({ panel }: { panel: Panel }) {
                     >
                         <span
                             className={cn(
-                                'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                                'flex shrink-0 items-center',
                                 grave
-                                    ? 'bg-destructive/10 text-destructive-foreground'
-                                    : 'bg-aviso/15 text-aviso-foreground',
+                                    ? 'text-destructive-foreground'
+                                    : 'text-aviso-foreground',
                             )}
                         >
-                            <Icono className="size-4" aria-hidden="true" />
+                            <Icono className="size-5" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">

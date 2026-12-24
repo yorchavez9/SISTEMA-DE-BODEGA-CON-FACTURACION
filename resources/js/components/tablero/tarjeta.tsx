@@ -49,12 +49,12 @@ export function Tarjeta({
                 className,
             )}
         >
-            <header className="flex items-center gap-3">
+            <header className="flex min-h-8 items-center gap-2.5">
                 <span
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-(--tono)/18 text-(--tono)"
+                    className="flex shrink-0 items-center text-(--tono)"
                     style={{ '--tono': TONOS[tono] } as CSSProperties}
                 >
-                    <Icono className="size-4" aria-hidden="true" />
+                    <Icono className="size-5" aria-hidden="true" />
                 </span>
                 <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
                     {titulo}
