@@ -186,7 +186,8 @@
 
     --background: oklch(0.985 0 0);
     --foreground: oklch(0.21 0 0);
-    --card: oklch(0.965 0 0);
+    /* Apenas un matiz sobre el fondo: agrupa sin verse gris. */
+    --card: oklch(0.977 0 0);
     --card-foreground: oklch(0.21 0 0);
     --popover: oklch(0.995 0 0);
     --popover-foreground: oklch(0.21 0 0);
@@ -197,11 +198,11 @@
     --primary-texto: oklch(0.52 0.15 48);
     /* Al pasar el cursor el acento gana contraste, no lo pierde. */
     --primary-hover: oklch(0.7 0.18 50);
-    --secondary: oklch(0.945 0 0);
+    --secondary: oklch(0.96 0 0);
     --secondary-foreground: oklch(0.25 0 0);
-    --muted: oklch(0.955 0 0);
+    --muted: oklch(0.967 0 0);
     --muted-foreground: oklch(0.5 0 0);
-    --accent: oklch(0.94 0 0);
+    --accent: oklch(0.957 0 0);
     --accent-foreground: oklch(0.21 0 0);
     --destructive: oklch(0.577 0.215 27.325);
     --destructive-foreground: oklch(0.52 0.2 27.325);
@@ -217,9 +218,9 @@
     --info-foreground: oklch(0.48 0.14 250);
 
     /* Líneas: solo donde ordenan datos (filas de tablas). */
-    --border: oklch(0.93 0 0);
+    --border: oklch(0.945 0 0);
     /* Fondo de los campos de formulario. */
-    --input: oklch(0.94 0 0);
+    --input: oklch(0.958 0 0);
     --ring: oklch(0.742 0.179 53.8);
 
     /* Series de gráficos, en este orden fijo: marca, azul, aqua, violeta, magenta.
