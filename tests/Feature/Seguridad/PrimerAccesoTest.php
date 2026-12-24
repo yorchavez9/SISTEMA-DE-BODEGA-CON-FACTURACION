@@ -3,16 +3,26 @@
 namespace Tests\Feature\Seguridad;
 
 use App\Models\User;
+use App\Modules\Caja\Models\Caja;
+use App\Modules\Caja\Services\CajaService;
+use App\Modules\Configuracion\Enums\Regimen;
+use App\Modules\Configuracion\Models\Empresa;
+use App\Modules\Configuracion\Models\MetodoPago;
+use App\Modules\Inventario\Actions\RegistrarMovimiento;
 use App\Modules\Seguridad\Enums\RolBase;
+use App\Support\Cantidad;
+use App\Support\Dinero;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\UsuariosDePruebaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
+use Tests\Soporte\CreaProductos;
 use Tests\TestCase;
 
 class PrimerAccesoTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreaProductos, RefreshDatabase;
 
     /** @return array<string, string> */
     private function datos(): array
@@ -53,6 +63,39 @@ class PrimerAccesoTest extends TestCase
         $this->seed(UsuariosDePruebaSeeder::class);
         $this->assertTrue(User::query()->where('email', 'admin@bodega.test')->sole()->hasRole(RolBase::Administrador->value));
         $this->get('/registro')->assertRedirect('/login');
+    }
+
+    public function test_el_inicio_guia_al_administrador_hasta_la_primera_venta(): void
+    {
+        $this->post('/registro', $this->datos());
+        $pasos = fn (): mixed => $this->get('/dashboard')->viewData('page')['props']['primeros_pasos'];
+
+        $this->assertSame(['empresa', 'regimen', 'productos', 'stock', 'caja', 'venta', 'facturacion'], array_column($pasos(), 'clave'));
+        $this->assertSame([false, false, false, false, false, false, false], array_column($pasos(), 'hecho'));
+
+        // Solo el administrador la ve.
+        $admin = User::query()->sole();
+        $this->actingAs($this->usuarioConRol(RolBase::Cajero));
+        $this->assertNull($pasos());
+        $this->actingAs($admin);
+
+        Empresa::principal()->update(['ruc' => '20601030013', 'razon_social' => 'BODEGA ROSITA S.A.C.', 'regimen' => Regimen::Mype]);
+        $this->assertSame([true, true], array_slice(array_column($pasos(), 'hecho'), 0, 2));
+
+        // Con lo necesario hecho la guía desaparece, aunque no se conecte la facturación (opcional).
+        $usuario = $admin;
+        $producto = $this->producto();
+        app(RegistrarMovimiento::class)->entrada($usuario, $this->principal(), $producto, Cantidad::de(10), '2', 'Inicial');
+        app(CajaService::class)->abrir($usuario, Caja::query()->firstOrFail(), Dinero::de(0));
+        $this->assertNotNull($pasos());
+        $this->postJson('/ventas', [
+            'uuid' => (string) Str::uuid(), 'sucursal_id' => $this->principal()->id, 'cliente_id' => null,
+            'tipo_documento' => '00', 'modo_envio' => null, 'credito' => false, 'vence_el' => null, 'total' => $producto->precio_venta,
+            'lineas' => [['producto_id' => $producto->id, 'presentacion_id' => null, 'cantidad' => '1', 'descuento' => '0']],
+            'pagos' => [['metodo_pago_id' => MetodoPago::query()->where('nombre', 'Efectivo')->value('id'), 'monto' => $producto->precio_venta, 'referencia' => null]],
+        ])->assertOk();
+
+        $this->assertNull($pasos());
     }
 
     public function test_el_primer_registro_crea_al_administrador_y_entra(): void

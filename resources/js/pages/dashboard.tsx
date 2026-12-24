@@ -26,6 +26,8 @@ import type { LucideIcon } from 'lucide-react';
 import { Children, isValidElement, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Vacio } from '@/components/shared/vacio';
+import { PrimerosPasos } from '@/components/tablero/primeros-pasos';
+import type { PasoInicial } from '@/components/tablero/primeros-pasos';
 import { IndicadorEnVivo, useEnVivo } from '@/components/tablero/en-vivo';
 import {
     COMPARACION,
@@ -68,6 +70,7 @@ type DashboardProps = {
     panel: Panel | null;
     sin_respaldo: boolean;
     sin_doble_factor: boolean;
+    primeros_pasos: PasoInicial[] | null;
 };
 
 const NOMBRE_PERIODO: Record<FiltrosPanel['periodo'], string> = {
@@ -1014,6 +1017,7 @@ export default function Dashboard({
     panel,
     sin_respaldo,
     sin_doble_factor,
+    primeros_pasos,
 }: DashboardProps) {
     const { user } = usePage().props.auth;
     const { estado, actualizar } = useEnVivo();
@@ -1057,6 +1061,8 @@ export default function Dashboard({
                     </AlertDescription>
                 </Alert>
             )}
+
+            {primeros_pasos && <PrimerosPasos pasos={primeros_pasos} />}
 
             {sin_doble_factor && (
                 <Alert>

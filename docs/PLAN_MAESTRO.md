@@ -849,8 +849,8 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
   - Los movimientos llevan la sucursal del formulario; si cambió en otra pestaña, se rechazan.
   - Una diferencia al recibir exige motivo y queda en el detalle: ese stock no entra a ninguna sucursal.
   - `inventario:verificar` compara existencias y kardex cada noche.
-  - Pendiente para la Fase 6: registrar compras por presentación (caja) y convertir a la unidad base.
-  - Pendiente para la Fase 7: el buscador del POS debe aceptar escaneos seguidos sin esperar la respuesta.
+  - ~~Pendiente para la Fase 6: registrar compras por presentación (caja) y convertir a la unidad base.~~ Hecho: cada línea de compra elige presentación y el stock entra en unidades base.
+  - ~~Pendiente para la Fase 7: el buscador del POS debe aceptar escaneos seguidos sin esperar la respuesta.~~ Hecho: el campo se libera al instante y los escaneos se agregan en orden.
 
 ### Fase 5. Clientes y proveedores
 - **Objetivo:** directorio para vender y comprar.
