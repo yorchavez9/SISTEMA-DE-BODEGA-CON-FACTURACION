@@ -11,6 +11,7 @@ use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Seguridad\Enums\AccionAuditada;
+use App\Support\Dinero;
 use App\Support\Opciones;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,8 @@ class CobroController extends Controller
             'tipos' => Opciones::de(TipoMetodoPago::class),
             'descuento_maximo' => Configuracion::descuentoMaximo(),
             'descuento_predeterminado' => Configuracion::DESCUENTO_MAXIMO_PREDETERMINADO,
+            'egreso_maximo' => Configuracion::egresoMaximo(),
+            'egreso_predeterminado' => Configuracion::EGRESO_MAXIMO_PREDETERMINADO,
             'sucursales' => Sucursal::query()->where('activa', true)->orderBy('id')->get()
                 ->map(fn (Sucursal $sucursal): array => ['valor' => (string) $sucursal->id, 'etiqueta' => $sucursal->nombre]),
             'cajas' => Caja::query()->with('sucursal')->orderBy('sucursal_id')->orderBy('id')->get()
@@ -122,17 +125,23 @@ class CobroController extends Controller
 
     public function descuentos(Request $request, GuardarAuditado $guardar): RedirectResponse
     {
-        $datos = $request->validate(['descuento_maximo' => ['required', 'decimal:0,2', 'min:0', 'max:100']]);
+        $datos = $request->validate([
+            'descuento_maximo' => ['required', 'decimal:0,2', 'min:0', 'max:100'],
+            'egreso_maximo' => ['required', 'decimal:0,2', 'min:0', 'max:999999'],
+        ]);
 
         $guardar->ejecutar(
             $request->user(),
             Configuracion::query()->firstOrNew(['clave' => Configuracion::VENTAS]),
-            ['valor' => ['descuento_maximo' => (string) $datos['descuento_maximo']]],
+            ['valor' => [
+                'descuento_maximo' => (string) $datos['descuento_maximo'],
+                'egreso_maximo' => (string) Dinero::de((string) $datos['egreso_maximo']),
+            ]],
             AccionAuditada::PreferenciasActualizadas,
-            'Descuentos',
+            'Topes',
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Tope de descuento guardado.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Topes guardados.']);
 
         return back();
     }

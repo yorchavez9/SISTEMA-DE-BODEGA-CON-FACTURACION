@@ -165,24 +165,32 @@ function FormularioCaja({
 function Descuentos({
     maximo,
     predeterminado,
+    egreso,
+    egresoPredeterminado,
 }: {
     maximo: string;
     predeterminado: string;
+    egreso: string;
+    egresoPredeterminado: string;
 }) {
-    const formulario = useForm({ descuento_maximo: String(Number(maximo)) });
+    const formulario = useForm({
+        descuento_maximo: String(Number(maximo)),
+        egreso_maximo: String(Number(egreso)),
+    });
     const { data, setData, errors } = formulario;
 
     return (
         <Grupo
-            titulo="Descuentos"
-            descripcion="Hasta cuánto se puede rebajar el precio al vender."
+            titulo="Topes"
+            descripcion="Hasta cuánto se rebaja un precio y cuánto saca un cajero de su caja."
         >
             <FormularioAjustes
-                titulo="Descuentos"
+                titulo="Topes"
                 formulario={formulario}
                 ruta={guardarDescuentos()}
                 predeterminados={{
                     descuento_maximo: String(Number(predeterminado)),
+                    egreso_maximo: String(Number(egresoPredeterminado)),
                 }}
             >
                 <Filas>
@@ -204,6 +212,24 @@ function Descuentos({
                             paso="0.01"
                         />
                     </Fila>
+                    <Fila
+                        etiqueta="Egreso por cajero"
+                        descripcion="Lo máximo que un cajero saca de su caja en un solo egreso. Más que eso lo registra el administrador o un supervisor desde Caja."
+                        htmlFor="egreso_maximo"
+                        error={errors.egreso_maximo}
+                    >
+                        <Numero
+                            id="egreso_maximo"
+                            valor={data.egreso_maximo}
+                            onCambiar={(valor) =>
+                                setData('egreso_maximo', valor)
+                            }
+                            unidad="S/"
+                            min={0}
+                            max={999999}
+                            paso="0.01"
+                        />
+                    </Fila>
                 </Filas>
             </FormularioAjustes>
         </Grupo>
@@ -217,6 +243,8 @@ type Props = {
     sucursales: Opcion[];
     descuento_maximo: string;
     descuento_predeterminado: string;
+    egreso_maximo: string;
+    egreso_predeterminado: string;
 };
 
 export default function Cobro({
@@ -226,6 +254,8 @@ export default function Cobro({
     sucursales,
     descuento_maximo,
     descuento_predeterminado,
+    egreso_maximo,
+    egreso_predeterminado,
 }: Props) {
     const metodo = useModal<Metodo>();
     const caja = useModal<Caja>();
@@ -343,9 +373,11 @@ export default function Cobro({
                 />
             </Grupo>
             <Descuentos
-                key={descuento_maximo}
+                key={`${descuento_maximo}-${egreso_maximo}`}
                 maximo={descuento_maximo}
                 predeterminado={descuento_predeterminado}
+                egreso={egreso_maximo}
+                egresoPredeterminado={egreso_predeterminado}
             />
             <Modal
                 abierto={metodo.abierto}

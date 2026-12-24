@@ -114,6 +114,14 @@ export default function Caja({
                 <AccionesFila>
                     {fila.cerrada_at === null && !fila.propia && (
                         <AccionFila
+                            etiqueta="Registrar egreso"
+                            icono={ArrowUpFromLine}
+                            aria-label={`Registrar egreso en ${fila.caja} de ${fila.usuario}`}
+                            onClick={() => mover(fila, 'egreso')}
+                        />
+                    )}
+                    {fila.cerrada_at === null && !fila.propia && (
+                        <AccionFila
                             etiqueta="Cerrar caja"
                             icono={Lock}
                             aria-label={`Cerrar ${fila.caja} de ${fila.usuario}`}

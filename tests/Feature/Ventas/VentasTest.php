@@ -300,8 +300,8 @@ class VentasTest extends TestCase
         $datos = ['sucursal_id' => $this->principal()->id, 'nombre' => 'Caja 1', 'activa' => true];
         $this->post('/configuracion/cajas', $datos)->assertSessionHasErrors('nombre');
         $this->post('/configuracion/cajas', [...$datos, 'nombre' => 'Rápida'])->assertSessionHasNoErrors();
-        $this->put('/configuracion/descuentos', ['descuento_maximo' => '101'])->assertSessionHasErrors('descuento_maximo');
-        $this->put('/configuracion/descuentos', ['descuento_maximo' => '20'])->assertSessionHasNoErrors();
+        $this->put('/configuracion/descuentos', ['descuento_maximo' => '101', 'egreso_maximo' => '50'])->assertSessionHasErrors('descuento_maximo');
+        $this->put('/configuracion/descuentos', ['descuento_maximo' => '20', 'egreso_maximo' => '50'])->assertSessionHasNoErrors();
         $this->get('/configuracion/cobro')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('cajas', 2)->where('descuento_maximo', '20'));
     }
 

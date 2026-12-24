@@ -44,19 +44,45 @@ class CajaService
             ?? throw new OperacionDeCajaInvalida('Abre tu caja antes de continuar.');
     }
 
-    /** @return list<array{id: int, nombre: string, ocupada_por: string|null}> */
+    /** @return list<array{id: int, nombre: string, ocupada_por: string|null, al_cerrar: string|null}> */
     public function disponibles(Sucursal $sucursal): array
     {
         return array_values(Caja::query()
             ->with('abierta.usuario')->where('sucursal_id', $sucursal->id)->where('activa', true)->orderBy('id')->get()
-            ->map(fn (Caja $caja): array => ['id' => $caja->id, 'nombre' => $caja->nombre, 'ocupada_por' => $caja->abierta?->usuario->name])
+            ->map(fn (Caja $caja): array => [
+                'id' => $caja->id,
+                'nombre' => $caja->nombre,
+                'ocupada_por' => $caja->abierta?->usuario->name,
+                'al_cerrar' => $this->alCerrar($caja),
+            ])
             ->all());
     }
 
-    public function abrir(User $usuario, Caja $caja, Dinero $monto): SesionCaja
+    /** Lo que se contó en el último cierre: con eso debería empezar la siguiente apertura. */
+    public function alCerrar(Caja $caja): ?string
     {
+        $contado = SesionCaja::query()->where('caja_id', $caja->id)->whereNotNull('cerrada_at')->latest('cerrada_at')->latest('id')->value('efectivo_contado');
+
+        return $contado === null ? null : (string) Dinero::de((string) $contado);
+    }
+
+    /**
+     * Empezar con otro monto que el contado al cerrar exige explicar por qué: si
+     * el cajón no se vació, declarar menos deja un sobrante que alguien podría llevarse.
+     */
+    public function abrir(User $usuario, Caja $caja, Dinero $monto, ?string $motivo = null): SesionCaja
+    {
+        $anterior = $this->alCerrar($caja);
+        $motivo = trim((string) $motivo);
+
+        if ($anterior !== null && ! $monto->esIgualA(Dinero::de($anterior)) && $motivo === '') {
+            throw ValidationException::withMessages([
+                'motivo' => "Al cerrar se contaron S/ {$anterior}. Si empiezas con otro monto, explica por qué.",
+            ]);
+        }
+
         try {
-            return DB::transaction(function () use ($usuario, $caja, $monto): SesionCaja {
+            return DB::transaction(function () use ($usuario, $caja, $monto, $anterior, $motivo): SesionCaja {
                 // Dos aperturas simultáneas del mismo usuario esperan aquí.
                 User::query()->lockForUpdate()->findOrFail($usuario->id);
 
@@ -74,12 +100,9 @@ class CajaService
                     'monto_apertura' => (string) $monto,
                     'abierta_at' => now(),
                 ]);
-                // Junto a lo que se contó al cerrar la vez anterior: si el cajón no se vació,
-                // una apertura menor deja un sobrante que alguien podría llevarse al cerrar.
-                $anterior = SesionCaja::query()->where('caja_id', $caja->id)->whereNotNull('cerrada_at')->whereKeyNot($sesion->id)->latest('cerrada_at')->value('efectivo_contado');
                 $this->auditor->registrar(AccionAuditada::CajaAbierta, $usuario, $sesion, $caja->nombre,
-                    antes: $anterior === null ? [] : ['efectivo_al_cerrar_antes' => (string) $anterior],
-                    despues: ['monto_apertura' => (string) $monto]);
+                    antes: $anterior === null ? [] : ['efectivo_al_cerrar_antes' => $anterior],
+                    despues: ['monto_apertura' => (string) $monto] + ($motivo === '' ? [] : ['motivo' => $motivo]));
 
                 return $sesion;
             }, attempts: 3);

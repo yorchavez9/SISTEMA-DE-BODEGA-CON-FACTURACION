@@ -41,6 +41,9 @@ class Configuracion extends Model
 
     public const string DESCUENTO_MAXIMO_PREDETERMINADO = '10';
 
+    /** Lo que un cajero saca de su caja en un solo egreso sin que lo haga un supervisor. */
+    public const string EGRESO_MAXIMO_PREDETERMINADO = '50';
+
     protected $table = 'configuraciones';
 
     /** @return array{ancho_mm: int, mensaje: string, automatica: bool} */
@@ -71,6 +74,14 @@ class Configuracion extends Model
             'dias_por_vencer' => (int) ($guardado['dias_por_vencer'] ?? self::AVISOS_PREDETERMINADOS['dias_por_vencer']),
             'mensaje_cobro' => (string) ($guardado['mensaje_cobro'] ?? self::AVISOS_PREDETERMINADOS['mensaje_cobro']),
         ];
+    }
+
+    /** Monto máximo de un egreso de caja para quien no supervisa cajas. */
+    public static function egresoMaximo(): string
+    {
+        $guardado = self::query()->where('clave', self::VENTAS)->first()->valor ?? [];
+
+        return (string) ($guardado['egreso_maximo'] ?? self::EGRESO_MAXIMO_PREDETERMINADO);
     }
 
     /** Porcentaje máximo de descuento por producto, para todos los usuarios. */

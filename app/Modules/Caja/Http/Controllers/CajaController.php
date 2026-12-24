@@ -11,6 +11,7 @@ use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Configuracion\Actions\GuardarAuditado;
 use App\Modules\Configuracion\Enums\TipoMetodoPago;
+use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\Permiso;
@@ -86,7 +87,8 @@ class CajaController extends Controller
 
     public function mover(Request $request, SesionCaja $sesion): RedirectResponse
     {
-        abort_unless($sesion->user_id === $request->user()->id, 403);
+        // En su caja, el cajero; en cualquiera de la sucursal, quien supervisa (un egreso grande, por ejemplo).
+        abort_unless($sesion->user_id === $request->user()->id || $request->user()->can(Permiso::CajaSupervisar->value), 403);
         $this->exigirVisible($request, $sesion);
         $datos = $request->validate([
             'tipo' => ['required', Rule::in([TipoMovimientoCaja::Ingreso->value, TipoMovimientoCaja::Egreso->value])],
@@ -94,7 +96,16 @@ class CajaController extends Controller
             'concepto' => ['required', 'string', 'max:200'],
         ]);
 
-        $this->cajas->mover($request->user(), $sesion, TipoMovimientoCaja::from($datos['tipo']), Dinero::de((string) $datos['monto']), $datos['concepto']);
+        $tipo = TipoMovimientoCaja::from($datos['tipo']);
+        $monto = Dinero::de((string) $datos['monto']);
+        $tope = (string) Dinero::de(Configuracion::egresoMaximo());
+
+        // Un egreso grande lo registra quien supervisa cajas, no el cajero solo.
+        if ($tipo === TipoMovimientoCaja::Egreso && $monto->esMayorQue(Dinero::de($tope)) && $request->user()->cannot(Permiso::CajaSupervisar->value)) {
+            throw ValidationException::withMessages(['monto' => "Un egreso de más de S/ {$tope} lo registra el administrador o un supervisor desde esta caja."]);
+        }
+
+        $this->cajas->mover($request->user(), $sesion, $tipo, $monto, $datos['concepto']);
 
         return $this->listo('Movimiento registrado.');
     }
@@ -139,9 +150,10 @@ class CajaController extends Controller
         $datos = $request->validate([
             'caja_id' => ['required', 'integer', Rule::exists('cajas', 'id')->where('sucursal_id', $sucursal->id)],
             'monto_apertura' => ['required', 'decimal:0,2', 'min:0', 'max:999999'],
+            'motivo' => ['nullable', 'string', 'max:200'],
         ]);
 
-        $this->cajas->abrir($request->user(), Caja::query()->findOrFail($request->integer('caja_id')), Dinero::de((string) $datos['monto_apertura']));
+        $this->cajas->abrir($request->user(), Caja::query()->findOrFail($request->integer('caja_id')), Dinero::de((string) $datos['monto_apertura']), $datos['motivo'] ?? null);
 
         return $this->listo('Caja abierta. Ya puedes vender.');
     }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Caja;
 
 use App\Models\User;
 use App\Modules\Caja\Models\Caja;
+use App\Modules\Caja\Models\MovimientoCaja;
 use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Catalogo\Models\Producto;
@@ -124,16 +125,42 @@ class CajaTest extends TestCase
         $this->assertSame('100.00', $this->sesion->refresh()->efectivo_contado);
         $this->assertDatabaseCount('movimientos_caja', 0);
 
-        $this->post('/caja/abrir', ['caja_id' => $this->sesion->caja_id, 'monto_apertura' => '20'])->assertInertiaFlash('toast.type', 'success');
+        // Se empieza con lo contado al cerrar; con otro monto hay que explicar por qué.
+        $this->get('/caja')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('cajas.0.al_cerrar', '100.00'));
+        $this->post('/caja/abrir', ['caja_id' => $this->sesion->caja_id, 'monto_apertura' => '20'])->assertSessionHasErrors(['motivo' => 'Al cerrar se contaron S/ 100.00. Si empiezas con otro monto, explica por qué.']);
+        $this->assertDatabaseCount('sesiones_caja', 1);
+        $this->post('/caja/abrir', ['caja_id' => $this->sesion->caja_id, 'monto_apertura' => '20', 'motivo' => 'El dueño se llevó 80'])->assertInertiaFlash('toast.type', 'success');
         $this->assertDatabaseCount('sesiones_caja', 2);
+        $this->assertSame('El dueño se llevó 80', Auditoria::query()->latest('id')->firstOrFail()->despues['motivo'] ?? null);
     }
 
     public function test_un_egreso_no_supera_el_efectivo_y_valida_el_conteo(): void
     {
+        $this->actingAs($this->admin);
         $this->mover('egreso', '100.01')->assertInertiaFlash('toast.message', 'No hay suficiente efectivo en la caja.');
+        $this->actingAs($this->cajero);
         $this->mover('venta', '5')->assertSessionHasErrors('tipo');
         $this->cerrar(['30' => 1])->assertSessionHasErrors('conteo.0.denominacion');
         $this->cerrar(['100' => -1])->assertSessionHasErrors('conteo.0.cantidad');
+    }
+
+    public function test_un_egreso_grande_lo_registra_quien_supervisa(): void
+    {
+        $this->mover('egreso', '50')->assertInertiaFlash('toast.type', 'success');
+        $this->mover('egreso', '50.01')->assertSessionHasErrors(['monto' => 'Un egreso de más de S/ 50.00 lo registra el administrador o un supervisor desde esta caja.']);
+        $this->mover('ingreso', '80')->assertInertiaFlash('toast.type', 'success');
+
+        // El supervisor lo registra en la caja del cajero, y el tope es configurable.
+        $this->actingAs($this->admin);
+        $this->mover('egreso', '60')->assertInertiaFlash('toast.type', 'success');
+        $this->put('/configuracion/descuentos', ['descuento_maximo' => '10', 'egreso_maximo' => '70'])->assertSessionHasNoErrors();
+        $this->actingAs($this->cajero);
+        $this->mover('egreso', '70')->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame(['-50.00', '-60.00', '-70.00'], MovimientoCaja::query()->where('monto', '<', 0)->orderBy('id')->pluck('monto')->all());
+
+        // Otro cajero no toca una caja ajena.
+        $this->actingAs($this->usuarioConRol(RolBase::Cajero));
+        $this->mover('ingreso', '1')->assertForbidden();
     }
 
     public function test_solo_quien_supervisa_ve_y_cierra_cajas_ajenas(): void
@@ -146,7 +173,6 @@ class CajaTest extends TestCase
 
         $this->actingAs($this->admin);
         $this->get('/caja')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('sesiones.data.0.esperado', '100.00'));
-        $this->mover('ingreso', '5')->assertForbidden();
         $this->cerrar(['100' => 1])->assertRedirect("/caja/{$this->sesion->id}");
         $this->assertSame($this->admin->id, $this->sesion->refresh()->user_cierra_id);
     }
@@ -178,7 +204,7 @@ class CajaTest extends TestCase
         $pago = PagoProveedor::query()->where('compra_id', $compra->id)->whereNotNull('sesion_caja_id')->firstOrFail();
         app(CajaService::class)->cerrar($this->admin, $caja, ['20' => 2], null);
         $this->post("/compras/pagos/{$pago->id}/anular")->assertInertiaFlash('toast.type', 'error');
-        $caja = app(CajaService::class)->abrir($this->admin, $caja->caja, Dinero::cero());
+        $caja = app(CajaService::class)->abrir($this->admin, $caja->caja, Dinero::cero(), 'Se depositó al banco');
         $this->post("/compras/pagos/{$pago->id}/anular")->assertInertiaFlash('toast.type', 'success');
         $this->assertSame('20.00', (string) app(CajaService::class)->efectivo($caja));
     }
