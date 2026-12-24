@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ConservarAvisos;
+use App\Http\Middleware\EvitarDobleEnvio;
 use App\Modules\Catalogo\Http\Controllers\CategoriaController;
 use App\Modules\Catalogo\Http\Controllers\EtiquetaController;
 use App\Modules\Catalogo\Http\Controllers\PrecioSucursalController;
@@ -45,7 +46,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('can:'.Permiso::InventarioMover->value)->group(function () {
-        Route::post('inventario/{producto}/movimientos', [InventarioController::class, 'mover'])->name('inventario.mover');
+        Route::post('inventario/{producto}/movimientos', [InventarioController::class, 'mover'])->middleware(EvitarDobleEnvio::class)->name('inventario.mover');
         Route::post('lotes/{lote}/baja', [VencimientoController::class, 'baja'])->name('lotes.baja');
         Route::get('conteos', [ConteoController::class, 'index'])->name('conteos.index');
         Route::post('conteos', [ConteoController::class, 'store'])->name('conteos.store');
@@ -58,7 +59,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:'.Permiso::TransferenciasGestionar->value)->group(function () {
         Route::get('transferencias', [TransferenciaController::class, 'index'])->name('transferencias.index');
-        Route::post('transferencias', [TransferenciaController::class, 'store'])->name('transferencias.store');
+        Route::post('transferencias', [TransferenciaController::class, 'store'])->middleware(EvitarDobleEnvio::class)->name('transferencias.store');
         Route::post('transferencias/{transferencia}/recibir', [TransferenciaController::class, 'recibir'])->name('transferencias.recibir');
         Route::post('transferencias/{transferencia}/anular', [TransferenciaController::class, 'anular'])->name('transferencias.anular');
         Route::get('transferencias/{transferencia}/guia', [GuiaRemisionController::class, 'ver'])->name('transferencias.guia');

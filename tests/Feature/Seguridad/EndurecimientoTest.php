@@ -8,6 +8,7 @@ use App\Modules\Seguridad\Enums\RolBase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Vite;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /** Defensas transversales: cabeceras, acceso y direcciones externas. */
@@ -86,6 +87,16 @@ class EndurecimientoTest extends TestCase
         }
 
         $this->post('/login', ['email' => 'otra@bodega.pe', 'password' => 'incorrecta'])->assertTooManyRequests();
+    }
+
+    public function test_el_inicio_recuerda_al_administrador_activar_la_verificacion_en_dos_pasos(): void
+    {
+        $admin = $this->usuarioConRol(RolBase::Administrador);
+
+        $this->actingAs($admin)->get('/dashboard')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('sin_doble_factor', true));
+        $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
+        $this->get('/dashboard')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('sin_doble_factor', false));
+        $this->actingAs($this->usuarioConRol(RolBase::Cajero))->get('/dashboard')->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('sin_doble_factor', false));
     }
 
     public function test_la_api_de_facturacion_solo_puede_estar_en_internet(): void

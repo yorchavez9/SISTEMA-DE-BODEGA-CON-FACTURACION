@@ -29,6 +29,8 @@ class InicioController extends Controller
             // Solo importa donde hay datos reales.
             'sin_respaldo' => app()->isProduction() && Gate::allows(Permiso::SistemaVerEstado->value)
                 && ! ($respaldo->ultimo()?->isAfter(now()->subHours(self::HORAS_SIN_RESPALDO)) ?? false),
+            // Quien administra todo debería entrar con algo más que la contraseña.
+            'sin_doble_factor' => $request->user()->esAdministrador() && $request->user()->two_factor_confirmed_at === null,
             // Se puede entrar sin sucursal asignada: no hay nada que resumir.
             'panel' => $sucursal === null ? null : $panel->datos($request->user(), $sucursal, $request->only(['periodo', 'desde', 'hasta', 'sucursal', 'tipo'])),
         ]);

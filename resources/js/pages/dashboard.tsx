@@ -12,6 +12,7 @@ import {
     Receipt,
     ReceiptText,
     Scale,
+    ShieldAlert,
     ShoppingBasket,
     Sparkles,
     Store,
@@ -58,6 +59,7 @@ import { index as fiados } from '@/routes/fiados';
 import { index as inventario } from '@/routes/inventario';
 import { index as vender } from '@/routes/pos';
 import { index as reportes } from '@/routes/reportes';
+import { edit as seguridad } from '@/routes/security';
 import { index as vencimientos } from '@/routes/vencimientos';
 import { index as ventas } from '@/routes/ventas';
 
@@ -65,6 +67,7 @@ type DashboardProps = {
     cola: { activa: boolean; ultimo_latido: string | null } | null;
     panel: Panel | null;
     sin_respaldo: boolean;
+    sin_doble_factor: boolean;
 };
 
 const NOMBRE_PERIODO: Record<FiltrosPanel['periodo'], string> = {
@@ -1010,6 +1013,7 @@ export default function Dashboard({
     cola,
     panel,
     sin_respaldo,
+    sin_doble_factor,
 }: DashboardProps) {
     const { user } = usePage().props.auth;
     const { estado, actualizar } = useEnVivo();
@@ -1050,6 +1054,25 @@ export default function Dashboard({
                     <AlertDescription>
                         No hay una copia de seguridad reciente. Avisa a quien
                         administra el servidor.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {sin_doble_factor && (
+                <Alert>
+                    <ShieldAlert />
+                    <AlertDescription>
+                        <span>
+                            Tu cuenta administra todo el sistema y solo se
+                            protege con la contraseña.{' '}
+                            <Link
+                                href={seguridad()}
+                                className="font-medium text-primary-texto underline underline-offset-4"
+                            >
+                                Activa la verificación en dos pasos
+                            </Link>
+                            .
+                        </span>
                     </AlertDescription>
                 </Alert>
             )}

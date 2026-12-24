@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ConservarAvisos;
+use App\Http\Middleware\EvitarDobleEnvio;
 use App\Modules\Caja\Http\Controllers\CajaController;
 use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Ventas\Http\Controllers\CotizacionController;
@@ -36,7 +37,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:'.Permiso::VentasCobrar->value)->group(function () {
         Route::get('caja', [CajaController::class, 'index'])->name('caja.index');
         Route::get('caja/{sesion}', [CajaController::class, 'show'])->whereNumber('sesion')->name('caja.show');
-        Route::post('caja/{sesion}/movimientos', [CajaController::class, 'mover'])->whereNumber('sesion')->name('caja.mover');
+        Route::post('caja/{sesion}/movimientos', [CajaController::class, 'mover'])->whereNumber('sesion')->middleware(EvitarDobleEnvio::class)->name('caja.mover');
         // Pocos intentos: probar conteos hasta que cuadre revelaría lo esperado.
         Route::post('caja/{sesion}/cerrar', [CajaController::class, 'cerrar'])->whereNumber('sesion')->middleware('throttle:6,10')->name('caja.cerrar');
         Route::post('caja/abrir', [CajaController::class, 'abrir'])->name('caja.abrir');
@@ -50,13 +51,13 @@ Route::middleware('auth')->group(function () {
         Route::post('ventas/{venta}/envio/correo', [VentaController::class, 'enviarCorreo'])->middleware('throttle:10,1')->name('ventas.envio.correo');
         Route::post('ventas/{venta}/comprobante/consultar', [VentaController::class, 'consultar'])->middleware('throttle:20,1')->name('ventas.consultar');
         Route::get('fiados', [FiadoController::class, 'index'])->name('fiados.index');
-        Route::post('fiados/{cliente}/abonos', [FiadoController::class, 'abonar'])->name('fiados.abonar');
+        Route::post('fiados/{cliente}/abonos', [FiadoController::class, 'abonar'])->middleware(EvitarDobleEnvio::class)->name('fiados.abonar');
         Route::post('fiados/{cliente}/recordatorios', [FiadoController::class, 'recordar'])->middleware(ConservarAvisos::class)->name('fiados.recordar');
         Route::get('fiados/{cliente}/estado', [FiadoController::class, 'estado'])->middleware(ConservarAvisos::class)->name('fiados.estado');
     });
 
     Route::middleware('can:'.Permiso::VentasDevolver->value)->group(function () {
-        Route::post('ventas/{venta}/devolver', [VentaController::class, 'devolver'])->name('ventas.devolver');
+        Route::post('ventas/{venta}/devolver', [VentaController::class, 'devolver'])->middleware(EvitarDobleEnvio::class)->name('ventas.devolver');
         Route::post('ventas/{venta}/anular-deuda', [VentaController::class, 'anularDeuda'])->name('ventas.anular-deuda');
         Route::post('abonos/{abono}/anular', [FiadoController::class, 'anular'])->name('abonos.anular');
     });

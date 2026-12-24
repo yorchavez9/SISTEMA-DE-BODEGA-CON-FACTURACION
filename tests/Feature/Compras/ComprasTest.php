@@ -79,10 +79,13 @@ class ComprasTest extends TestCase
         $this->post("/compras/{$primera->id}/anular", ['motivo' => 'Mal escrita'])->assertInertiaFlash('toast.type', 'success');
         $this->post('/compras', $this->datos(['numero' => '123']))->assertSessionHasNoErrors();
 
-        // Sin comprobante no hay número que comparar.
-        foreach ([1, 2] as $_) {
-            $this->post('/compras', $this->datos(['tipo_comprobante' => '00', 'serie' => '', 'numero' => '']))->assertSessionHasNoErrors();
-        }
+        // Sin comprobante no hay número que comparar: un doble clic se frena, otra compra igual luego no.
+        $sinDocumento = $this->datos(['tipo_comprobante' => '00', 'serie' => '', 'numero' => '']);
+        $this->post('/compras', $sinDocumento)->assertSessionHasNoErrors();
+        $this->post('/compras', $sinDocumento)->assertInertiaFlash('toast.type', 'warning');
+        $this->assertSame(4, Compra::query()->count());
+        $this->travel(11)->seconds();
+        $this->post('/compras', $sinDocumento)->assertSessionHasNoErrors();
 
         $this->assertSame(5, Compra::query()->count());
     }

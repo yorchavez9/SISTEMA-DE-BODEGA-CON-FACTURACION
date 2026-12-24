@@ -230,6 +230,10 @@ class VentasTest extends TestCase
         $this->actingAs($this->admin)->post("/ventas/{$venta->id}/devolver", $datos)->assertInertiaFlash('toast.type', 'success');
         $this->assertSame(['1.00', '54.00'], [$venta->refresh()->saldo, $this->efectivo()]);
 
+        // Lo mismo al instante es un doble clic; un momento después, otra devolución.
+        $this->post("/ventas/{$venta->id}/devolver", $datos)->assertInertiaFlash('toast.type', 'warning');
+        $this->assertSame('1.00', $venta->refresh()->saldo);
+        $this->travel(11)->seconds();
         $this->post("/ventas/{$venta->id}/devolver", $datos)->assertInertiaFlash('toast.message', 'Elige cómo se devuelve el dinero.');
         $this->post("/ventas/{$venta->id}/devolver", [...$datos, 'metodo_pago_id' => $this->metodo('Efectivo')])->assertInertiaFlash('toast.type', 'success');
         $this->assertSame(['0.00', '50.00'], [$venta->refresh()->saldo, $this->efectivo()]);
@@ -345,6 +349,22 @@ class VentasTest extends TestCase
         // La caja del cajero que cobró no se tocó.
         $this->assertSame('50.00', $this->efectivo());
         $this->assertSame(0, MovimientoCaja::query()->where('sesion_caja_id', $this->sesion->id)->where('monto', '<', 0)->count());
+    }
+
+    public function test_un_doble_clic_registra_un_solo_abono(): void
+    {
+        $cliente = $this->clienteConCredito('50');
+        $this->vender(cambios: ['credito' => true, 'vence_el' => today()->addDays(30)->toDateString(), 'pagos' => [], 'cliente_id' => $cliente->id])->assertOk();
+        $abonar = fn (string $monto) => $this->post("/fiados/{$cliente->id}/abonos", ['monto' => $monto, 'metodo_pago_id' => $this->metodo('Efectivo')]);
+
+        // Rechazado: se corrige y reenvía de inmediato.
+        $abonar('99')->assertInertiaFlash('toast.type', 'error');
+        $abonar('99')->assertInertiaFlash('toast.type', 'error');
+
+        $abonar('3')->assertInertiaFlash('toast.type', 'success');
+        $abonar('3')->assertInertiaFlash('toast.type', 'warning');
+        $this->assertSame(1, Abono::query()->count());
+        $this->assertSame('7.00', Venta::query()->firstOrFail()->saldo);
     }
 
     public function test_un_uuid_ajeno_no_devuelve_la_venta_de_otro(): void
