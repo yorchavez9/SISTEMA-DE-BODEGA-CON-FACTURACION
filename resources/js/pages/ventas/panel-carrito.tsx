@@ -321,17 +321,19 @@ export function PanelCarrito({
                     </span>
                 </p>
                 <div className="flex gap-2">
-                    <Button
-                        variant="secondary"
-                        size="lg"
-                        className="h-14 w-14 shrink-0 rounded-xl"
-                        aria-label="Poner en espera (F8)"
-                        title="Poner en espera (F8)"
-                        disabled={unidades === 0}
-                        onClick={onEspera}
-                    >
-                        <CirclePause className="size-5" />
-                    </Button>
+                    {cobra && (
+                        <Button
+                            variant="secondary"
+                            size="lg"
+                            className="h-14 w-14 shrink-0 rounded-xl"
+                            aria-label="Poner en espera (F8)"
+                            title="Poner en espera (F8)"
+                            disabled={unidades === 0}
+                            onClick={onEspera}
+                        >
+                            <CirclePause className="size-5" />
+                        </Button>
+                    )}
                     <Button
                         variant="secondary"
                         size="lg"
@@ -343,6 +345,22 @@ export function PanelCarrito({
                     >
                         <ClipboardList className="size-5" />
                     </Button>
+                    {!cobra && (
+                        // Quien solo arma pedidos los deja para que la caja los cobre.
+                        <Button
+                            size="lg"
+                            className="h-14 flex-1 justify-between rounded-xl px-5 text-base"
+                            disabled={unidades === 0}
+                            onClick={onEspera}
+                        >
+                            <span className="flex items-center gap-2">
+                                <CirclePause className="size-5" /> Enviar a caja
+                            </span>
+                            <kbd className="hidden rounded-md bg-primary-foreground/20 px-1.5 py-0.5 font-sans text-xs font-medium md:inline">
+                                F8
+                            </kbd>
+                        </Button>
+                    )}
                     {cobra && (
                         <Button
                             size="lg"
