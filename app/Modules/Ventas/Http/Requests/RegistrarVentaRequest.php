@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ventas\Http\Requests;
 
+use App\Modules\Catalogo\Enums\AfectacionIgv;
 use App\Modules\Configuracion\Enums\ModoEnvioBoletas;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\MetodoPago;
@@ -16,12 +17,32 @@ use App\Modules\Ventas\Services\LineaVenta;
 use App\Modules\Ventas\Support\Detraccion;
 use App\Support\Cantidad;
 use App\Support\Dinero;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class RegistrarVentaRequest extends FormRequest
 {
+    public const string AVISO_IVAP = 'SUNAT pide el arroz pilado (IVAP) en un comprobante aparte: cóbralo en otra venta, o emite una nota de venta.';
+
+    /**
+     * SUNAT rechaza (código 2644) un comprobante con IVAP que lleve otros
+     * productos. En el Nuevo RUS no hay IVAP: todo va inafecto.
+     *
+     * @param  list<LineaVenta>  $lineas
+     */
+    public static function mezclaIvap(array $lineas, string $igvTasa): bool
+    {
+        if (BigDecimal::of($igvTasa)->isZero()) {
+            return false;
+        }
+
+        $ivap = array_filter($lineas, fn (LineaVenta $linea): bool => $linea->producto->tip_afe_igv === AfectacionIgv::Ivap);
+
+        return $ivap !== [] && count($ivap) < count($lineas);
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -94,6 +115,10 @@ class RegistrarVentaRequest extends FormRequest
         }
 
         $this->comprobarDocumento($documento, $empresa->regimen, $cliente, $total);
+
+        if ($documento !== DocumentoVenta::Nota && self::mezclaIvap($datos->lineas, $empresa->igv_tasa)) {
+            throw new OperacionDeVentaInvalida(self::AVISO_IVAP);
+        }
         $detraccion = Detraccion::calcular($documento, $empresa, $datos->lineas, $total);
 
         if ($detraccion === null) {

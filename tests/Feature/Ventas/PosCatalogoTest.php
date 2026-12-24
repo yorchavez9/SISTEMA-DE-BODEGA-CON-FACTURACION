@@ -114,7 +114,10 @@ class PosCatalogoTest extends TestCase
         $this->postJson('/vender/importes', ['lineas' => [
             ['producto_id' => $aceite->id, 'presentacion_id' => null, 'cantidad' => '2', 'descuento' => '0'],
             ['producto_id' => $arroz->id, 'presentacion_id' => null, 'cantidad' => '2.5', 'descuento' => '0'],
-        ]])->assertOk()->assertJson(['impuesto' => '1.94', 'igv' => '1.53', 'ivap' => '0.41', 'ivap_tasa' => '4', 'total' => '20.75']);
+        ]])->assertOk()->assertJson(['impuesto' => '1.94', 'igv' => '1.53', 'ivap' => '0.41', 'ivap_tasa' => '4', 'total' => '20.75'])
+            ->assertJsonPath('aviso_ivap', fn (?string $aviso): bool => str_contains((string) $aviso, 'comprobante aparte'));
+        $this->postJson('/vender/importes', ['lineas' => [['producto_id' => $arroz->id, 'presentacion_id' => null, 'cantidad' => '1', 'descuento' => '0']]])
+            ->assertJsonPath('aviso_ivap', null);
 
         Empresa::principal()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);
         $this->postJson('/vender/importes', ['lineas' => []])->assertOk()->assertJson(['total' => '0.00', 'separa_igv' => false]);

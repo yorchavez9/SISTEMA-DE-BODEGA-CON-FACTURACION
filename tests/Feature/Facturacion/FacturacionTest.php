@@ -138,15 +138,31 @@ class FacturacionTest extends TestCase
         $papa = $this->producto('Papa', 'KGM', ['precio_venta' => '3.33', 'tip_afe_igv' => AfectacionIgv::Exonerado, 'es_servicio' => true]);
         $arroz = $this->producto('Arroz', datos: ['precio_venta' => '4.19', 'tip_afe_igv' => AfectacionIgv::Ivap, 'es_servicio' => true]);
 
-        $this->vender(['tipo_documento' => '03', 'modo_envio' => 'individual', 'total' => '24.97', 'lineas' => [
+        $mezcla = ['tipo_documento' => '03', 'modo_envio' => 'individual', 'total' => '24.97', 'lineas' => [
             $this->linea($this->producto, '3', '0.37'), $this->linea($bolsa, '3'), $this->linea($papa, '1.255'), $this->linea($arroz, '1', '0.13'),
-        ], 'pagos' => [$this->pago('50')]]);
+        ], 'pagos' => [$this->pago('50')]];
 
-        $comprobante = $this->ultimo();
-        $this->assertSame([$comprobante->total, 'aceptado', false], [$comprobante->total_api, $comprobante->estado->value, $comprobante->totalDistinto()]);
+        // SUNAT rechaza (2644) el IVAP junto a otros productos: se avisa antes de cobrar.
+        $this->assertStringContainsString('arroz pilado (IVAP) en un comprobante aparte', $this->vender($mezcla, 422));
+        $this->assertDatabaseCount('ventas', 0);
+
+        $this->vender([...$mezcla, 'total' => '20.91', 'lineas' => array_slice($mezcla['lineas'], 0, 3)]);
+        $this->travel(11)->seconds();
+        $this->vender([...$mezcla, 'total' => '4.06', 'lineas' => [$this->linea($arroz, '1', '0.13')]]);
+
+        foreach ([101, 102] as $id) {
+            $comprobante = Comprobante::query()->where('api_id', $id)->firstOrFail();
+            $this->assertSame([$comprobante->total, 'aceptado', false], [$comprobante->total_api, $comprobante->estado->value, $comprobante->totalDistinto()]);
+        }
+
         $items = $this->api->documentos[101]['solicitud']['items'];
         $this->assertSame([1.5, 0.5], [$items[1]['icbper'], $items[1]['factor_icbper']]);
-        $this->assertSame(['10', '10', '20', '17'], array_column($items, 'tip_afe_igv'));
+        $this->assertSame(['10', '10', '20'], array_column($items, 'tip_afe_igv'));
+        $this->assertSame(['17'], array_column($this->api->documentos[102]['solicitud']['items'], 'tip_afe_igv'));
+
+        // La nota de venta no va a SUNAT: ahí sí se pueden juntar.
+        $this->travel(11)->seconds();
+        $this->vender([...$mezcla, 'tipo_documento' => '00', 'modo_envio' => null]);
     }
 
     public function test_el_registro_de_ventas_desglosa_cada_comprobante(): void

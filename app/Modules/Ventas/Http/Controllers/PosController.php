@@ -21,6 +21,7 @@ use App\Modules\Terceros\Enums\TipoDocumento;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Ventas\Enums\DocumentoVenta;
 use App\Modules\Ventas\Exceptions\OperacionDeVentaInvalida;
+use App\Modules\Ventas\Http\Requests\RegistrarVentaRequest;
 use App\Modules\Ventas\Models\VentaDetalle;
 use App\Modules\Ventas\Models\VentaEnEspera;
 use App\Modules\Ventas\Services\LineaVenta;
@@ -216,6 +217,7 @@ class PosController extends Controller
         PreciosSucursal::aplicar($productos, $sucursal->id);
         $suma = ['bruto' => Dinero::cero(), 'descuento' => Dinero::cero(), 'base' => Dinero::cero(), 'impuesto' => Dinero::cero(), 'icbper' => Dinero::cero(), 'total' => Dinero::cero()];
         $ivap = Dinero::cero();
+        $lineas = [];
 
         foreach ($datos['lineas'] as $linea) {
             $producto = $productos->get((int) $linea['producto_id']);
@@ -235,6 +237,8 @@ class PosController extends Controller
                 $suma[$campo] = $suma[$campo]->sumar($importe->{$campo});
             }
 
+            $lineas[] = $importe;
+
             // El arroz pilado paga IVAP, no IGV: se muestran aparte.
             if ($producto->tip_afe_igv === AfectacionIgv::Ivap) {
                 $ivap = $ivap->sumar($importe->impuesto);
@@ -247,6 +251,8 @@ class PosController extends Controller
             'igv' => (string) $suma['impuesto']->restar($ivap),
             'ivap' => (string) $ivap,
             'ivap_tasa' => (string) LineaVenta::TASA_IVAP,
+            // Con boleta o factura no se puede cobrar así: se avisa antes.
+            'aviso_ivap' => RegistrarVentaRequest::mezclaIvap($lineas, $empresa->igv_tasa) ? RegistrarVentaRequest::AVISO_IVAP : null,
             // En el Nuevo RUS no se separa el IGV.
             'separa_igv' => $empresa->regimen !== Regimen::NuevoRus,
         ]);

@@ -45,6 +45,8 @@ type Importes = {
     igv: string;
     ivap: string;
     ivap_tasa: string;
+    /** El carrito junta IVAP con otros productos: con boleta o factura no se cobra. */
+    aviso_ivap: string | null;
     separa_igv: boolean;
 };
 
@@ -277,6 +279,11 @@ export function PanelCarrito({
                         className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground"
                     >
                         {problema}
+                    </p>
+                )}
+                {importes?.aviso_ivap && (
+                    <p className="rounded-lg bg-aviso/15 px-3 py-2 text-sm text-aviso-foreground">
+                        {importes.aviso_ivap}
                     </p>
                 )}
                 {unidades > 0 && importes && (

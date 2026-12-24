@@ -929,6 +929,7 @@ Una venta solo se acepta si, en la sucursal activa, `existencia − cantidad ven
 - **Resultado:** facturación electrónica trazable.
 - **Ajustes al implementar (2026-12-21):**
   - **Pendiente para dar la fase por aceptada:** las pruebas V1 a V13 en beta con credenciales reales. Lo hecho se probó contra una imitación construida leyendo el código de la API.
+  - **Beta (2026-12-24):** `docs/PRUEBAS_BETA.md` con la API real: boletas (individual y resumen), facturas, pago mixto, descuento, fiado, resumen diario, baja, anulación por resumen, notas de crédito de factura y de boleta, detracción y guía de reparto, aceptadas por SUNAT con totales iguales al céntimo. Hallazgo: SUNAT rechaza (2644) el IVAP junto a otros productos; el arroz pilado va en un comprobante aparte y el POS lo avisa. Faltan 4.1 a 4.3 y varias sucursales.
   - Según ese código, `correlativo` se admite en facturas, boletas y notas, y `Idempotency-Key` repite la respuesta si el cuerpo es idéntico. Cada comprobante guarda su cuerpo y su clave, así que un reintento nunca crea otro.
   - No hay `FacturadorSimulado`: un simulador dentro del sistema podría mostrar como aceptado algo que SUNAT no vio. La imitación vive solo en las pruebas.
   - Para emitir hacen falta la conexión verificada, el régimen e IGV confirmados por la API y una serie enviada a ella. Si falta algo, el POS solo ofrece la nota de venta.
