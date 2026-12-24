@@ -1106,7 +1106,7 @@ El hosting debe permitir un worker permanente y cron.
 | **Imprescindible** | Usuarios y roles, empresa, régimen e IGV, multisucursal y series, consulta DNI/RUC, transferencias, productos con tratamiento tributario, stock y kardex, POS con pago mixto, caja, clientes, fiado, boleta individual o por resumen, factura, NC, baja, anulación de boletas, descargas |
 | **Importante** | Compras con costo promedio, proveedores, dashboard, reportes de ventas, utilidad y caja |
 | **Deseable** | Lotes y vencimientos, importación Excel, registro de ventas en Excel |
-| **Fuera** | Guías, retenciones, percepciones, liquidaciones de compra, SIRE, exportación, detracciones |
+| **Fuera** | Retenciones, percepciones, liquidaciones de compra, exportación (guías, SIRE y detracciones se hicieron después) |
 
 **Hitos**
 - **A, Fases 1 a 5, 7 y 8:** POS, stock y caja en prueba interna. No sustituye la emisión legal de comprobantes.
@@ -1132,6 +1132,7 @@ Compras puede esperar al hito C porque los ingresos se cubren con entradas de in
 | Balanza | Ninguno. **Hecho (2026-12-24)**: etiquetas EAN-13 de la balanza (prefijo 20 a 29, PLU y peso o precio) leídas en el POS |
 | Envío del comprobante por correo o WhatsApp | Ninguno en la colección. **Hecho (2026-12-22)**, sin API de mensajería |
 | Pedidos sugeridos por rotación | Ninguno. **Hecho (2026-12-22)** |
+| Detracciones (SPOT) | `detraccion` en `POST /facturas`. **Hecho (2026-12-24)**: bien del catálogo 54 y porcentaje en cada producto, cuenta del Banco de la Nación en la empresa; la factura de más de S/ 700 la declara (tipo de operación 1001 y leyenda 2006 los pone la API) y, si se fía, la cuota excluye la detracción. Una factura, un solo bien sujeto. Monto sobre el total, a 2 decimales. Cómo registrar el depósito lo decide el contador **[Contador]** |
 | POS sin conexión al servidor | Ninguno; exige rediseñar numeración y stock |
 
 ---

@@ -42,6 +42,20 @@ class ProductosTest extends TestCase
         $this->get('/actividad')->assertSee('Producto creado');
     }
 
+    public function test_la_detraccion_usa_el_catalogo_de_sunat_y_pide_el_porcentaje(): void
+    {
+        $this->post('/productos', $this->datos(['detraccion_codigo' => '999', 'detraccion_porcentaje' => '10']))->assertSessionHasErrors('detraccion_codigo');
+        $this->post('/productos', $this->datos(['detraccion_codigo' => '023', 'detraccion_porcentaje' => '']))->assertSessionHasErrors('detraccion_porcentaje');
+        $this->post('/productos', $this->datos(['detraccion_codigo' => '023', 'detraccion_porcentaje' => '4']))->assertSessionHasNoErrors();
+
+        $producto = Producto::query()->firstOrFail();
+        $this->assertSame(['023', '4.00'], [$producto->detraccion_codigo, $producto->detraccion_porcentaje]);
+
+        // Al quitar el bien, no queda el porcentaje suelto.
+        $this->put("/productos/{$producto->id}", $this->datos(['detraccion_codigo' => '', 'detraccion_porcentaje' => '4']))->assertSessionHasNoErrors();
+        $this->assertSame([null, null], [$producto->refresh()->detraccion_codigo, $producto->detraccion_porcentaje]);
+    }
+
     public function test_al_editar_conserva_las_presentaciones_y_quita_las_eliminadas(): void
     {
         $this->post('/productos', $this->datos());

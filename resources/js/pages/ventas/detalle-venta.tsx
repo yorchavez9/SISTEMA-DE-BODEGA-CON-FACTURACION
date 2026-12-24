@@ -78,6 +78,13 @@ export type Venta = {
     usuario: string;
     fecha: string;
     vence_el: string | null;
+    /** La que declara la factura: el cliente la deposita en el Banco de la Nación. */
+    detraccion?: {
+        codigo: string;
+        porcentaje: string;
+        monto: string;
+        cuenta: string;
+    } | null;
     estado: 'pagada' | 'fiada' | 'devuelta' | 'devuelta_parcial' | 'anulada';
     subtotal: string;
     descuento: string;
@@ -252,6 +259,14 @@ export function DetalleVenta({
                     ...opcional('Descuento incluido', venta.descuento),
                     ['Total', formatearSoles(venta.total)],
                     ...opcional('Redondeo a su favor', venta.redondeo),
+                    ...(venta.detraccion
+                        ? [
+                              [
+                                  `Detracción ${Number(venta.detraccion.porcentaje)} %`,
+                                  `${formatearSoles(venta.detraccion.monto)}, a la cuenta ${venta.detraccion.cuenta}`,
+                              ] as [string, string],
+                          ]
+                        : []),
                     ...opcional(
                         venta.es_deuda_anterior ? 'Anulado' : 'Devuelto',
                         venta.devuelto,

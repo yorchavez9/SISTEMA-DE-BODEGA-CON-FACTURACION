@@ -192,6 +192,42 @@ class FacturacionTest extends TestCase
         $this->assertSame('20100070970', $solicitud['cliente']['num_doc']);
     }
 
+    public function test_la_factura_de_un_bien_sujeto_lleva_la_detraccion(): void
+    {
+        $azucar = $this->producto('Azúcar rubia', 'KGM', ['precio_venta' => '4.00', 'detraccion_codigo' => '001', 'detraccion_porcentaje' => '10']);
+        $leche = $this->producto('Leche fresca', 'KGM', ['precio_venta' => '5.00', 'detraccion_codigo' => '023', 'detraccion_porcentaje' => '4']);
+
+        foreach ([$azucar, $leche] as $producto) {
+            app(RegistrarMovimiento::class)->entrada($this->admin, $this->principal(), $producto, Cantidad::de(1000), '3', 'Inicial');
+        }
+
+        $factura = ['tipo_documento' => '01', 'cliente_id' => $this->empresa->id, 'total' => '800', 'lineas' => [$this->linea($azucar, '200')], 'pagos' => [$this->pago('800')]];
+
+        // Sin la cuenta del Banco de la Nación no sale.
+        $this->assertStringContainsString('cuenta del Banco de la Nación', $this->vender($factura, 422));
+        $this->put('/configuracion/empresas/'.Empresa::principal()->id.'/detracciones', ['cuenta_detracciones' => '00-123'])->assertSessionHasErrors('cuenta_detracciones');
+        $this->put('/configuracion/empresas/'.Empresa::principal()->id.'/detracciones', ['cuenta_detracciones' => '00012345678'])->assertSessionHasNoErrors();
+
+        $this->vender($factura);
+        $this->assertSame(['cod_bien' => '001', 'porcentaje' => 10, 'monto' => 80, 'cta_banco' => '00012345678'], $this->api->documentos[101]['solicitud']['detraccion']);
+        $this->assertSame('80.00', Venta::query()->latest('id')->firstOrFail()->detraccion['monto'] ?? null);
+
+        // Con boleta, o de S/ 700 para abajo, no corresponde.
+        $this->vender([...$factura, 'tipo_documento' => '03', 'modo_envio' => 'individual']);
+        $this->vender([...$factura, 'total' => '700', 'lineas' => [$this->linea($azucar, '175')], 'pagos' => [$this->pago('700')]]);
+        $this->assertArrayNotHasKey('detraccion', $this->api->documentos[102]['solicitud']);
+        $this->assertArrayNotHasKey('detraccion', $this->api->documentos[103]['solicitud']);
+
+        // Una factura declara un solo bien sujeto.
+        $mezcla = [...$factura, 'total' => '805', 'lineas' => [$this->linea($azucar, '200'), $this->linea($leche, '1')], 'pagos' => [$this->pago('805')]];
+        $this->assertStringContainsString('distinta detracción', $this->vender($mezcla, 422));
+
+        // Al fiar, la cuota no incluye lo que el cliente deposita en el Banco de la Nación.
+        $this->empresa->update(['limite_credito' => '1000']);
+        $this->vender([...$factura, 'credito' => true, 'vence_el' => '2027-01-10', 'pagos' => []]);
+        $this->assertSame([['monto' => 720, 'fecha_pago' => '2027-01-10']], $this->api->documentos[104]['solicitud']['cuotas']);
+    }
+
     public function test_un_timeout_no_duplica_tanto_si_llego_como_si_no(): void
     {
         $this->api->fallas = ['timeout_despues'];

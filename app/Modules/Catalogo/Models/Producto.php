@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $unidad_id
  * @property AfectacionIgv $tip_afe_igv
  * @property bool $afecto_icbper
+ * @property string|null $detraccion_codigo Bien sujeto a detracción (catálogo 54).
+ * @property string|null $detraccion_porcentaje
  * @property string $precio_venta Por unidad base, con impuestos incluidos.
  * @property bool $es_servicio
  * @property bool $controla_vencimiento Sus entradas registran fecha de vencimiento.
@@ -37,7 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'codigo_interno', 'nombre', 'categoria_id', 'marca_id', 'unidad_id', 'tip_afe_igv', 'afecto_icbper',
-    'precio_venta', 'es_servicio', 'controla_vencimiento', 'activo',
+    'detraccion_codigo', 'detraccion_porcentaje', 'precio_venta', 'es_servicio', 'controla_vencimiento', 'activo',
 ])]
 class Producto extends Model
 {
@@ -156,6 +158,7 @@ class Producto extends Model
         return [
             'tip_afe_igv' => AfectacionIgv::class,
             'afecto_icbper' => 'boolean',
+            'detraccion_porcentaje' => 'decimal:2',
             'precio_venta' => 'decimal:2',
             'es_servicio' => 'boolean',
             'controla_vencimiento' => 'boolean',

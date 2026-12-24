@@ -31,6 +31,12 @@ class GuardarProducto
             $antes = $esNuevo ? [] : $this->ficha($producto);
 
             $producto->fill(Arr::except($datos, ['codigos', 'presentaciones', 'escalas', 'marca', 'codigo_interno']));
+
+            // Sin bien sujeto no queda un porcentaje suelto.
+            if (blank($producto->detraccion_codigo)) {
+                $producto->detraccion_codigo = null;
+                $producto->detraccion_porcentaje = null;
+            }
             $producto->marca_id = filled($datos['marca'] ?? null)
                 ? Marca::query()->firstOrCreate(['nombre' => $datos['marca']])->id
                 : null;
@@ -125,7 +131,7 @@ class GuardarProducto
         $producto = Producto::query()->with(['categoria.padre', 'marca', 'unidad', 'codigos', 'presentaciones', 'escalas'])->findOrFail($producto->id);
 
         return [
-            ...$producto->only(['codigo_interno', 'nombre', 'precio_venta', 'afecto_icbper', 'es_servicio', 'controla_vencimiento', 'activo']),
+            ...$producto->only(['codigo_interno', 'nombre', 'precio_venta', 'afecto_icbper', 'detraccion_codigo', 'detraccion_porcentaje', 'es_servicio', 'controla_vencimiento', 'activo']),
             'categoria' => $producto->categoria?->nombreCompleto(),
             'marca' => $producto->marca?->nombre,
             'unidad' => $producto->unidad->nombre,

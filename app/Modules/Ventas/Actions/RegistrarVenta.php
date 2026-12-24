@@ -98,6 +98,7 @@ class RegistrarVenta
             'redondeo' => (string) $cobro->redondeo,
             'saldo' => (string) $cobro->saldo,
             'vence_el' => $datos->venceEl,
+            'detraccion' => $datos->detraccion,
         ]);
 
         if ($datos->cotizacionId !== null) {

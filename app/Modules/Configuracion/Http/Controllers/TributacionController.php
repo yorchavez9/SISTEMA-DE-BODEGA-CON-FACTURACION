@@ -57,4 +57,17 @@ class TributacionController extends Controller
 
         return back();
     }
+
+    public function detracciones(Request $request, Empresa $empresa, GuardarAuditado $guardar): RedirectResponse
+    {
+        $datos = $request->validate([
+            'cuenta_detracciones' => ['nullable', 'string', 'regex:/^\d{8,20}$/D'],
+        ], ['cuenta_detracciones.regex' => 'Escribe solo los números de la cuenta, sin guiones ni espacios.']);
+
+        $guardar->ejecutar($request->user(), $empresa, ['cuenta_detracciones' => $datos['cuenta_detracciones'] ?? null], AccionAuditada::PreferenciasActualizadas, "Cuenta de detracciones de {$empresa->nombre()}");
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Cuenta de detracciones guardada.']);
+
+        return back();
+    }
 }

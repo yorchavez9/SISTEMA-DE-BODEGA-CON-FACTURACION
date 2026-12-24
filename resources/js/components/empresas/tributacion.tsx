@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/select';
 import {
     boletas as guardarBoletas,
+    detracciones as guardarDetracciones,
     tributacion as guardarTributacion,
 } from '@/routes/configuracion/empresas';
 import { NUEVO_RUS, porcentaje } from './tipos';
@@ -312,10 +313,59 @@ function EnvioDeBoletas({
     );
 }
 
+function Detracciones({
+    empresa,
+    cuenta,
+}: {
+    empresa: number;
+    cuenta: string | null;
+}) {
+    const formulario = useForm({ cuenta_detracciones: cuenta ?? '' });
+    const { data, setData, errors } = formulario;
+
+    return (
+        <Grupo
+            titulo="Detracciones"
+            descripcion="Las facturas de más de S/ 700 con productos sujetos a detracción la indican, con esta cuenta. El bien y el porcentaje se eligen en cada producto."
+        >
+            <FormularioAjustes
+                titulo="la cuenta de detracciones"
+                formulario={formulario}
+                ruta={guardarDetracciones(empresa)}
+            >
+                <Filas>
+                    <Fila
+                        etiqueta="Cuenta del Banco de la Nación"
+                        descripcion="La cuenta de detracciones de la empresa. Sin ella no se emiten facturas sujetas."
+                        htmlFor="cuenta_detracciones"
+                        error={errors.cuenta_detracciones}
+                    >
+                        <Input
+                            id="cuenta_detracciones"
+                            inputMode="numeric"
+                            maxLength={20}
+                            value={data.cuenta_detracciones}
+                            onChange={(e) =>
+                                setData(
+                                    'cuenta_detracciones',
+                                    e.target.value.replace(/\D/g, ''),
+                                )
+                            }
+                            className="w-full tabular-nums sm:w-56"
+                            autoComplete="off"
+                        />
+                    </Fila>
+                </Filas>
+            </FormularioAjustes>
+        </Grupo>
+    );
+}
+
 type Props = {
     empresa: number;
     tributacion: Tributacion;
     boletas: Boletas;
+    cuentaDetracciones: string | null;
     opciones: OpcionesEmpresa;
     conectada: boolean;
 };
@@ -324,6 +374,7 @@ export function PestanaTributacion({
     empresa,
     tributacion,
     boletas,
+    cuentaDetracciones,
     opciones,
     conectada,
 }: Props) {
@@ -341,6 +392,11 @@ export function PestanaTributacion({
                 empresa={empresa}
                 boletas={boletas}
                 opciones={opciones}
+            />
+            <Detracciones
+                key={cuentaDetracciones ?? ''}
+                empresa={empresa}
+                cuenta={cuentaDetracciones}
             />
         </>
     );

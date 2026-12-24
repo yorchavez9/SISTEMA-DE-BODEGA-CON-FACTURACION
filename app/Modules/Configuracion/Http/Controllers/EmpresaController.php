@@ -104,6 +104,7 @@ class EmpresaController extends Controller
                 'sincronizada' => $empresa->sincronizada_at !== null,
             ],
             'boletas' => ['modo' => $empresa->modo_envio_boletas->value, 'hora' => $empresa->hora_resumen],
+            'cuenta_detracciones' => $empresa->cuenta_detracciones,
             'conexion' => $conexion === null ? null : [
                 'base_url' => $conexion->base_url,
                 'api_key' => $puedeConexion ? Mascara::de($conexion->api_key) : null,

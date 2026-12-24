@@ -6,6 +6,7 @@ use App\Modules\Catalogo\Enums\AfectacionIgv;
 use App\Modules\Catalogo\Models\CodigoBarras;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\UnidadMedida;
+use App\Modules\Ventas\Support\Detraccion;
 use App\Support\Cantidad;
 use App\Support\Dinero;
 use Illuminate\Foundation\Http\FormRequest;
@@ -39,6 +40,8 @@ class GuardarProductoRequest extends FormRequest
             'unidad_id' => ['required', 'integer', Rule::exists('unidades_medida', 'id')],
             'tip_afe_igv' => ['required', Rule::enum(AfectacionIgv::class)],
             'afecto_icbper' => ['required', 'boolean'],
+            'detraccion_codigo' => ['nullable', 'string', Rule::in(array_keys(Detraccion::CATALOGO))],
+            'detraccion_porcentaje' => ['nullable', 'required_with:detraccion_codigo', 'decimal:0,2', 'gt:0', 'max:100'],
             'precio_venta' => self::PRECIO,
             'es_servicio' => ['required', 'boolean'],
             'controla_vencimiento' => ['sometimes', 'boolean'],
@@ -65,6 +68,7 @@ class GuardarProductoRequest extends FormRequest
 
         return [
             'tip_afe_igv.required' => 'Elige el tratamiento del IGV.',
+            'detraccion_porcentaje.required_with' => 'Escribe el porcentaje de la detracción.',
             'codigo_interno.regex' => $formato,
             'codigos.*.regex' => $formato,
             'presentaciones.*.codigo.regex' => $formato,

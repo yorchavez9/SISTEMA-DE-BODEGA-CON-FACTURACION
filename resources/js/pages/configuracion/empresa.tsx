@@ -370,6 +370,7 @@ type Props = {
     empresa: DatosEmpresa;
     tributacion: Tributacion;
     boletas: Boletas;
+    cuenta_detracciones: string | null;
     conexion: Conexion | null;
     cuenta?: Cuenta;
     sucursales: SucursalDeEmpresa[];
@@ -382,6 +383,7 @@ export default function PaginaEmpresa({
     empresa,
     tributacion,
     boletas,
+    cuenta_detracciones,
     conexion,
     cuenta,
     sucursales,
@@ -431,6 +433,7 @@ export default function PaginaEmpresa({
                 empresa={empresa.id}
                 tributacion={tributacion}
                 boletas={boletas}
+                cuentaDetracciones={cuenta_detracciones}
                 opciones={opciones}
                 conectada={conectada}
             />

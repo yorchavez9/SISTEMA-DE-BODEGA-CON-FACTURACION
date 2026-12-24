@@ -34,11 +34,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $sincronizada_at Cuándo confirmó la API el régimen y el IGV.
  * @property ModoEnvioBoletas $modo_envio_boletas
  * @property string $hora_resumen
+ * @property string|null $cuenta_detracciones Cuenta del Banco de la Nación.
  * @property-read ConexionFacturacion|null $conexion
  */
 #[Fillable([
     'ruc', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo', 'departamento', 'provincia', 'distrito',
-    'telefono', 'email', 'logo_path', 'regimen', 'nrus_categoria', 'igv_tasa', 'modo_envio_boletas', 'hora_resumen', 'activa',
+    'telefono', 'email', 'logo_path', 'regimen', 'nrus_categoria', 'igv_tasa', 'modo_envio_boletas', 'hora_resumen', 'cuenta_detracciones', 'activa',
 ])]
 class Empresa extends Model
 {

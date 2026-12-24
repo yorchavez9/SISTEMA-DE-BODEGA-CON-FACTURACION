@@ -32,6 +32,8 @@ export type Producto = {
     unidad: string;
     tip_afe_igv: string;
     afecto_icbper: boolean;
+    detraccion_codigo: string | null;
+    detraccion_porcentaje: string | null;
     precio_venta: string;
     es_servicio: boolean;
     controla_vencimiento: boolean;
@@ -48,6 +50,8 @@ export type OpcionesProducto = {
     marcas: string[];
     unidades: Opcion[];
     afectaciones: Opcion[];
+    /** Catálogo 54 de SUNAT, con el porcentaje de su tabla si está confirmado. */
+    detracciones: (Opcion & { porcentaje: string | null })[];
     /** Hay más de una sucursal activa: se pueden poner precios por sucursal. */
     variasSucursales: boolean;
 };
@@ -59,6 +63,8 @@ type FormularioProductoProps = {
 };
 
 const SIN_CATEGORIA = '0';
+
+const SIN_DETRACCION = 'no';
 
 function Titulo({ texto, ayuda }: { texto: string; ayuda: string }) {
     return (
@@ -82,6 +88,10 @@ export function FormularioProducto({
         unidad_id: String(producto?.unidad_id ?? opciones.unidades[0].valor),
         tip_afe_igv: producto?.tip_afe_igv ?? '',
         afecto_icbper: producto?.afecto_icbper ?? false,
+        detraccion_codigo: producto?.detraccion_codigo ?? '',
+        detraccion_porcentaje: producto?.detraccion_porcentaje
+            ? String(Number(producto.detraccion_porcentaje))
+            : '',
         precio_venta: producto?.precio_venta ?? '',
         es_servicio: producto?.es_servicio ?? false,
         controla_vencimiento: producto?.controla_vencimiento ?? false,
@@ -544,6 +554,48 @@ export function FormularioProducto({
                     </Button>
                 </>
             )}
+
+            <div className="grid gap-3 pt-3 sm:grid-cols-[1fr_8rem]">
+                <Seleccion
+                    id="detraccion_codigo"
+                    etiqueta="Detracción"
+                    valor={data.detraccion_codigo || SIN_DETRACCION}
+                    opciones={[
+                        { valor: SIN_DETRACCION, etiqueta: 'No está sujeto' },
+                        ...opciones.detracciones,
+                    ]}
+                    onCambiar={(valor) => {
+                        const bien = opciones.detracciones.find(
+                            (opcion) => opcion.valor === valor,
+                        );
+                        setData((actual) => ({
+                            ...actual,
+                            detraccion_codigo:
+                                valor === SIN_DETRACCION ? '' : valor,
+                            detraccion_porcentaje: bien?.porcentaje ?? '',
+                        }));
+                    }}
+                    error={errores.detraccion_codigo}
+                    ayuda="Solo en facturas de más de S/ 700. Confírmalo con tu contador."
+                />
+                {data.detraccion_codigo !== '' && (
+                    <Campo
+                        id="detraccion_porcentaje"
+                        etiqueta="Porcentaje"
+                        error={errores.detraccion_porcentaje}
+                    >
+                        <Input
+                            id="detraccion_porcentaje"
+                            inputMode="decimal"
+                            className="tabular-nums"
+                            value={data.detraccion_porcentaje}
+                            onChange={(e) =>
+                                setData('detraccion_porcentaje', e.target.value)
+                            }
+                        />
+                    </Campo>
+                )}
+            </div>
 
             <div className="grid gap-3 pt-3">
                 <Casilla

@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $saldo Lo que falta pagar.
  * @property string $devuelto
  * @property CarbonImmutable|null $vence_el Solo si se fió.
+ * @property array{codigo: string, porcentaje: string, monto: string, cuenta: string}|null $detraccion La que lleva la factura.
  * @property CarbonImmutable $created_at
  * @property-read Sucursal $sucursal
  * @property-read SesionCaja|null $sesion
@@ -47,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 #[Fillable([
     'uuid', 'sucursal_id', 'sesion_caja_id', 'cliente_id', 'user_id', 'tipo_documento', 'modo_envio', 'igv_tasa',
-    'subtotal', 'descuento', 'impuestos', 'icbper', 'total', 'redondeo', 'saldo', 'devuelto', 'vence_el',
+    'subtotal', 'descuento', 'impuestos', 'icbper', 'total', 'redondeo', 'saldo', 'devuelto', 'vence_el', 'detraccion',
 ])]
 class Venta extends Model
 {
@@ -166,6 +167,7 @@ class Venta extends Model
             'saldo' => 'decimal:2',
             'devuelto' => 'decimal:2',
             'vence_el' => 'immutable_date',
+            'detraccion' => 'array',
             'created_at' => 'immutable_datetime',
         ];
     }

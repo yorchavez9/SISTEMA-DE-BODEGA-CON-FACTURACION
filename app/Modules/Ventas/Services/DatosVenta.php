@@ -28,6 +28,8 @@ final readonly class DatosVenta
         public ?CarbonImmutable $venceEl,
         /** La cotización que se está cobrando: queda como vendida. */
         public ?int $cotizacionId = null,
+        /** @var array{codigo: string, porcentaje: string, monto: string, cuenta: string}|null */
+        public ?array $detraccion = null,
     ) {}
 
     /** @param  'bruto'|'total'|'base'|'impuesto'|'icbper'|'descuento'  $campo */

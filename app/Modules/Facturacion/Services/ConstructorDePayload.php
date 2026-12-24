@@ -35,6 +35,13 @@ class ConstructorDePayload
     {
         $fiado = $venta->fiado();
         $descuento = Dinero::de($venta->descuento);
+        $detraccion = $venta->detraccion;
+
+        // SUNAT: con detracción, lo pendiente de pago no incluye lo que se deposita.
+        if ($detraccion !== null && ! $fiado->esCero()) {
+            $neto = Dinero::de($venta->total)->restar(Dinero::de($detraccion['monto']));
+            $fiado = $fiado->esMayorQue($neto) ? $neto : $fiado;
+        }
 
         return array_filter([
             'serie' => $serie,
@@ -52,6 +59,12 @@ class ConstructorDePayload
                 Dinero::de($detalle->icbper),
                 $venta->igv_tasa,
             ))->all(),
+            'detraccion' => $detraccion === null ? null : [
+                'cod_bien' => $detraccion['codigo'],
+                'porcentaje' => (float) $detraccion['porcentaje'],
+                'monto' => (float) $detraccion['monto'],
+                'cta_banco' => $detraccion['cuenta'],
+            ],
             'observacion' => $descuento->esCero() ? null : "Los precios incluyen un descuento de S/ {$descuento}.",
             'enviar_automatico' => $venta->modo_envio !== ModoEnvioBoletas::Resumen,
             'solo_registro' => $venta->modo_envio === null ? null : $venta->modo_envio === ModoEnvioBoletas::Resumen,

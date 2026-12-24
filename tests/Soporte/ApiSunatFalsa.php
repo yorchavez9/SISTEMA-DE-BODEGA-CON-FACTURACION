@@ -249,6 +249,13 @@ class ApiSunatFalsa
             }
         }
 
+        // Como StoreInvoiceRequest: la detracción lleva bien, porcentaje, cuenta y monto.
+        foreach (['cod_bien', 'porcentaje', 'cta_banco', 'monto'] as $campo) {
+            if (isset($datos['detraccion']) && ! isset($datos['detraccion'][$campo])) {
+                return [['estado' => 'error', 'mensaje' => 'Datos no válidos', 'errores' => ["detraccion.{$campo}" => ['Es obligatorio.']]], 422];
+            }
+        }
+
         $total = array_sum(array_map(fn (array $item): float => $item['mto_valor_venta'] + $item['igv'] + ($item['icbper'] ?? 0), $datos['items']));
         $id = count($this->documentos) + 101;
         $this->cuentas[$id] = $cuenta;

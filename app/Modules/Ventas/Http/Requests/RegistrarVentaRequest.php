@@ -13,6 +13,7 @@ use App\Modules\Ventas\Exceptions\OperacionDeVentaInvalida;
 use App\Modules\Ventas\Services\ArmarLineas;
 use App\Modules\Ventas\Services\DatosVenta;
 use App\Modules\Ventas\Services\LineaVenta;
+use App\Modules\Ventas\Support\Detraccion;
 use App\Support\Cantidad;
 use App\Support\Dinero;
 use Carbon\CarbonImmutable;
@@ -93,6 +94,13 @@ class RegistrarVentaRequest extends FormRequest
         }
 
         $this->comprobarDocumento($documento, $empresa->regimen, $cliente, $total);
+        $detraccion = Detraccion::calcular($documento, $empresa, $datos->lineas, $total);
+
+        if ($detraccion === null) {
+            return $datos;
+        }
+
+        $datos = new DatosVenta(...[...get_object_vars($datos), 'detraccion' => $detraccion]);
 
         return $datos;
     }

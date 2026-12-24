@@ -13,6 +13,7 @@ use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Catalogo\Models\UnidadMedida;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\SucursalActiva;
+use App\Modules\Ventas\Support\Detraccion;
 use App\Support\Opciones;
 use App\Support\Orden;
 use Illuminate\Http\JsonResponse;
@@ -43,7 +44,7 @@ class ProductoController extends Controller
                 ->paginate(20)
                 ->withQueryString()
                 ->through(fn (Producto $producto): array => [
-                    ...$producto->only(['id', 'codigo_interno', 'nombre', 'categoria_id', 'unidad_id', 'afecto_icbper', 'precio_venta', 'es_servicio', 'controla_vencimiento', 'activo']),
+                    ...$producto->only(['id', 'codigo_interno', 'nombre', 'categoria_id', 'unidad_id', 'afecto_icbper', 'detraccion_codigo', 'detraccion_porcentaje', 'precio_venta', 'es_servicio', 'controla_vencimiento', 'activo']),
                     'tip_afe_igv' => $producto->tip_afe_igv->value,
                     'imagen' => $producto->urlImagen(),
                     'categoria' => $producto->categoria?->nombreCompleto(),
@@ -65,6 +66,9 @@ class ProductoController extends Controller
             'unidades' => UnidadMedida::query()->orderBy('id')->get()
                 ->map(fn (UnidadMedida $unidad): array => ['valor' => (string) $unidad->id, 'etiqueta' => "{$unidad->nombre} ({$unidad->codigo_sunat})"]),
             'afectaciones' => Opciones::de(AfectacionIgv::class),
+            'detracciones' => collect(Detraccion::CATALOGO)->map(fn (array $bien, string $codigo): array => [
+                'valor' => $codigo, 'etiqueta' => "{$codigo} · {$bien[0]}", 'porcentaje' => $bien[1],
+            ])->values(),
             // Con una sola sucursal no hay precios por sucursal que poner.
             'variasSucursales' => Sucursal::query()->where('activa', true)->count() > 1,
         ]);

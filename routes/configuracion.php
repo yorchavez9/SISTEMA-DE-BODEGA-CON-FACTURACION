@@ -34,6 +34,7 @@ Route::middleware('auth')->group(function () {
 
         Route::put('empresas/{empresa}/tributacion', [TributacionController::class, 'tributacion'])->middleware('throttle:10,1')->name('empresas.tributacion');
         Route::put('empresas/{empresa}/boletas', [TributacionController::class, 'boletas'])->name('empresas.boletas');
+        Route::put('empresas/{empresa}/detracciones', [TributacionController::class, 'detracciones'])->name('empresas.detracciones');
 
         Route::post('empresas/{empresa}/series', [SerieController::class, 'store'])->middleware('throttle:30,1')->name('series.store');
         Route::post('empresas/{empresa}/series/sincronizar', [SerieController::class, 'sincronizar'])->middleware('throttle:10,1')->name('series.sincronizar');

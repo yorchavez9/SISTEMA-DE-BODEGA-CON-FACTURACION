@@ -354,6 +354,7 @@ class VentaController extends Controller
             'usuario' => $venta->usuario->name,
             'fecha' => $venta->created_at->toIso8601String(),
             'vence_el' => $venta->vence_el?->toDateString(),
+            'detraccion' => $venta->detraccion,
             'estado' => $venta->estado(),
             'detalles' => $venta->detalles->map(fn (VentaDetalle $detalle): array => [
                 ...$detalle->only(['id', 'descripcion', 'presentacion', 'cantidad', 'devuelta', 'precio_unitario', 'descuento', 'total']),
