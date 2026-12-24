@@ -1,10 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
+    ArrowRight,
     BadgeCheck,
     Banknote,
     CalendarClock,
     ChartColumn,
-    CheckCheck,
     CircleDollarSign,
     FileWarning,
     HandCoins,
@@ -32,6 +32,7 @@ import {
 } from '@/components/tablero/filtros-tablero';
 import {
     AnilloMargen,
+    colorDe,
     ESTADOS_SUNAT,
     GraficoBarras,
     GraficoSunat,
@@ -104,14 +105,25 @@ function saludo(): string {
           : 'Buenas noches';
 }
 
-/** Cuándo pasó, corto: "14:05" si fue hoy; si no, el día. */
+const diaCorto = new Intl.DateTimeFormat('es-PE', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'America/Lima',
+});
+
+/** Cuándo pasó, corto: "hoy 14:05", "ayer 09:10" o "22 dic. 18:34". */
 function momento(fecha: string): string {
     const dia = new Date(fecha);
-    const hoy = new Date();
+    const ayer = new Date();
+    ayer.setDate(ayer.getDate() - 1);
+    const cuando =
+        dia.toDateString() === new Date().toDateString()
+            ? 'hoy'
+            : dia.toDateString() === ayer.toDateString()
+              ? 'ayer'
+              : diaCorto.format(dia);
 
-    return dia.toDateString() === hoy.toDateString()
-        ? hora.format(dia)
-        : formatearDia(fecha.slice(0, 10)).slice(0, 5);
+    return `${cuando} ${hora.format(dia)}`;
 }
 
 const SPAN: Record<number, string> = {
@@ -490,10 +502,16 @@ function Cuentas({ panel }: { panel: Panel }) {
     );
 }
 
+/** Qué parte del total es: "46 %". */
+function parte(monto: string | number, total: number): string {
+    return total > 0 ? `${Math.round((Number(monto) / total) * 100)} %` : '0 %';
+}
+
 function Demanda({ panel }: { panel: Panel }) {
     const [ver, setVer] = useState<'productos' | 'categorias'>('productos');
     const filas =
         (ver === 'productos' ? panel.productos : panel.categorias) ?? [];
+    const vendido = Number(panel.ventas?.total ?? 0);
 
     return (
         <Tarjeta
@@ -530,6 +548,7 @@ function Demanda({ panel }: { panel: Panel }) {
                     clave: nombre,
                     nombre,
                     total,
+                    detalle: vendido > 0 ? parte(total, vendido) : undefined,
                 }))}
                 vacio="Sin ventas en este período."
             />
@@ -537,69 +556,121 @@ function Demanda({ panel }: { panel: Panel }) {
     );
 }
 
-/** Cuánto se vendió con nota de venta, boleta y factura. */
-function Documentos({ panel }: { panel: Panel }) {
-    const documentos = panel.documentos!;
-    const total = documentos.reduce(
-        (suma, { total: monto }) => suma + Number(monto),
-        0,
-    );
-    // Cada documento con su color, aunque cambie el orden.
-    const tonos: Record<string, string> = {
-        '03': 'bg-chart-1',
-        '01': 'bg-chart-2',
-        '00': 'bg-chart-4',
-    };
+type Porcion = {
+    clave: string;
+    nombre: string;
+    total: string;
+    cantidad?: number;
+    color: string;
+};
+
+/** Una barra partida en porciones y, debajo, cada porción con su monto. */
+function Reparto({ titulo, filas }: { titulo: string; filas: Porcion[] }) {
+    const total = filas.reduce((suma, fila) => suma + Number(fila.total), 0);
+    const visibles = filas.filter((fila) => Number(fila.total) > 0);
 
     return (
-        <Tarjeta titulo="Por tipo de documento" icono={ReceiptText}>
-            <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted-foreground/10">
-                {total > 0 &&
-                    documentos.map(({ tipo, total: monto }) => (
-                        <div
-                            key={tipo}
-                            className={cn(
-                                'h-full transition-[width] duration-700 first:rounded-l-full last:rounded-r-full',
-                                tonos[tipo] ?? 'bg-chart-3',
-                            )}
-                            style={{
-                                width: `${(Number(monto) / total) * 100}%`,
-                            }}
-                        />
-                    ))}
+        <div className="space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                    {titulo}
+                </h3>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                    {formatearSoles(total)}
+                </span>
             </div>
-            <ul className="space-y-2.5 text-sm">
-                {documentos.map(({ tipo, nombre, total: monto, cantidad }) => (
-                    <li key={tipo} className="flex items-center gap-2">
-                        <span
-                            className={cn(
-                                'size-2 shrink-0 rounded-full',
-                                tonos[tipo] ?? 'bg-chart-3',
-                            )}
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                            {nombre}
-                        </span>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                            {cantidad}
-                        </span>
-                        <span className="shrink-0 text-right font-medium tabular-nums">
-                            {formatearSoles(monto)}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-        </Tarjeta>
+            {visibles.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                    Nada en este período.
+                </p>
+            ) : (
+                <>
+                    <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+                        {visibles.map((fila) => (
+                            <div
+                                key={fila.clave}
+                                className="h-full rounded-[3px] transition-[width] duration-700 first:rounded-l-full last:rounded-r-full"
+                                style={{
+                                    width: `${(Number(fila.total) / total) * 100}%`,
+                                    backgroundColor: fila.color,
+                                }}
+                            />
+                        ))}
+                    </div>
+                    <ul className="space-y-2 text-sm">
+                        {visibles.map((fila) => (
+                            <li
+                                key={fila.clave}
+                                className="flex items-center gap-2"
+                            >
+                                <span
+                                    className="size-2 shrink-0 rounded-full"
+                                    style={{ backgroundColor: fila.color }}
+                                />
+                                <span className="min-w-0 flex-1 truncate">
+                                    {fila.nombre}
+                                    {fila.cantidad !== undefined && (
+                                        <span className="text-muted-foreground">
+                                            {' '}
+                                            · {fila.cantidad}
+                                        </span>
+                                    )}
+                                </span>
+                                <span className="w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                                    {parte(fila.total, total)}
+                                </span>
+                                <span className="w-20 shrink-0 text-right font-medium tabular-nums">
+                                    {formatearSoles(fila.total)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+        </div>
     );
 }
 
-function iniciales(nombre: string): string {
-    return nombre
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((parte) => parte[0])
-        .join('')
-        .toUpperCase();
+// Cada documento con su color, aunque cambie el orden.
+const COLOR_DOCUMENTO: Record<string, string> = {
+    '03': 'var(--chart-1)',
+    '01': 'var(--chart-2)',
+    '00': 'var(--chart-4)',
+};
+
+/** Con qué documento y con qué medio de pago se vendió. */
+function ComoSeVendio({ panel }: { panel: Panel }) {
+    return (
+        <Tarjeta titulo="Cómo se vendió" icono={ReceiptText}>
+            <div className="space-y-6">
+                {panel.documentos && (
+                    <Reparto
+                        titulo="Por documento"
+                        filas={panel.documentos.map((documento) => ({
+                            clave: documento.tipo,
+                            nombre: documento.nombre,
+                            total: documento.total,
+                            cantidad: documento.cantidad,
+                            color:
+                                COLOR_DOCUMENTO[documento.tipo] ??
+                                'var(--chart-3)',
+                        }))}
+                    />
+                )}
+                {panel.pagos && (
+                    <Reparto
+                        titulo="Por medio de pago"
+                        filas={panel.pagos.map((pago) => ({
+                            clave: pago.nombre,
+                            nombre: pago.nombre,
+                            total: pago.total,
+                            color: colorDe(pago.nombre),
+                        }))}
+                    />
+                )}
+            </div>
+        </Tarjeta>
+    );
 }
 
 function Clientes({ panel }: { panel: Panel }) {
@@ -612,55 +683,46 @@ function Clientes({ panel }: { panel: Panel }) {
             enlace={clientes()}
             accion="Clientes"
         >
-            {lista.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                    Ninguna venta con cliente identificado en este período.
-                </p>
-            ) : (
-                <ul className="space-y-3">
-                    {lista.map(({ id, nombre, ventas: veces, total }) => (
-                        <li
-                            key={id}
-                            className="flex items-center gap-3 text-sm"
-                        >
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-primary-texto">
-                                {iniciales(nombre)}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block truncate">{nombre}</span>
-                                <span className="text-xs text-muted-foreground">
-                                    {veces} {veces === 1 ? 'compra' : 'compras'}
-                                </span>
-                            </span>
-                            <span className="font-medium tabular-nums">
-                                {formatearSoles(total)}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <ListaProporcional
+                filas={lista.map(({ id, nombre, ventas: veces, total }) => ({
+                    clave: id,
+                    nombre,
+                    total,
+                    detalle: `${veces} ${veces === 1 ? 'compra' : 'compras'}`,
+                }))}
+                vacio="Ninguna venta con cliente identificado en este período."
+            />
         </Tarjeta>
     );
 }
 
+function CajasAbiertas({ panel }: { panel: Panel }) {
+    if (!panel.cajas?.length) {
+        return null;
+    }
+
+    return (
+        <ul className="mt-auto space-y-1.5 text-xs text-muted-foreground">
+            {panel.cajas.map((sesion) => (
+                <li key={sesion.id} className="flex items-center gap-2">
+                    <span className="size-1.5 shrink-0 rounded-full bg-exito" />
+                    <span className="min-w-0">
+                        <span className="font-medium text-foreground">
+                            {sesion.nombre}
+                        </span>{' '}
+                        abierta por {sesion.usuario} desde{' '}
+                        {momento(sesion.desde)}
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 function Flujo({ panel }: { panel: Panel }) {
-    const filas = [
-        panel.caja && {
-            nombre: 'Ingresos de caja',
-            valor: panel.caja.ingresos,
-        },
-        panel.caja && {
-            nombre: 'Egresos de caja (gastos)',
-            valor: panel.caja.egresos,
-        },
-        panel.caja && {
-            nombre: 'Neto de caja',
-            valor: String(
-                Number(panel.caja.ingresos) - Number(panel.caja.egresos),
-            ),
-            fuerte: true,
-        },
-    ].filter((fila) => !!fila);
+    const ingresos = Number(panel.caja!.ingresos);
+    const egresos = Number(panel.caja!.egresos);
+    const mayor = Math.max(ingresos, egresos, 1);
 
     return (
         <Tarjeta
@@ -669,26 +731,47 @@ function Flujo({ panel }: { panel: Panel }) {
             enlace={caja()}
             accion="Ir a Caja"
         >
+            <div>
+                <p className="text-xs text-muted-foreground">Neto de caja</p>
+                <p className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">
+                    {formatearSoles(ingresos - egresos)}
+                </p>
+            </div>
             <dl className="space-y-3 text-sm">
-                {filas.map(({ nombre, valor, fuerte }) => (
-                    <div
-                        key={nombre}
-                        className="flex items-baseline justify-between gap-3"
-                    >
-                        <dt className="text-muted-foreground">{nombre}</dt>
-                        <dd
-                            className={cn(
-                                'tabular-nums',
-                                fuerte
-                                    ? 'text-lg font-semibold'
-                                    : 'font-medium',
-                            )}
-                        >
-                            {formatearSoles(valor)}
-                        </dd>
+                {[
+                    {
+                        nombre: 'Ingresos',
+                        valor: ingresos,
+                        color: 'bg-exito',
+                    },
+                    {
+                        nombre: 'Egresos y gastos',
+                        valor: egresos,
+                        color: 'bg-destructive',
+                    },
+                ].map(({ nombre, valor, color }) => (
+                    <div key={nombre}>
+                        <div className="flex items-baseline justify-between gap-3">
+                            <dt className="text-muted-foreground">{nombre}</dt>
+                            <dd className="font-medium tabular-nums">
+                                {formatearSoles(valor)}
+                            </dd>
+                        </div>
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted-foreground/10">
+                            <div
+                                className={cn(
+                                    'h-full rounded-full transition-[width] duration-700',
+                                    color,
+                                )}
+                                style={{
+                                    width: `${valor > 0 ? Math.max((valor / mayor) * 100, 2) : 0}%`,
+                                }}
+                            />
+                        </div>
                     </div>
                 ))}
             </dl>
+            <CajasAbiertas panel={panel} />
         </Tarjeta>
     );
 }
@@ -696,11 +779,13 @@ function Flujo({ panel }: { panel: Panel }) {
 type Alerta = {
     clave: string;
     icono: LucideIcon;
-    texto: string;
+    titulo: string;
+    detalle: string;
     enlace: NonNullable<Parameters<typeof Link>[0]['href']>;
     grave?: boolean;
 };
 
+/** Lo pendiente, arriba y a un clic. Si no hay nada, no ocupa lugar. */
 function Atencion({ panel }: { panel: Panel }) {
     const alertas: Alerta[] = [];
 
@@ -708,10 +793,11 @@ function Atencion({ panel }: { panel: Panel }) {
         alertas.push({
             clave: 'comprobantes',
             icono: FileWarning,
-            texto:
+            titulo:
                 panel.comprobantes === 1
-                    ? 'Un comprobante necesita corrección'
-                    : `${panel.comprobantes} comprobantes necesitan corrección`,
+                    ? '1 comprobante con problemas'
+                    : `${panel.comprobantes} comprobantes con problemas`,
+            detalle: 'Corrígelos para que lleguen a SUNAT',
             enlace: comprobantes({ query: { filtro: 'problemas' } }),
             grave: true,
         });
@@ -721,17 +807,29 @@ function Atencion({ panel }: { panel: Panel }) {
         alertas.push({
             clave: 'fiados',
             icono: HandCoins,
-            texto: `${panel.fiados.clientes === 1 ? 'Un cliente tiene' : `${panel.fiados.clientes} clientes tienen`} fiados vencidos por ${formatearSoles(panel.fiados.monto)}`,
+            titulo: `${formatearSoles(panel.fiados.monto)} en fiados vencidos`,
+            detalle:
+                panel.fiados.clientes === 1
+                    ? 'De 1 cliente'
+                    : `De ${panel.fiados.clientes} clientes`,
             enlace: fiados({ query: { ver: 'vencidos' } }),
             grave: true,
         });
     }
 
     if (panel.vencimientos) {
+        const vencidos = panel.vencimientos.lotes.filter(
+            ({ dias }) => dias < 0,
+        ).length;
+
         alertas.push({
             clave: 'vencimientos',
             icono: CalendarClock,
-            texto: `${panel.vencimientos.cantidad} ${panel.vencimientos.cantidad === 1 ? 'lote vence' : 'lotes vencen'} pronto o ya vencieron`,
+            titulo: `${panel.vencimientos.cantidad} ${panel.vencimientos.cantidad === 1 ? 'lote por vencer' : 'lotes por vencer'}`,
+            detalle:
+                vencidos > 0
+                    ? 'Algunos ya vencieron: retíralos de la venta'
+                    : 'Véndelos primero o retíralos a tiempo',
             enlace: vencimientos(),
         });
     }
@@ -740,54 +838,68 @@ function Atencion({ panel }: { panel: Panel }) {
         alertas.push({
             clave: 'stock',
             icono: PackageMinus,
-            texto: `${panel.stock.cantidad} ${panel.stock.cantidad === 1 ? 'producto por reponer' : 'productos por reponer'}: ${panel.stock.productos
+            titulo: `${panel.stock.cantidad} ${panel.stock.cantidad === 1 ? 'producto por reponer' : 'productos por reponer'}`,
+            detalle: panel.stock.productos
                 .map(({ nombre }) => nombre)
                 .slice(0, 3)
-                .join(', ')}`,
+                .join(', '),
             enlace: inventario({ query: { stock: 'bajo' } }),
         });
     }
 
+    if (alertas.length === 0) {
+        return null;
+    }
+
     return (
-        <Tarjeta titulo="Requiere atención" icono={TriangleAlert}>
-            {alertas.length === 0 ? (
-                <Vacio icono={CheckCheck}>
-                    Todo en orden. No hay nada pendiente.
-                </Vacio>
-            ) : (
-                <ul className="-mx-2 space-y-1">
-                    {alertas.map(
-                        ({ clave, icono: Icono, texto, enlace, grave }) => (
-                            <li key={clave}>
-                                <Link
-                                    href={enlace}
-                                    className="flex items-start gap-3 rounded-xl p-2 text-sm transition-colors hover:bg-accent/60 focus-visible:foco"
-                                >
-                                    <span
-                                        className={cn(
-                                            'flex size-7 shrink-0 items-center justify-center rounded-lg',
-                                            grave
-                                                ? 'bg-destructive/10 text-destructive-foreground'
-                                                : 'bg-aviso/15 text-aviso-foreground',
-                                        )}
-                                    >
-                                        <Icono
-                                            className="size-3.5"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <span className="min-w-0 pt-1">
-                                        {texto}
-                                    </span>
-                                </Link>
-                            </li>
-                        ),
-                    )}
-                </ul>
+        <section
+            aria-label="Requiere atención"
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3"
+        >
+            {alertas.map(
+                ({ clave, icono: Icono, titulo, detalle, enlace, grave }) => (
+                    <Link
+                        key={clave}
+                        href={enlace}
+                        className="group flex animate-in items-center gap-3 panel p-4 transition-colors duration-500 fade-in-0 hover:bg-accent/60 focus-visible:foco motion-reduce:animate-none"
+                    >
+                        <span
+                            className={cn(
+                                'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                                grave
+                                    ? 'bg-destructive/10 text-destructive-foreground'
+                                    : 'bg-aviso/15 text-aviso-foreground',
+                            )}
+                        >
+                            <Icono className="size-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">
+                                {titulo}
+                            </span>
+                            <span
+                                className="line-clamp-2 text-xs text-muted-foreground"
+                                title={detalle}
+                            >
+                                {detalle}
+                            </span>
+                        </span>
+                        <ArrowRight
+                            className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                        />
+                    </Link>
+                ),
             )}
-        </Tarjeta>
+        </section>
     );
 }
+
+const COLOR_ETIQUETA: Record<string, string> = {
+    Boleta: 'bg-chart-1/15',
+    Factura: 'bg-chart-2/15',
+    'Nota de venta': 'bg-chart-4/15',
+};
 
 function Actividad({ panel }: { panel: Panel }) {
     const recientes = panel.recientes!;
@@ -806,50 +918,45 @@ function Actividad({ panel }: { panel: Panel }) {
                     {recientes.map((venta) => (
                         <li
                             key={venta.id}
-                            className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm"
+                            className="flex items-center gap-3 rounded-xl px-2 py-2.5 text-sm transition-colors hover:bg-accent/40"
                         >
-                            <span className="w-11 shrink-0 text-xs text-muted-foreground tabular-nums">
-                                {momento(venta.fecha)}
-                            </span>
                             <span className="min-w-0 flex-1">
-                                <span className="block truncate">
+                                <span className="block truncate font-medium">
                                     {venta.cliente ?? 'Cliente varios'}
                                 </span>
-                                <span className="text-xs text-muted-foreground">
-                                    {venta.documento} · N.º {venta.id}
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                    Venta N.º {venta.id} ·{' '}
+                                    {momento(venta.fecha)}
                                 </span>
                             </span>
                             {venta.credito && (
-                                <span className="rounded-md bg-aviso/15 px-1.5 py-0.5 text-xs text-aviso-foreground">
+                                <span className="hidden rounded-md bg-aviso/15 px-1.5 py-0.5 text-xs text-aviso-foreground sm:inline">
                                     Fiado
                                 </span>
                             )}
                             {venta.devuelta && (
-                                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                                <span className="hidden rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground sm:inline">
                                     Devolución
                                 </span>
                             )}
-                            <span className="w-24 text-right font-medium tabular-nums">
+                            <span
+                                className={cn(
+                                    'hidden w-28 shrink-0 rounded-md px-2 py-0.5 text-center text-xs text-foreground sm:inline',
+                                    COLOR_ETIQUETA[venta.documento] ??
+                                        'bg-muted',
+                                )}
+                            >
+                                {venta.documento}
+                            </span>
+                            <span className="w-24 shrink-0 text-right font-semibold tabular-nums">
                                 {formatearSoles(venta.total)}
                             </span>
                         </li>
                     ))}
                 </ul>
             )}
-            {panel.cajas && panel.cajas.length > 0 && (
-                <div className="mt-auto flex flex-wrap gap-2 pt-1 text-xs text-muted-foreground">
-                    {panel.cajas.map((sesion) => (
-                        <span
-                            key={sesion.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-background/60 px-2 py-1"
-                        >
-                            <span className="size-1.5 rounded-full bg-primary" />
-                            {sesion.nombre} abierta por {sesion.usuario} desde{' '}
-                            {momento(sesion.desde)}
-                        </span>
-                    ))}
-                </div>
-            )}
+            {/* Quien ve la caja del período ya tiene ahí las cajas abiertas. */}
+            {!panel.caja && <CajasAbiertas panel={panel} />}
         </Tarjeta>
     );
 }
@@ -963,6 +1070,7 @@ export default function Dashboard({
                     </div>
 
                     <div className="space-y-4">
+                        <Atencion panel={panel} />
                         <Fila pesos={[8, 4]}>
                             {panel.ventas && <Ventas panel={panel} />}
                             {panel.ventas && (
@@ -982,30 +1090,15 @@ export default function Dashboard({
                         </Fila>
                         <Fila pesos={[4, 4, 4]}>
                             {panel.sunat && <Sunat panel={panel} />}
-                            {panel.pagos && (
-                                <Tarjeta
-                                    titulo="Métodos de pago"
-                                    icono={Wallet}
-                                >
-                                    {panel.pagos.length ? (
-                                        <GraficoBarras
-                                            datos={panel.pagos}
-                                            nombre="Cobrado"
-                                        />
-                                    ) : (
-                                        <p className="py-6 text-center text-sm text-muted-foreground">
-                                            Sin cobros en este período.
-                                        </p>
-                                    )}
-                                </Tarjeta>
+                            {(panel.pagos || panel.documentos) && (
+                                <ComoSeVendio panel={panel} />
                             )}
                             {conCuentas && !cuentasAlLado && (
                                 <Cuentas panel={panel} />
                             )}
                         </Fila>
-                        <Fila pesos={[5, 3, 4]}>
+                        <Fila pesos={[7, 5]}>
                             {panel.productos && <Demanda panel={panel} />}
-                            {panel.documentos && <Documentos panel={panel} />}
                             {panel.clientes && <Clientes panel={panel} />}
                         </Fila>
                         {panel.rendimiento && panel.rendimiento.length > 0 && (
@@ -1019,14 +1112,11 @@ export default function Dashboard({
                                 />
                             </Tarjeta>
                         )}
-                        <Fila pesos={[5, 7]}>
-                            <div className="flex flex-col gap-4">
-                                <Atencion panel={panel} />
-                                {panel.ventas?.utilidad && panel.caja && (
-                                    <Flujo panel={panel} />
-                                )}
-                            </div>
+                        <Fila pesos={[8, 4]}>
                             {panel.recientes && <Actividad panel={panel} />}
+                            {panel.ventas?.utilidad && panel.caja && (
+                                <Flujo panel={panel} />
+                            )}
                         </Fila>
                     </div>
                 </>
