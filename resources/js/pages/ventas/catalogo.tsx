@@ -11,6 +11,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { toast } from 'sonner';
 import { ImagenProducto } from '@/components/productos/imagen-producto';
+import { Carrusel } from '@/components/shared/carrusel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -318,30 +319,36 @@ export function Catalogo({
                 </div>
                 <div className="flex items-center gap-2">
                     {categorias.length > 0 && (
-                        <ToggleGroup
-                            type="single"
-                            aria-label="Categorías"
-                            value={String(categoria ?? 0)}
-                            onValueChange={(valor) =>
-                                valor &&
-                                setCategoria(
-                                    valor === '0' ? null : Number(valor),
-                                )
-                            }
-                            className="scrollbar-none min-w-0 flex-1 justify-start gap-1.5 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] pr-8"
+                        <Carrusel
+                            etiqueta="Categorías"
+                            elegido={categoria}
+                            className="flex-1"
                         >
-                            {[{ id: 0, nombre: 'Todo' }, ...categorias].map(
-                                ({ id, nombre }) => (
-                                    <ToggleGroupItem
-                                        key={id}
-                                        value={String(id)}
-                                        className="h-9 shrink-0 rounded-full bg-muted px-4 font-normal text-muted-foreground first:rounded-full last:rounded-full hover:bg-accent hover:text-foreground data-[state=on]:bg-primary data-[state=on]:font-medium data-[state=on]:text-primary-foreground"
-                                    >
-                                        {nombre}
-                                    </ToggleGroupItem>
-                                ),
-                            )}
-                        </ToggleGroup>
+                            <ToggleGroup
+                                type="single"
+                                aria-label="Categorías"
+                                value={String(categoria ?? 0)}
+                                onValueChange={(valor) =>
+                                    valor &&
+                                    setCategoria(
+                                        valor === '0' ? null : Number(valor),
+                                    )
+                                }
+                                className="justify-start gap-1.5"
+                            >
+                                {[{ id: 0, nombre: 'Todo' }, ...categorias].map(
+                                    ({ id, nombre }) => (
+                                        <ToggleGroupItem
+                                            key={id}
+                                            value={String(id)}
+                                            className="h-9 shrink-0 rounded-full bg-muted px-4 font-normal text-muted-foreground first:rounded-full last:rounded-full hover:bg-accent hover:text-foreground data-[state=on]:bg-primary data-[state=on]:font-medium data-[state=on]:text-primary-foreground"
+                                        >
+                                            {nombre}
+                                        </ToggleGroupItem>
+                                    ),
+                                )}
+                            </ToggleGroup>
+                        </Carrusel>
                     )}
                     <div className="ml-auto flex shrink-0 items-center gap-1">
                         <Tooltip>
