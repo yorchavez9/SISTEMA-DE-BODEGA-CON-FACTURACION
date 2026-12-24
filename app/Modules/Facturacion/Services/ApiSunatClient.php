@@ -357,6 +357,10 @@ class ApiSunatClient
             throw new FallaDeFacturacion('La dirección de la API de facturación no es válida.');
         }
 
+        // Se conecta a la IP que se acaba de revisar, no a la que el nombre resuelva después.
+        $ip = app()->isLocal() ? null : UrlDeApi::ipPublica($conexion->base_url);
+        $fijar = $ip === null ? [] : ['curl' => [CURLOPT_RESOLVE => [sprintf('%s:%d:%s', parse_url($conexion->base_url, PHP_URL_HOST), parse_url($conexion->base_url, PHP_URL_PORT) ?? 443, str_contains($ip, ':') ? "[{$ip}]" : $ip)]]];
+
         $inicio = hrtime(true);
         $respuesta = null;
 
@@ -366,6 +370,7 @@ class ApiSunatClient
                 ->acceptJson()
                 ->connectTimeout(5)
                 ->timeout(30)
+                ->withOptions($fijar)
                 ->withoutRedirecting();
 
             foreach ($archivos as $campo => $archivo) {

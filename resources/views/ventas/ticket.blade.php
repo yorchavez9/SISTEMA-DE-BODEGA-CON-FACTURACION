@@ -25,7 +25,8 @@
             td:last-child { padding-left: 2mm; text-align: right; white-space: nowrap; }
         </style>
     </head>
-    <body onload="document.fonts.ready.then(() => window.print())">
+    <body>
+        <script nonce="{{ Vite::cspNonce() }}">addEventListener('load', () => document.fonts.ready.then(() => window.print()));</script>
         <div class="centro">
             <p class="grande">{{ $empresa->nombre_comercial ?? $empresa->razon_social ?? config('app.name') }}</p>
             @if ($empresa->nombre_comercial && $empresa->razon_social)<p>{{ $empresa->razon_social }}</p>@endif

@@ -9,6 +9,7 @@ use App\Modules\Facturacion\Actions\AtenderComprobante;
 use App\Modules\Facturacion\Enums\EstadoComprobante;
 use App\Modules\Facturacion\Enums\TipoComprobante;
 use App\Modules\Facturacion\Enums\TramiteDevolucion;
+use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
 use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ComprobanteEvento;
 use App\Modules\Facturacion\Models\ResumenDiario;
@@ -22,6 +23,7 @@ use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Terceros\Services\ReglasDeDocumento;
 use App\Modules\Ventas\Models\Devolucion;
 use App\Modules\Ventas\Models\Venta;
+use App\Support\Dinero;
 use App\Support\Opciones;
 use App\Support\Orden;
 use Carbon\CarbonImmutable;
@@ -156,6 +158,13 @@ class BandejaController extends Controller
             'tipo_doc.in' => $esFactura ? 'Una factura necesita un cliente con RUC.' : 'Elige un tipo de documento de la lista.',
             'num_doc.regex' => 'El número no corresponde a ese tipo de documento.',
         ]);
+
+        // La misma regla que al vender: corregir no sirve para dejar anónima una boleta grande.
+        $limite = config()->string('bodega.boleta_sin_documento');
+
+        if ($sinDocumento && ! Dinero::de($limite)->esMayorQue(Dinero::de((string) $comprobante->total))) {
+            throw new FallaDeFacturacion("Una boleta desde S/ {$limite} necesita un cliente con documento.");
+        }
 
         $accion->reintentar($request->user(), $comprobante, $sinDocumento
             ? ['tipo_doc' => '0', 'num_doc' => '99999999', 'razon_social' => 'CONSUMIDOR FINAL']

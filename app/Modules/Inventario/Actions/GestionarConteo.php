@@ -49,6 +49,16 @@ class GestionarConteo
     /** Anota lo contado junto con el stock de ese momento. Sin cantidad, el producto vuelve a quedar sin contar. */
     public function anotar(User $usuario, Conteo $conteo, Producto $producto, ?Cantidad $contada): ?ConteoDetalle
     {
+        // Con el conteo bloqueado, una anotación no se cruza con su aplicación.
+        return DB::transaction(function () use ($usuario, $conteo, $producto, $contada): ?ConteoDetalle {
+            $conteo = Conteo::query()->lockForUpdate()->findOrFail($conteo->id);
+
+            return $this->anotarBloqueado($usuario, $conteo, $producto, $contada);
+        });
+    }
+
+    private function anotarBloqueado(User $usuario, Conteo $conteo, Producto $producto, ?Cantidad $contada): ?ConteoDetalle
+    {
         $this->exigirAbierto($conteo);
 
         if (! $conteo->productos()->whereKey($producto->id)->exists()) {

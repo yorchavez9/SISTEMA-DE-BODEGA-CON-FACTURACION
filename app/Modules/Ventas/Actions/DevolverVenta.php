@@ -14,6 +14,7 @@ use App\Modules\Inventario\Services\ControlLotes;
 use App\Modules\Inventario\Services\LineaStock;
 use App\Modules\Inventario\Services\StockService;
 use App\Modules\Seguridad\Enums\AccionAuditada;
+use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Seguridad\Services\Auditor;
 use App\Modules\Ventas\Exceptions\OperacionDeVentaInvalida;
 use App\Modules\Ventas\Models\Devolucion;
@@ -45,9 +46,10 @@ class DevolverVenta
             throw new OperacionDeVentaInvalida('Una deuda anterior no tiene productos que devolver.');
         }
 
-        // El administrador suele devolver sin tener caja propia: sale de la que cobró.
+        // Quien supervisa cajas (el administrador) puede devolver sin caja propia: sale de la que cobró.
+        // Los demás solo desde la suya, para no descuadrar la de un compañero.
         $sesion = $this->cajas->abierta($usuario, $venta->sucursal)
-            ?? ($venta->sesion?->cerrada_at === null ? $venta->sesion : null);
+            ?? ($usuario->can(Permiso::CajaSupervisar->value) && $venta->sesion?->cerrada_at === null ? $venta->sesion : null);
 
         return DB::transaction(function () use ($usuario, $venta, $lineas, $motivo, $metodo, $sesion): Devolucion {
             $sesion = $sesion === null ? null : $this->cajas->bloquear($sesion);
@@ -65,6 +67,11 @@ class DevolverVenta
 
                 if ($despues->esMayorQue(Cantidad::de($detalle->cantidad))) {
                     throw new OperacionDeVentaInvalida("No se puede devolver más {$detalle->descripcion} de lo que se vendió.");
+                }
+
+                // Lo que se vende por unidad se devuelve por unidad, como al venderlo.
+                if (! $linea['cantidad']->esEntera() && (! BigDecimal::of($detalle->factor)->isEqualTo(1) || ! $detalle->producto->unidad->permite_decimales)) {
+                    throw new OperacionDeVentaInvalida("{$detalle->descripcion} se devuelve en unidades enteras.");
                 }
 
                 // Se calcula sobre lo acumulado: al devolver todo, la suma es exacta.
@@ -94,6 +101,18 @@ class DevolverVenta
 
             if (! $reembolso->esCero() && $metodo === null) {
                 throw new OperacionDeVentaInvalida('Elige cómo se devuelve el dinero.');
+            }
+
+            // El dinero vuelve por donde entró: un pago con Yape no se devuelve en efectivo.
+            // Quien supervisa cajas puede decidir otra cosa (una tarjeta que ya no se puede extornar).
+            if (! $reembolso->esCero() && $metodo !== null && $usuario->cannot(Permiso::CajaSupervisar->value)) {
+                $conEse = $this->pagadoCon($venta, $metodo);
+
+                if ($reembolso->esMayorQue($conEse)) {
+                    throw new OperacionDeVentaInvalida($conEse->esCero()
+                        ? "Esta venta no se pagó con {$metodo->nombre}. Devuelve el dinero por el medio con que se pagó."
+                        : "Con {$metodo->nombre} solo se pagaron S/ {$conEse}. Devuelve el resto por el medio con que se pagó.");
+                }
             }
 
             $devolucion = $venta->devoluciones()->create([
@@ -148,6 +167,14 @@ class DevolverVenta
         return Dinero::de((string) $venta->pagos()->sum('monto'))
             ->sumar(Dinero::de((string) $venta->abonos()->whereNull('anulado_at')->sharedLock()->sum('monto')))
             ->restar(Dinero::de((string) $venta->devoluciones()->sharedLock()->sum('reembolso')));
+    }
+
+    /** Lo que el cliente pagó con un medio y aún no se le devolvió por ese medio. */
+    private function pagadoCon(Venta $venta, MetodoPago $metodo): Dinero
+    {
+        return Dinero::de((string) $venta->pagos()->where('metodo_pago_id', $metodo->id)->sum('monto'))
+            ->sumar(Dinero::de((string) $venta->abonos()->whereNull('anulado_at')->where('metodo_pago_id', $metodo->id)->sum('monto')))
+            ->restar(Dinero::de((string) $venta->devoluciones()->where('metodo_pago_id', $metodo->id)->sum('reembolso')));
     }
 
     private static function valor(VentaDetalle $detalle, Cantidad $cantidad): Dinero

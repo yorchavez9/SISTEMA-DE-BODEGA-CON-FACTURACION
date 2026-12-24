@@ -15,6 +15,11 @@ class UserPolicy
     {
         return $actor->can(Permiso::UsuariosGestionar->value)
             && ! $usuario->esAdministrador()
+            // Los datos propios se cambian en el perfil, que pide la contraseña actual.
+            && $actor->isNot($usuario)
+            // Entre pares que gestionan usuarios, uno podría cambiarle la contraseña al otro
+            // y actuar con su nombre: a quien gestiona usuarios solo lo edita el administrador.
+            && ($actor->esAdministrador() || ! in_array(Permiso::UsuariosGestionar->value, $usuario->permisos(), true))
             && $actor->tieneTodos($usuario->permisos());
     }
 }

@@ -37,7 +37,8 @@ Route::middleware('auth')->group(function () {
         Route::get('caja', [CajaController::class, 'index'])->name('caja.index');
         Route::get('caja/{sesion}', [CajaController::class, 'show'])->whereNumber('sesion')->name('caja.show');
         Route::post('caja/{sesion}/movimientos', [CajaController::class, 'mover'])->whereNumber('sesion')->name('caja.mover');
-        Route::post('caja/{sesion}/cerrar', [CajaController::class, 'cerrar'])->whereNumber('sesion')->name('caja.cerrar');
+        // Pocos intentos: probar conteos hasta que cuadre revelaría lo esperado.
+        Route::post('caja/{sesion}/cerrar', [CajaController::class, 'cerrar'])->whereNumber('sesion')->middleware('throttle:6,10')->name('caja.cerrar');
         Route::post('caja/abrir', [CajaController::class, 'abrir'])->name('caja.abrir');
         Route::get('ventas', [VentaController::class, 'index'])->name('ventas.index');
         Route::post('ventas', [VentaController::class, 'store'])->middleware(ConservarAvisos::class)->name('ventas.store');

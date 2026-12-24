@@ -15,6 +15,7 @@ use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Writer\XLSX\Options;
 use OpenSpout\Writer\XLSX\Writer;
 use Throwable;
+use ZipArchive;
 
 class HojaExcel
 {
@@ -24,9 +25,16 @@ class HojaExcel
     /** Hasta dónde se busca la fila de títulos. */
     private const int FILAS_DE_TITULO = 10;
 
+    /**
+     * Lo que puede ocupar el archivo ya descomprimido. Mil filas caben con
+     * holgura; más es un archivo armado para agotar la memoria del servidor.
+     */
+    private const int BYTES_DESCOMPRIMIDOS = 30 * 1024 * 1024;
+
     /** @return list<Fila> */
     public function leer(string $ruta, Importador $importador): array
     {
+        $this->exigirTamanoRazonable($ruta);
         $lector = new Reader(new OpcionesDeLectura(SHOULD_PRESERVE_EMPTY_ROWS: true));
 
         try {
@@ -47,6 +55,28 @@ class HojaExcel
         }
 
         return [];
+    }
+
+    /** Un .xlsx es un zip: se revisa lo que ocupará antes de que el lector lo abra. */
+    private function exigirTamanoRazonable(string $ruta): void
+    {
+        $zip = new ZipArchive;
+
+        if ($zip->open($ruta, ZipArchive::RDONLY) !== true) {
+            throw new ArchivoInvalido('No se pudo leer el archivo. Ábrelo en Excel, guárdalo como .xlsx y vuelve a intentarlo.');
+        }
+
+        $total = 0;
+
+        for ($indice = 0; $indice < $zip->numFiles; $indice++) {
+            $total += (int) ($zip->statIndex($indice)['size'] ?? 0);
+        }
+
+        $zip->close();
+
+        if ($total > self::BYTES_DESCOMPRIMIDOS) {
+            throw new ArchivoInvalido('El archivo es demasiado grande por dentro. Copia solo los datos en la plantilla y vuelve a intentarlo.');
+        }
     }
 
     public function escribirPlantilla(Importador $importador, string $ruta): void

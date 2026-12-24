@@ -13,6 +13,7 @@ use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
+use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Seguridad\Enums\RolBase;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Ventas\Models\Abono;
@@ -298,6 +299,63 @@ class VentasTest extends TestCase
         $this->put('/configuracion/descuentos', ['descuento_maximo' => '101'])->assertSessionHasErrors('descuento_maximo');
         $this->put('/configuracion/descuentos', ['descuento_maximo' => '20'])->assertSessionHasNoErrors();
         $this->get('/configuracion/cobro')->assertInertia(fn (AssertableInertia $pagina) => $pagina->has('cajas', 2)->where('descuento_maximo', '20'));
+    }
+
+    public function test_un_abono_cobrado_en_otra_sucursal_no_se_anula_desde_aqui(): void
+    {
+        $cliente = $this->clienteConCredito('50');
+        $this->vender(cambios: ['credito' => true, 'vence_el' => today()->addDays(30)->toDateString(), 'pagos' => [], 'cliente_id' => $cliente->id])->assertOk();
+        $this->post("/fiados/{$cliente->id}/abonos", ['monto' => '6', 'metodo_pago_id' => $this->metodo('Efectivo')])->assertInertiaFlash('toast.type', 'success');
+        $abono = Abono::query()->firstOrFail();
+
+        // Un encargado de otra sucursal, con su caja abierta allí.
+        $norte = $this->sucursal();
+        $encargado = $this->usuarioConPermisos(...[...$this->permisosIniciales(RolBase::Cajero), Permiso::VentasDevolver]);
+        $encargado->sucursales()->sync([$norte->id]);
+        app(CajaService::class)->abrir($encargado, Caja::query()->create(['sucursal_id' => $norte->id, 'nombre' => 'Caja Norte'])->refresh(), Dinero::de(100));
+
+        $this->actingAs($encargado)->post("/abonos/{$abono->id}/anular")
+            ->assertInertiaFlash('toast.message', 'Este abono se cobró en otra sucursal: anúlalo desde allí.');
+        $this->assertNull($abono->refresh()->anulado_at);
+        $this->assertSame('4.00', Venta::query()->firstOrFail()->saldo);
+        $this->assertSame(0, MovimientoCaja::query()->where('monto', '<', 0)->count());
+    }
+
+    public function test_el_dinero_se_devuelve_por_donde_entro_y_desde_la_caja_propia(): void
+    {
+        $this->vender(cambios: ['pagos' => [['metodo_pago_id' => $this->metodo('Yape'), 'monto' => '10', 'referencia' => '123456']]])->assertOk();
+        $venta = Venta::query()->firstOrFail();
+        $detalle = $venta->detalles()->firstOrFail()->id;
+        $encargado = $this->usuarioConPermisos(...[...$this->permisosIniciales(RolBase::Cajero), Permiso::VentasDevolver, Permiso::VentasVerTodas]);
+        $devolver = fn (string $cantidad, string $metodo) => $this->actingAs($encargado)->post("/ventas/{$venta->id}/devolver", [
+            'motivo' => 'Cambio', 'metodo_pago_id' => $this->metodo($metodo),
+            'lineas' => [['detalle_id' => $detalle, 'cantidad' => $cantidad, 'reingresa' => true]],
+        ]);
+
+        // Sin caja propia no sale de la del cajero que cobró.
+        $devolver('1', 'Yape')->assertInertiaFlash('toast.message', 'Abre una caja: el dinero devuelto debe salir de ella.');
+        app(CajaService::class)->abrir($encargado, $this->otraCaja(), Dinero::de(100));
+
+        // Se pagó con Yape: no se entrega en efectivo, ni por fracciones de una unidad.
+        $devolver('1', 'Efectivo')->assertInertiaFlash('toast.message', 'Esta venta no se pagó con Efectivo. Devuelve el dinero por el medio con que se pagó.');
+        $devolver('0.5', 'Yape')->assertInertiaFlash('toast.message', 'Aceite se devuelve en unidades enteras.');
+        $devolver('1', 'Yape')->assertInertiaFlash('toast.type', 'success');
+
+        $this->assertSame('5.00', $venta->refresh()->devuelto);
+        // La caja del cajero que cobró no se tocó.
+        $this->assertSame('50.00', $this->efectivo());
+        $this->assertSame(0, MovimientoCaja::query()->where('sesion_caja_id', $this->sesion->id)->where('monto', '<', 0)->count());
+    }
+
+    public function test_un_uuid_ajeno_no_devuelve_la_venta_de_otro(): void
+    {
+        $datos = $this->datos();
+        $this->postJson('/ventas', $datos)->assertOk();
+        app(CajaService::class)->abrir($this->admin, $this->otraCaja(), Dinero::de(0));
+
+        $this->actingAs($this->admin)->postJson('/ventas', $datos)->assertUnprocessable()
+            ->assertJsonMissingPath('total')->assertJsonPath('message', 'No se pudo registrar la venta. Recarga la página y vuelve a intentarlo.');
+        $this->assertDatabaseCount('ventas', 1);
     }
 
     /** @param  array<string, mixed>  $cambios

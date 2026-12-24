@@ -13,6 +13,7 @@ use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
+use App\Modules\Seguridad\Enums\Permiso;
 use App\Modules\Seguridad\Enums\RolBase;
 use App\Modules\Ventas\Models\Venta;
 use App\Support\Cantidad;
@@ -92,6 +93,19 @@ class PreciosSucursalTest extends TestCase
 
         $this->actingAs($this->usuarioConRol(RolBase::Cajero));
         $this->guardar([])->assertForbidden();
+    }
+
+    public function test_cada_encargado_fija_precios_solo_en_sus_sucursales(): void
+    {
+        $this->guardar([['sucursal_id' => $this->norte->id, 'presentacion_id' => null, 'precio' => '6']])->assertOk();
+        // Trabaja solo en la principal: no ve ni cambia los precios de Norte.
+        $this->actingAs($this->usuarioConPermisos(Permiso::ProductosVer, Permiso::ProductosGestionar));
+
+        $this->getJson("/productos/{$this->aceite->id}/precios")->assertJsonCount(1, 'sucursales');
+        $this->guardar([['sucursal_id' => $this->norte->id, 'presentacion_id' => null, 'precio' => '1']])->assertJsonValidationErrors('precios.0.sucursal_id');
+        // Guardar lo suyo no borra el precio que puso el administrador en Norte.
+        $this->guardar([])->assertOk();
+        $this->assertDatabaseHas('precios_sucursal', ['sucursal_id' => $this->norte->id, 'precio' => '6.00']);
     }
 
     public function test_el_punto_de_venta_y_el_cobro_usan_el_precio_de_la_sucursal(): void

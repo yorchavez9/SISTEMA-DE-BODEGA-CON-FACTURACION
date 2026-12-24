@@ -21,7 +21,8 @@
             svg { display: block; fill: #000; }
         </style>
     </head>
-    <body onload="document.fonts.ready.then(() => window.print())">
+    <body>
+        <script nonce="{{ Vite::cspNonce() }}">addEventListener('load', () => document.fonts.ready.then(() => window.print()));</script>
         <main class="{{ $formato->esHoja() ? 'hoja' : 'rollo' }}">
             @foreach ($etiquetas as $etiqueta)
                 <div class="etiqueta">

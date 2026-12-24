@@ -23,12 +23,12 @@ use Illuminate\Validation\ValidationException;
  */
 class PrecioSucursalController extends Controller
 {
-    public function ver(Producto $producto): JsonResponse
+    public function ver(Request $request, Producto $producto): JsonResponse
     {
         $producto->load(['unidad', 'presentaciones', 'preciosSucursal']);
 
         return response()->json([
-            'sucursales' => $this->sucursales()->map->only(['id', 'nombre'])->values(),
+            'sucursales' => $this->sucursales($request)->map->only(['id', 'nombre'])->values(),
             'filas' => $this->filas($producto),
             'precios' => $producto->preciosSucursal->map->only(['sucursal_id', 'presentacion_id', 'precio'])->values(),
         ]);
@@ -36,7 +36,7 @@ class PrecioSucursalController extends Controller
 
     public function guardar(Request $request, Producto $producto, Auditor $auditor): JsonResponse
     {
-        $sucursales = $this->sucursales();
+        $sucursales = $this->sucursales($request);
         $datos = $request->validate([
             'precios' => ['present', 'array', 'list', 'max:500'],
             'precios.*.sucursal_id' => ['required', 'integer', Rule::in($sucursales->modelKeys())],
@@ -84,10 +84,15 @@ class PrecioSucursalController extends Controller
             : 'Precios por sucursal guardados.']);
     }
 
-    /** @return Collection<int, Sucursal> */
-    private function sucursales(): Collection
+    /**
+     * Solo las sucursales en que trabaja quien edita: el encargado de una no fija
+     * los precios de otra. Al guardar solo se tocan estas.
+     *
+     * @return Collection<int, Sucursal>
+     */
+    private function sucursales(Request $request): Collection
     {
-        return Sucursal::query()->where('activa', true)->orderBy('cod_local')->get();
+        return $request->user()->sucursalesDisponibles()->sortBy('cod_local')->values();
     }
 
     /** @return list<array{presentacion_id: int|null, nombre: string, general: string}> */

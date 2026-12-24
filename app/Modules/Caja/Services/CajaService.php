@@ -74,7 +74,12 @@ class CajaService
                     'monto_apertura' => (string) $monto,
                     'abierta_at' => now(),
                 ]);
-                $this->auditor->registrar(AccionAuditada::CajaAbierta, $usuario, $sesion, $caja->nombre, despues: ['monto_apertura' => (string) $monto]);
+                // Junto a lo que se contó al cerrar la vez anterior: si el cajón no se vació,
+                // una apertura menor deja un sobrante que alguien podría llevarse al cerrar.
+                $anterior = SesionCaja::query()->where('caja_id', $caja->id)->whereNotNull('cerrada_at')->whereKeyNot($sesion->id)->latest('cerrada_at')->value('efectivo_contado');
+                $this->auditor->registrar(AccionAuditada::CajaAbierta, $usuario, $sesion, $caja->nombre,
+                    antes: $anterior === null ? [] : ['efectivo_al_cerrar_antes' => (string) $anterior],
+                    despues: ['monto_apertura' => (string) $monto]);
 
                 return $sesion;
             }, attempts: 3);

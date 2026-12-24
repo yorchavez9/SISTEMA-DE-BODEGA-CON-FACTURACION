@@ -16,7 +16,10 @@ class HandleAppearance
      */
     public function handle(Request $request, Closure $next): Response
     {
-        View::share('appearance', $request->cookie('appearance') ?? 'system');
+        // La cookie no va cifrada y termina dentro de un script: solo valores conocidos.
+        $apariencia = $request->cookie('appearance');
+
+        View::share('appearance', in_array($apariencia, ['light', 'dark', 'system'], true) ? $apariencia : 'system');
 
         return $next($request);
     }

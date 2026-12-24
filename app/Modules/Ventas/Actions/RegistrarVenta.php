@@ -45,15 +45,30 @@ class RegistrarVenta
         try {
             return DB::transaction(fn (): Venta => $this->registrar($usuario, $sucursal, $sesion, $datos), attempts: 3);
         } catch (UniqueConstraintViolationException $error) {
-            return Venta::query()->where('uuid', $datos->uuid)->first() ?? throw $error;
+            return $this->repetida($usuario, $sucursal, $datos->uuid) ?? throw $error;
         }
+    }
+
+    /**
+     * La venta ya registrada con ese uuid, solo si es de quien reintenta: un uuid
+     * ajeno no debe devolver la venta (y el cobro) de otra persona.
+     */
+    private function repetida(User $usuario, Sucursal $sucursal, string $uuid): ?Venta
+    {
+        $venta = Venta::query()->where('uuid', $uuid)->first();
+
+        if ($venta !== null && ($venta->user_id !== $usuario->id || $venta->sucursal_id !== $sucursal->id)) {
+            throw new OperacionDeVentaInvalida('No se pudo registrar la venta. Recarga la página y vuelve a intentarlo.');
+        }
+
+        return $venta;
     }
 
     private function registrar(User $usuario, Sucursal $sucursal, SesionCaja $sesion, DatosVenta $datos): Venta
     {
         // El orden de los bloqueos es siempre caja, cliente, ventas, stock y serie.
         $sesion = $this->cajas->bloquear($sesion);
-        $repetida = Venta::query()->where('uuid', $datos->uuid)->first();
+        $repetida = $this->repetida($usuario, $sucursal, $datos->uuid);
 
         if ($repetida !== null) {
             return $repetida;

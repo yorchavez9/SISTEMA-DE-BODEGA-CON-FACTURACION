@@ -20,7 +20,8 @@ type Movimiento = {
     concepto: string;
     usuario: string;
     fecha: string;
-    monto: string;
+    /** Null mientras la caja está abierta y quien la ve es quien la cuenta. */
+    monto: string | null;
 };
 
 type Props = {
@@ -58,7 +59,17 @@ const columnas: Columna<Movimiento>[] = [
         clave: 'monto',
         ordenable: true,
         titulo: 'Monto',
-        celda: (fila) => formatearSoles(fila.monto),
+        celda: (fila) =>
+            fila.monto === null ? (
+                <span
+                    className="text-muted-foreground"
+                    title="Se ve al cerrar la caja"
+                >
+                    —
+                </span>
+            ) : (
+                formatearSoles(fila.monto)
+            ),
         numerica: true,
     },
 ];

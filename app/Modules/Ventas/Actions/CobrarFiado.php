@@ -4,6 +4,7 @@ namespace App\Modules\Ventas\Actions;
 
 use App\Models\User;
 use App\Modules\Caja\Enums\TipoMovimientoCaja;
+use App\Modules\Caja\Models\SesionCaja;
 use App\Modules\Caja\Services\CajaService;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Sucursal;
@@ -63,6 +64,14 @@ class CobrarFiado
     /** Corrige un abono mal registrado: el dinero sale de la caja de quien lo anula. */
     public function anular(User $usuario, Sucursal $sucursal, Abono $abono): void
     {
+        // El dinero entró en la caja de una sucursal: solo desde ella se devuelve.
+        $cobradoEn = SesionCaja::query()->whereKey($abono->sesion_caja_id)
+            ->join('cajas', 'cajas.id', '=', 'sesiones_caja.caja_id')->value('cajas.sucursal_id');
+
+        if ((int) $cobradoEn !== $sucursal->id) {
+            throw new OperacionDeVentaInvalida('Este abono se cobró en otra sucursal: anúlalo desde allí.');
+        }
+
         $sesion = $this->cajas->exigir($usuario, $sucursal);
 
         DB::transaction(function () use ($usuario, $sesion, $abono): void {

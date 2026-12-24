@@ -49,6 +49,7 @@ enum AccionAuditada: string
     case CajaAbierta = 'caja.abierta';
     case CajaMovida = 'caja.movida';
     case CajaCerrada = 'caja.cerrada';
+    case CierreRechazado = 'caja.cierre_rechazado';
     case DescuentoAplicado = 'venta.descuento';
     case VentaDevuelta = 'venta.devuelta';
     case AbonoRegistrado = 'abono.registrado';
@@ -117,6 +118,7 @@ enum AccionAuditada: string
             self::CajaAbierta => 'Caja abierta',
             self::CajaMovida => 'Ingreso o egreso de caja',
             self::CajaCerrada => 'Caja cerrada',
+            self::CierreRechazado => 'Intento de cierre con un conteo que no cuadra',
             self::DescuentoAplicado => 'Venta con descuento',
             self::VentaDevuelta => 'Devolución de venta',
             self::AbonoRegistrado => 'Abono de cliente',

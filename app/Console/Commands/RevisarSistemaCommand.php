@@ -61,8 +61,11 @@ class RevisarSistemaCommand extends Command
         $this->comprobar($https, "La dirección usa HTTPS ({$url})", "APP_URL no usa HTTPS ({$url}). Solo es aceptable si el sistema no sale de la red de la bodega.", grave: false);
 
         if ($https) {
-            $this->comprobar(config()->boolean('session.secure'), 'La sesión solo viaja cifrada', 'Con HTTPS, pon SESSION_SECURE_COOKIE=true.', grave: false);
+            $this->comprobar(config()->boolean('session.secure'), 'La sesión solo viaja cifrada', 'Con HTTPS, pon SESSION_SECURE_COOKIE=true.');
         }
+
+        $this->comprobar(config()->boolean('session.encrypt'), 'Las sesiones se guardan cifradas', 'Pon SESSION_ENCRYPT=true: las sesiones se guardan en la base de datos.', grave: false);
+        $this->comprobar(config('logging.channels.'.config('logging.default').'.level', 'debug') !== 'debug', 'El registro no guarda detalles de depuración', 'Pon LOG_LEVEL=warning.', grave: false);
 
         $this->comprobar(is_file(public_path('build/manifest.json')), 'Pantallas compiladas', 'Falta compilar las pantallas: npm ci && npm run build.');
         $this->comprobar(app()->configurationIsCached(), 'Configuración en caché', 'Ejecuta php artisan optimize después de cada actualización.', grave: false);

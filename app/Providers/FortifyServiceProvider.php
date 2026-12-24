@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Fortify\RespuestaEnlaceNoEnviado;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -24,7 +26,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, RespuestaEnlaceNoEnviado::class);
     }
 
     /**
@@ -51,7 +53,10 @@ class FortifyServiceProvider extends ServiceProvider
         $correo = $request->string('email')->toString();
         $usuario = User::query()->where('email', $correo)->first();
 
-        if ($usuario === null || ! Hash::check($request->string('password')->toString(), $usuario->password)) {
+        // Se verifica una contraseña aunque el correo no exista: así la demora no delata qué correos hay.
+        $valida = Hash::check($request->string('password')->toString(), $usuario->password ?? self::hashFicticio());
+
+        if ($usuario === null || ! $valida) {
             return null;
         }
 
@@ -63,6 +68,13 @@ class FortifyServiceProvider extends ServiceProvider
         }
 
         return $usuario;
+    }
+
+    private static function hashFicticio(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make(Str::random(32));
     }
 
     /**
@@ -105,7 +117,16 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // Por cuenta y, además, por equipo: probar muchos correos desde un mismo lugar también se frena.
+            return [
+                Limit::perMinute(5)->by($throttleKey),
+                Limit::perMinute(20)->by('ip|'.$request->ip()),
+            ];
         });
+
+        // Las demás rutas de Fortify: pedir enlaces de recuperación o cambiar la contraseña, sin abuso.
+        RateLimiter::for('fortify', fn (Request $request) => $request->isMethod('GET')
+            ? Limit::perMinute(60)->by('fortify|'.$request->ip())
+            : Limit::perMinute(6)->by('fortify|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 }

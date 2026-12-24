@@ -67,7 +67,8 @@ class TransferenciaController extends Controller
     {
         $datos = $request->validate([
             'sucursal_id' => ['required', 'integer'],
-            'destino_id' => ['required', 'integer', Rule::exists('sucursales', 'id')->where('activa', true)],
+            // Un traslado entre locales es de la misma empresa (mismo RUC).
+            'destino_id' => ['required', 'integer', Rule::exists('sucursales', 'id')->where('activa', true)->where('empresa_id', $this->activa->exigir($request->user())->empresa_id)],
             'nota' => ['nullable', 'string', 'max:255'],
             'lineas' => ['required', 'array', 'max:100'],
             'lineas.*.producto_id' => ['required', 'integer', 'distinct', Rule::exists('productos', 'id')->where('activo', true)],

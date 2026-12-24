@@ -19,7 +19,8 @@
             .detalle td { padding-top: 0; }
         </style>
     </head>
-    <body onload="document.fonts.ready.then(() => window.print())">
+    <body>
+        <script nonce="{{ Vite::cspNonce() }}">addEventListener('load', () => document.fonts.ready.then(() => window.print()));</script>
         <div class="centro">
             <p class="grande">{{ $empresa->nombre_comercial ?? $empresa->razon_social ?? config('app.name') }}</p>
             @if ($empresa->ruc)<p>RUC {{ $empresa->ruc }}</p>@endif

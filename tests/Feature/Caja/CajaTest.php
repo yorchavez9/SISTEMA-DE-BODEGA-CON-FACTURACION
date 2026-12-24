@@ -14,6 +14,7 @@ use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
 use App\Modules\Seguridad\Enums\RolBase;
+use App\Modules\Seguridad\Models\Auditoria;
 use App\Modules\Terceros\Models\Cliente;
 use App\Modules\Terceros\Models\Proveedor;
 use App\Modules\Ventas\Models\Venta;
@@ -93,6 +94,25 @@ class CajaTest extends TestCase
 
         $this->cerrar(['50' => 1], 'Vuelto mal dado')->assertInertiaFlash('toast.message', 'Caja cerrada. Faltan S/ 50.00.');
         $this->assertSame(['-50.00', 'Vuelto mal dado'], [$this->sesion->refresh()->diferencia, $this->sesion->motivo_diferencia]);
+    }
+
+    public function test_con_la_caja_abierta_los_montos_no_revelan_lo_esperado_ni_se_adivina_cerrando(): void
+    {
+        $this->mover('ingreso', '25');
+
+        $this->get("/caja/{$this->sesion->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('movimientos.data.0.monto', null));
+        $this->actingAs($this->admin)->get("/caja/{$this->sesion->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('movimientos.data.0.monto', '25.00'));
+
+        // Cada intento con un conteo que no cuadra queda registrado, y son pocos.
+        $this->actingAs($this->cajero);
+
+        foreach (range(1, 6) as $intento) {
+            $this->cerrar(['100' => 1])->assertSessionHasErrors('motivo');
+        }
+
+        $this->cerrar(['100' => 1, '20' => 1, '5' => 1])->assertTooManyRequests();
+        $this->assertNull($this->sesion->refresh()->cerrada_at);
+        $this->assertSame(6, Auditoria::query()->where('accion', 'caja.cierre_rechazado')->count());
     }
 
     public function test_una_caja_cerrada_no_cambia_y_se_puede_volver_a_abrir(): void

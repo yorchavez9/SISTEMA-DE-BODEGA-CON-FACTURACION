@@ -14,6 +14,7 @@ use App\Modules\Configuracion\Enums\TipoMetodoPago;
 use App\Modules\Configuracion\Services\SucursalActiva;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\Permiso;
+use App\Modules\Seguridad\Services\Auditor;
 use App\Support\Dinero;
 use App\Support\Orden;
 use Closure;
@@ -21,6 +22,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -68,10 +70,12 @@ class CajaController extends Controller
             'totales' => $visible ? $this->totales($sesion) : null,
             'movimientos' => $sesion->movimientos()
                 ->with(['metodo', 'usuario'])->latest('id')
-                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, ['concepto' => 'id', 'monto' => 'monto']))
+                ->tap(fn ($consulta) => Orden::aplicar($consulta, $request, $visible ? ['concepto' => 'id', 'monto' => 'monto'] : ['concepto' => 'id']))
                 ->paginate(30)->withQueryString()
                 ->through(fn (MovimientoCaja $movimiento): array => [
-                    ...$movimiento->only(['id', 'monto', 'concepto']),
+                    ...$movimiento->only(['id', 'concepto']),
+                    // Sumando los montos se sabría cuánto debe haber: se ven al cerrar.
+                    'monto' => $visible ? $movimiento->monto : null,
                     'tipo' => $movimiento->tipo->etiqueta(),
                     'metodo' => $movimiento->metodo->nombre,
                     'usuario' => $movimiento->usuario->name,
@@ -95,7 +99,7 @@ class CajaController extends Controller
         return $this->listo('Movimiento registrado.');
     }
 
-    public function cerrar(Request $request, SesionCaja $sesion): RedirectResponse
+    public function cerrar(Request $request, SesionCaja $sesion, Auditor $auditor): RedirectResponse
     {
         $this->exigirVisible($request, $sesion);
         $datos = $request->validate([
@@ -105,12 +109,19 @@ class CajaController extends Controller
             'motivo' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $cerrada = $this->cajas->cerrar(
-            $request->user(),
-            $sesion,
-            array_map(intval(...), array_column($datos['conteo'], 'cantidad', 'denominacion')),
-            $datos['motivo'] ?? null,
-        );
+        try {
+            $cerrada = $this->cajas->cerrar(
+                $request->user(),
+                $sesion,
+                array_map(intval(...), array_column($datos['conteo'], 'cantidad', 'denominacion')),
+                $datos['motivo'] ?? null,
+            );
+        } catch (ValidationException $error) {
+            // Queda constancia de cada intento: muchos seguidos indican que se busca la cifra esperada.
+            $auditor->registrar(AccionAuditada::CierreRechazado, $request->user(), $sesion, $sesion->caja->nombre);
+
+            throw $error;
+        }
         $diferencia = Dinero::de((string) $cerrada->diferencia);
 
         $this->listo(match (true) {

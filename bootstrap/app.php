@@ -42,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontReport(ErrorDeNegocio::class);
 
         // Un formulario rechazado se guarda en la sesión: las credenciales no.
-        $exceptions->dontFlash(['api_key', 'api_secret', 'token']);
+        $exceptions->dontFlash(['api_key', 'api_secret', 'token', 'sol_user', 'sol_pass', 'client_id', 'client_secret', 'contrasena_certificado']);
 
         $exceptions->render(function (ErrorDeNegocio $error, Request $request) {
             if ($request->expectsJson()) {

@@ -162,6 +162,23 @@ class UsuariosTest extends TestCase
      * @param  array<string, mixed>  $cambios
      * @return array<string, mixed>
      */
+    public function test_quien_gestiona_usuarios_no_cambia_la_clave_de_un_par_ni_la_suya_desde_aqui(): void
+    {
+        $permisos = [Permiso::UsuariosGestionar, ...$this->permisosIniciales(RolBase::Cajero)];
+        $encargado = $this->usuarioConPermisos(...$permisos);
+        $par = $this->usuarioConRol($encargado->rol());
+
+        // Con la clave del otro podría actuar en su nombre.
+        $this->actingAs($encargado)->put("/usuarios/{$par->id}", $this->datos(['email' => $par->email, 'rol' => $par->rol()]))->assertForbidden();
+        $this->put("/usuarios/{$encargado->id}", $this->datos(['email' => $encargado->email, 'rol' => $encargado->rol()]))->assertForbidden();
+
+        // A quien solo vende sí lo administra; y el administrador, a todos.
+        $cajero = $this->usuarioConRol(RolBase::Cajero);
+        $this->put("/usuarios/{$cajero->id}", $this->datos(['email' => $cajero->email]))->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($this->usuarioConRol(RolBase::Administrador))
+            ->put("/usuarios/{$par->id}", $this->datos(['email' => $par->email, 'rol' => $par->rol()]))->assertSessionHasNoErrors()->assertRedirect();
+    }
+
     private function datos(array $cambios = []): array
     {
         return [

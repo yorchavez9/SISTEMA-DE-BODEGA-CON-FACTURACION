@@ -67,6 +67,9 @@ return [
 
     'timezone' => env('APP_TIMEZONE', 'America/Lima'),
 
+    /* IP del proxy que atiende delante (separadas por coma), o vacío si no hay. */
+    'proxies' => env('TRUSTED_PROXIES'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
