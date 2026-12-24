@@ -120,12 +120,12 @@ function FormularioLogo({
                 id="logo"
                 etiqueta="Imagen"
                 error={errors.logo}
-                ayuda="PNG o JPG de hasta 1 MB. Si la empresa ya está conectada, también se envía a la API para sus PDF."
+                ayuda="PNG, JPG o WEBP de hasta 10 MB: se optimiza al subirlo. Si la empresa ya está conectada, también se envía a la API para sus PDF."
             >
                 <Input
                     id="logo"
                     type="file"
-                    accept="image/png,image/jpeg"
+                    accept="image/png,image/jpeg,image/webp"
                     onChange={(e) =>
                         setData('logo', e.target.files?.[0] ?? null)
                     }
@@ -280,7 +280,7 @@ function PestanaDatos({
                 <Filas>
                     <Fila
                         etiqueta="Logo de los tickets"
-                        descripcion="PNG o JPG de hasta 1 MB. Si está conectada, también sale en sus PDF."
+                        descripcion="PNG, JPG o WEBP de hasta 10 MB. Si está conectada, también sale en sus PDF."
                     >
                         <div className="flex w-full items-center gap-3 sm:w-auto">
                             <span className="mr-auto flex h-14 w-24 items-center justify-center rounded-lg bg-white p-1.5 sm:mr-0">

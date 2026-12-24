@@ -5,6 +5,7 @@ namespace App\Modules\Configuracion\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Configuracion\Actions\GestionarMarca;
 use App\Modules\Configuracion\Models\Configuracion;
+use App\Support\ReducirImagen;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -14,9 +15,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MarcaController extends Controller
 {
-    /** Lo que acepta cada imagen. Sin SVG: puede llevar código y se sirve desde este mismo sitio. */
+    /** Lado del logo guardado: se ve a 32 píxeles en el menú y más grande en el ingreso. */
+    private const int LADO_LOGO = 512;
+
+    /**
+     * Lo que acepta cada imagen. Sin SVG: puede llevar código y se sirve desde este mismo sitio.
+     * El logo puede venir pesado: se reduce y optimiza al guardarlo.
+     */
     private const array REGLAS = [
-        'logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:1024', 'dimensions:min_width=32,min_height=32,max_width=2000,max_height=2000'],
+        'logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:10240', 'dimensions:min_width=32,min_height=32,max_width=6000,max_height=6000'],
         'icono' => ['required', 'file', 'mimes:png,ico', 'max:256'],
     ];
 
@@ -48,10 +55,23 @@ class MarcaController extends Controller
     {
         $request->validate(['imagen' => self::REGLAS[$tipo]], [
             'imagen.mimes' => $tipo === 'logo' ? 'El logo debe ser PNG, JPG o WEBP.' : 'El ícono debe ser PNG o ICO.',
-            'imagen.dimensions' => 'El logo debe medir entre 32 y 2000 píxeles por lado.',
+            'imagen.max' => $tipo === 'logo' ? 'El logo puede pesar hasta 10 MB.' : 'El ícono puede pesar hasta 256 KB.',
+            'imagen.dimensions' => 'El logo debe medir entre 32 y 6000 píxeles por lado.',
         ]);
 
-        $accion->guardarImagen($request->user(), $tipo, $request->file('imagen'));
+        $imagen = $request->file('imagen');
+
+        if ($tipo !== 'logo') {
+            $accion->guardarImagen($request->user(), $tipo, $imagen);
+        } else {
+            $reducida = ReducirImagen::aPng($imagen, self::LADO_LOGO);
+
+            try {
+                $accion->guardarImagen($request->user(), $tipo, $reducida);
+            } finally {
+                @unlink($reducida->getPathname());
+            }
+        }
         Inertia::flash('toast', ['type' => 'success', 'message' => $tipo === 'logo' ? 'Logo actualizado.' : 'Ícono de la pestaña actualizado.']);
 
         return back();

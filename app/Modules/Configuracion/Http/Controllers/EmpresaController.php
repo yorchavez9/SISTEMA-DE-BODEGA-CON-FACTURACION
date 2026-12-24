@@ -19,6 +19,7 @@ use App\Modules\Seguridad\Enums\Permiso;
 use App\Rules\Ruc;
 use App\Support\Mascara;
 use App\Support\Opciones;
+use App\Support\ReducirImagen;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -30,6 +31,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Empresas (RUC) y su configuración. */
 class EmpresaController extends Controller
 {
+    /** Lado del logo guardado: nítido en el PDF A4 y en el ticket. */
+    private const int LADO_LOGO = 800;
+
     /** Lo que la API guarda de la cuenta y se muestra aquí. Nunca credenciales. */
     private const array DE_LA_CUENTA = [
         'plan', 'entorno', 'activo', 'max_documentos_mes', 'documentos_este_mes', 'tiene_certificado', 'sol_user', 'tiene_sol_pass',
@@ -186,11 +190,22 @@ class EmpresaController extends Controller
 
     public function guardarLogo(Request $request, Empresa $empresa, GestionarEmpresa $accion): RedirectResponse
     {
+        // Puede venir pesado: se reduce y se guarda en PNG, que sirve igual para los PDF y la API.
         $request->validate([
-            'logo' => ['required', 'file', 'mimes:png,jpg,jpeg', 'max:1024', 'dimensions:max_width=3000,max_height=3000'],
+            'logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:10240', 'dimensions:max_width=6000,max_height=6000'],
+        ], [
+            'logo.mimes' => 'El logo debe ser PNG, JPG o WEBP.',
+            'logo.max' => 'El logo puede pesar hasta 10 MB.',
+            'logo.dimensions' => 'El logo puede medir hasta 6000 píxeles por lado.',
         ]);
 
-        $enApi = $accion->guardarLogo($request->user(), $empresa, $request->file('logo'));
+        $logo = ReducirImagen::aPng($request->file('logo'), self::LADO_LOGO, 'logo');
+
+        try {
+            $enApi = $accion->guardarLogo($request->user(), $empresa, $logo);
+        } finally {
+            @unlink($logo->getPathname());
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $enApi ? 'Logo actualizado aquí y en la API.' : 'Logo actualizado.']);
 

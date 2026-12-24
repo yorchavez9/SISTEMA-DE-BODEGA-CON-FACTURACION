@@ -38,7 +38,7 @@ const imagenes: Record<
     logo: {
         titulo: 'Logo del menú',
         accept: 'image/png,image/jpeg,image/webp',
-        ayuda: 'PNG, JPG o WEBP de hasta 1 MB. Mejor cuadrado: se muestra a 32 píxeles junto al nombre, y más grande en el ingreso.',
+        ayuda: 'PNG, JPG o WEBP de hasta 10 MB: se optimiza al subirlo. Mejor cuadrado: se muestra a 32 píxeles junto al nombre, y más grande en el ingreso.',
         quitar: 'Volverá el ícono original del sistema en el menú y en el ingreso.',
     },
     icono: {

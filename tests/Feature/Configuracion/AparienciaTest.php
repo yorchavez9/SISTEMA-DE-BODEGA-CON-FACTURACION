@@ -3,6 +3,7 @@
 namespace Tests\Feature\Configuracion;
 
 use App\Modules\Configuracion\Models\Configuracion;
+use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Enums\RolBase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,7 +84,8 @@ class AparienciaTest extends TestCase
         $svg = UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
 
         $this->post('/configuracion/apariencia/logo', ['imagen' => $svg])->assertSessionHasErrors('imagen');
-        $this->post('/configuracion/apariencia/logo', ['imagen' => UploadedFile::fake()->image('enorme.png', 3000, 3000)])->assertSessionHasErrors('imagen');
+        $this->post('/configuracion/apariencia/logo', ['imagen' => UploadedFile::fake()->image('enorme.png', 6001, 40)])->assertSessionHasErrors('imagen');
+        $this->post('/configuracion/apariencia/logo', ['imagen' => UploadedFile::fake()->image('pesado.png', 64, 64)->size(10241)])->assertSessionHasErrors('imagen');
         $this->post('/configuracion/apariencia/logo', ['imagen' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf')])->assertSessionHasErrors('imagen');
         $this->post('/configuracion/apariencia/icono', ['imagen' => UploadedFile::fake()->image('icono.jpg', 32, 32)])->assertSessionHasErrors('imagen');
         $this->post('/configuracion/apariencia/icono', ['imagen' => UploadedFile::fake()->image('icono.png', 32, 32)->size(300)])->assertSessionHasErrors('imagen');
@@ -91,6 +93,55 @@ class AparienciaTest extends TestCase
 
         $this->assertNull(Configuracion::marca()['logo']);
         $this->assertSame([], Storage::disk('local')->allFiles('marca'));
+    }
+
+    public function test_un_logo_pesado_se_reduce_y_optimiza_al_subirlo(): void
+    {
+        $pesado = $this->imagenConRuido(1600, 1200);
+        $this->assertGreaterThan(1024 * 1024, $pesado->getSize());
+
+        $this->post('/configuracion/apariencia/logo', ['imagen' => $pesado])->assertSessionHasNoErrors();
+
+        $ruta = (string) Configuracion::marca()['logo'];
+        $guardado = Storage::disk('local')->path($ruta);
+        [$ancho, $alto, $tipo] = (array) getimagesize($guardado);
+
+        $this->assertStringEndsWith('.png', $ruta);
+        $this->assertSame(IMAGETYPE_PNG, $tipo);
+        $this->assertSame([512, 384], [$ancho, $alto]);
+        $this->assertLessThanOrEqual(1024 * 1024, filesize($guardado));
+    }
+
+    public function test_el_logo_de_la_empresa_tambien_se_optimiza(): void
+    {
+        $empresa = Empresa::principal();
+
+        $this->post("/configuracion/empresas/{$empresa->id}/logo", ['logo' => $this->imagenConRuido(2400, 1200)])->assertSessionHasNoErrors();
+
+        $guardado = Storage::disk('local')->path((string) $empresa->refresh()->logo_path);
+        [$ancho, $alto, $tipo] = (array) getimagesize($guardado);
+
+        $this->assertSame(IMAGETYPE_PNG, $tipo);
+        $this->assertSame([800, 400], [$ancho, $alto]);
+        $this->assertLessThanOrEqual(1024 * 1024, filesize($guardado));
+    }
+
+    /** Una foto con ruido: así el PNG pesa varios MB, como una imagen real sin optimizar. */
+    private function imagenConRuido(int $ancho, int $alto): UploadedFile
+    {
+        $imagen = imagecreatetruecolor($ancho, $alto);
+
+        for ($y = 0; $y < $alto; $y += 2) {
+            for ($x = 0; $x < $ancho; $x += 2) {
+                imagefilledrectangle($imagen, $x, $y, $x + 1, $y + 1, mt_rand(0, 0xFFFFFF));
+            }
+        }
+
+        $ruta = tempnam(sys_get_temp_dir(), 'logo').'.png';
+        imagepng($imagen, $ruta);
+        imagedestroy($imagen);
+
+        return new UploadedFile($ruta, 'Logotipo de Bodega con Carrito.png', 'image/png', test: true);
     }
 
     public function test_solo_quien_gestiona_la_configuracion_la_cambia(): void
