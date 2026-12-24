@@ -42,6 +42,9 @@ type Importes = {
     icbper: string;
     total: string;
     igv_tasa: string;
+    igv: string;
+    ivap: string;
+    ivap_tasa: string;
     separa_igv: boolean;
 };
 
@@ -287,13 +290,26 @@ export function PanelCarrito({
                         {importes.separa_igv && (
                             <>
                                 <Importe
-                                    etiqueta="Subtotal sin IGV"
+                                    etiqueta={
+                                        Number(importes.ivap) > 0
+                                            ? 'Subtotal sin impuestos'
+                                            : 'Subtotal sin IGV'
+                                    }
                                     valor={importes.base}
                                 />
-                                <Importe
-                                    etiqueta={`IGV ${formatearCantidad(importes.igv_tasa)} %`}
-                                    valor={importes.impuesto}
-                                />
+                                {(Number(importes.igv) > 0 ||
+                                    Number(importes.ivap) === 0) && (
+                                    <Importe
+                                        etiqueta={`IGV ${formatearCantidad(importes.igv_tasa)} %`}
+                                        valor={importes.igv}
+                                    />
+                                )}
+                                {Number(importes.ivap) > 0 && (
+                                    <Importe
+                                        etiqueta={`IVAP ${formatearCantidad(importes.ivap_tasa)} %`}
+                                        valor={importes.ivap}
+                                    />
+                                )}
                             </>
                         )}
                         {Number(importes.icbper) > 0 && (

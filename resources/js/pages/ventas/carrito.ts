@@ -30,6 +30,8 @@ export type ProductoPos = {
     /** El texto buscado es uno de sus códigos. */
     exacto: boolean;
     presentacion_id: number | null;
+    /** Kilos que trae la etiqueta de la balanza escaneada; nulo si no vino de una. */
+    peso?: string | null;
 };
 
 export type ClientePos = {
@@ -185,6 +187,8 @@ export function agregarProducto(
     lineas: Linea[],
     producto: ProductoPos,
     presentacion_id: number | null,
+    /** Lo que suma: 1, o lo que pesó la balanza. */
+    cantidad = '1',
 ): Linea[] {
     const igual = lineas.find(
         (linea) =>
@@ -199,7 +203,8 @@ export function agregarProducto(
                       ...linea,
                       producto,
                       cantidad: String(
-                          (aMilesimas(linea.cantidad) + 1000) / 1000,
+                          (aMilesimas(linea.cantidad) + aMilesimas(cantidad)) /
+                              1000,
                       ),
                   }
                 : linea,
@@ -212,7 +217,7 @@ export function agregarProducto(
             clave: Math.max(0, ...lineas.map(({ clave }) => clave)) + 1,
             producto,
             presentacion_id,
-            cantidad: '1',
+            cantidad,
             descuento: '0',
         },
     ];

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ventas;
 
 use App\Models\User;
+use App\Modules\Catalogo\Enums\AfectacionIgv;
 use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Inventario\Actions\RegistrarMovimiento;
@@ -107,6 +108,13 @@ class PosCatalogoTest extends TestCase
         ])->assertOk()->assertJson([
             'bruto' => '10.00', 'base' => '8.47', 'impuesto' => '1.53', 'icbper' => '0.00', 'total' => '10.00', 'separa_igv' => true,
         ]);
+
+        // El arroz pilado paga IVAP: se muestra aparte del IGV.
+        $arroz = $this->producto('Arroz pilado', 'KGM', ['tip_afe_igv' => AfectacionIgv::Ivap, 'precio_venta' => '4.30']);
+        $this->postJson('/vender/importes', ['lineas' => [
+            ['producto_id' => $aceite->id, 'presentacion_id' => null, 'cantidad' => '2', 'descuento' => '0'],
+            ['producto_id' => $arroz->id, 'presentacion_id' => null, 'cantidad' => '2.5', 'descuento' => '0'],
+        ]])->assertOk()->assertJson(['impuesto' => '1.94', 'igv' => '1.53', 'ivap' => '0.41', 'ivap_tasa' => '4', 'total' => '20.75']);
 
         Empresa::principal()->update(['regimen' => Regimen::NuevoRus, 'igv_tasa' => '0.00']);
         $this->postJson('/vender/importes', ['lineas' => []])->assertOk()->assertJson(['total' => '0.00', 'separa_igv' => false]);

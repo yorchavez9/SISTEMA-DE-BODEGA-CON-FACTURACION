@@ -23,6 +23,12 @@ class Configuracion extends Model
 
     public const string AVISOS = 'avisos';
 
+    /** Etiquetas de la balanza: cómo leer su código de barras. */
+    public const string BALANZA = 'balanza';
+
+    /** Apagada: un código que empieza con 2 puede ser de un producto cualquiera. */
+    public const array BALANZA_PREDETERMINADA = ['activa' => false, 'prefijo' => '20', 'digitos_plu' => 5, 'valor' => 'peso'];
+
     /** Nombre, logo e ícono del sistema: lo que se ve en el menú, el ingreso y la pestaña. */
     public const string MARCA = 'marca';
 
@@ -82,6 +88,20 @@ class Configuracion extends Model
         $guardado = self::query()->where('clave', self::VENTAS)->first()->valor ?? [];
 
         return (string) ($guardado['egreso_maximo'] ?? self::EGRESO_MAXIMO_PREDETERMINADO);
+    }
+
+    /** @return array{activa: bool, prefijo: string, digitos_plu: int, valor: 'peso'|'precio'} */
+    public static function balanza(): array
+    {
+        $guardado = self::query()->where('clave', self::BALANZA)->first()->valor ?? [];
+        $ajustes = [...self::BALANZA_PREDETERMINADA, ...$guardado];
+
+        return [
+            'activa' => (bool) $ajustes['activa'],
+            'prefijo' => (string) $ajustes['prefijo'],
+            'digitos_plu' => (int) $ajustes['digitos_plu'],
+            'valor' => $ajustes['valor'] === 'precio' ? 'precio' : 'peso',
+        ];
     }
 
     /** Porcentaje máximo de descuento por producto, para todos los usuarios. */

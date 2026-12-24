@@ -16,7 +16,7 @@ use Brick\Math\RoundingMode;
  */
 final readonly class LineaVenta
 {
-    private const int TASA_IVAP = 4;
+    public const int TASA_IVAP = 4;
 
     public string $precio;
 

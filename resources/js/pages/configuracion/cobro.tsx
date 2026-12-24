@@ -3,6 +3,8 @@ import { CreditCard, Pencil, Plus, Wallet } from 'lucide-react';
 import { FormularioAjustes } from '@/components/ajustes/formulario-ajustes';
 import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
 import { Numero } from '@/components/ajustes/numero';
+import { Segmentado } from '@/components/ajustes/segmentado';
+import { Switch } from '@/components/ui/switch';
 import { Campo } from '@/components/shared/campo';
 import { DataTable } from '@/components/shared/data-table';
 import type { Columna } from '@/components/shared/data-table';
@@ -19,6 +21,7 @@ import {
     store as crearCaja,
     update as editarCaja,
 } from '@/routes/configuracion/cajas';
+import { update as guardarBalanza } from '@/routes/configuracion/balanza';
 import { update as guardarDescuentos } from '@/routes/configuracion/descuentos';
 import { store, update } from '@/routes/configuracion/metodos';
 import { AccionFila, AccionesFila } from '@/components/shared/accion-fila';
@@ -236,6 +239,149 @@ function Descuentos({
     );
 }
 
+type AjustesBalanza = {
+    activa: boolean;
+    prefijo: string;
+    digitos_plu: number;
+    valor: 'peso' | 'precio';
+};
+
+/** Un ejemplo de etiqueta con los ajustes elegidos: 1.250 kg o S/ 12.50. */
+function ejemploBalanza({ prefijo, digitos_plu, valor }: AjustesBalanza) {
+    const plu = '12'.padStart(digitos_plu, '0');
+    const cifras = 12 - prefijo.length - digitos_plu;
+    const dato = '1250'.padStart(cifras, '0');
+    const doce = `${prefijo}${plu}${dato}`;
+    const suma = [...doce].reduce(
+        (total, digito, indice) =>
+            total + Number(digito) * (indice % 2 === 0 ? 1 : 3),
+        0,
+    );
+
+    return {
+        codigo: `${doce}${(10 - (suma % 10)) % 10}`,
+        plu,
+        lectura: valor === 'peso' ? '1.250 kg' : 'S/ 12.50',
+    };
+}
+
+function Balanza({
+    ajustes,
+    predeterminados,
+}: {
+    ajustes: AjustesBalanza;
+    predeterminados: AjustesBalanza;
+}) {
+    const formulario = useForm<AjustesBalanza>({ ...ajustes });
+    const { data, setData, errors } = formulario;
+    const ejemplo = /^2\d$/.test(data.prefijo) ? ejemploBalanza(data) : null;
+
+    return (
+        <Grupo
+            titulo="Balanza"
+            descripcion="Al escanear la etiqueta que imprime la balanza, el producto entra con su peso."
+        >
+            <FormularioAjustes
+                titulo="Balanza"
+                formulario={formulario}
+                ruta={guardarBalanza()}
+                predeterminados={predeterminados}
+            >
+                <Filas>
+                    <Fila
+                        etiqueta="Leer etiquetas de la balanza"
+                        descripcion="Actívalo solo si usas balanza: un código que empieza con ese prefijo se lee como etiqueta."
+                        htmlFor="balanza_activa"
+                        error={errors.activa}
+                    >
+                        <Switch
+                            id="balanza_activa"
+                            checked={data.activa}
+                            onCheckedChange={(valor) =>
+                                setData('activa', valor)
+                            }
+                        />
+                    </Fila>
+                    {data.activa && (
+                        <>
+                            <Fila
+                                etiqueta="Prefijo"
+                                descripcion="Los dos primeros dígitos de la etiqueta, del 20 al 29. Está en el manual de tu balanza."
+                                htmlFor="balanza_prefijo"
+                                error={errors.prefijo}
+                            >
+                                <Input
+                                    id="balanza_prefijo"
+                                    className="w-20 text-center tabular-nums"
+                                    inputMode="numeric"
+                                    maxLength={2}
+                                    value={data.prefijo}
+                                    onChange={(evento) =>
+                                        setData('prefijo', evento.target.value)
+                                    }
+                                />
+                            </Fila>
+                            <Fila
+                                etiqueta="Dígitos del código del producto"
+                                descripcion="El código (PLU) con que la balanza conoce al producto. Regístralo como código del producto en Productos."
+                                htmlFor="balanza_plu"
+                                error={errors.digitos_plu}
+                            >
+                                <Segmentado
+                                    id="balanza_plu"
+                                    etiqueta="Dígitos del código del producto"
+                                    valor={String(data.digitos_plu)}
+                                    opciones={['4', '5', '6'].map((valor) => ({
+                                        valor,
+                                        etiqueta: valor,
+                                    }))}
+                                    onCambiar={(valor) =>
+                                        setData('digitos_plu', Number(valor))
+                                    }
+                                />
+                            </Fila>
+                            <Fila
+                                etiqueta="La etiqueta trae"
+                                descripcion="Con el precio, el peso se calcula con el precio por kilo del sistema."
+                                htmlFor="balanza_valor"
+                                error={errors.valor}
+                            >
+                                <Segmentado
+                                    id="balanza_valor"
+                                    etiqueta="La etiqueta trae"
+                                    valor={data.valor}
+                                    opciones={[
+                                        { valor: 'peso', etiqueta: 'Peso' },
+                                        { valor: 'precio', etiqueta: 'Precio' },
+                                    ]}
+                                    onCambiar={(valor) =>
+                                        setData(
+                                            'valor',
+                                            valor === 'precio'
+                                                ? 'precio'
+                                                : 'peso',
+                                        )
+                                    }
+                                />
+                            </Fila>
+                            {ejemplo && (
+                                <p className="px-1 text-sm text-muted-foreground">
+                                    Ejemplo: la etiqueta{' '}
+                                    <span className="font-mono text-foreground tabular-nums">
+                                        {ejemplo.codigo}
+                                    </span>{' '}
+                                    se lee como el producto {ejemplo.plu} con{' '}
+                                    {ejemplo.lectura}.
+                                </p>
+                            )}
+                        </>
+                    )}
+                </Filas>
+            </FormularioAjustes>
+        </Grupo>
+    );
+}
+
 type Props = {
     metodos: Metodo[];
     tipos: Opcion[];
@@ -245,6 +391,8 @@ type Props = {
     descuento_predeterminado: string;
     egreso_maximo: string;
     egreso_predeterminado: string;
+    balanza: AjustesBalanza;
+    balanza_predeterminada: AjustesBalanza;
 };
 
 export default function Cobro({
@@ -256,6 +404,8 @@ export default function Cobro({
     descuento_predeterminado,
     egreso_maximo,
     egreso_predeterminado,
+    balanza,
+    balanza_predeterminada,
 }: Props) {
     const metodo = useModal<Metodo>();
     const caja = useModal<Caja>();
@@ -378,6 +528,11 @@ export default function Cobro({
                 predeterminado={descuento_predeterminado}
                 egreso={egreso_maximo}
                 egresoPredeterminado={egreso_predeterminado}
+            />
+            <Balanza
+                key={JSON.stringify(balanza)}
+                ajustes={balanza}
+                predeterminados={balanza_predeterminada}
             />
             <Modal
                 abierto={metodo.abierto}

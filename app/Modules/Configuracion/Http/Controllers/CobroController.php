@@ -36,6 +36,8 @@ class CobroController extends Controller
             'descuento_predeterminado' => Configuracion::DESCUENTO_MAXIMO_PREDETERMINADO,
             'egreso_maximo' => Configuracion::egresoMaximo(),
             'egreso_predeterminado' => Configuracion::EGRESO_MAXIMO_PREDETERMINADO,
+            'balanza' => Configuracion::balanza(),
+            'balanza_predeterminada' => Configuracion::BALANZA_PREDETERMINADA,
             'sucursales' => Sucursal::query()->where('activa', true)->orderBy('id')->get()
                 ->map(fn (Sucursal $sucursal): array => ['valor' => (string) $sucursal->id, 'etiqueta' => $sucursal->nombre]),
             'cajas' => Caja::query()->with('sucursal')->orderBy('sucursal_id')->orderBy('id')->get()
@@ -142,6 +144,28 @@ class CobroController extends Controller
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Topes guardados.']);
+
+        return back();
+    }
+
+    public function balanza(Request $request, GuardarAuditado $guardar): RedirectResponse
+    {
+        $datos = $request->validate([
+            'activa' => ['required', 'boolean'],
+            'prefijo' => ['required', 'regex:/^2\d$/'],
+            'digitos_plu' => ['required', 'integer', 'between:4,6'],
+            'valor' => ['required', Rule::in(['peso', 'precio'])],
+        ], ['prefijo.regex' => 'El prefijo son dos dígitos del 20 al 29: los códigos que empiezan con 2 son de uso interno.']);
+
+        $guardar->ejecutar(
+            $request->user(),
+            Configuracion::query()->firstOrNew(['clave' => Configuracion::BALANZA]),
+            ['valor' => [...$datos, 'activa' => (bool) $datos['activa'], 'digitos_plu' => (int) $datos['digitos_plu']]],
+            AccionAuditada::PreferenciasActualizadas,
+            'Balanza',
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Balanza guardada.']);
 
         return back();
     }

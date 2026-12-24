@@ -294,7 +294,15 @@ function PantallaDeVenta({
     });
 
     const agregar = (producto: ProductoPos, presentacion: number | null) => {
-        const nuevas = agregarProducto(lineas, producto, presentacion);
+        // Una etiqueta de la balanza ya trae el peso exacto.
+        const pesado = presentacion === null ? (producto.peso ?? null) : null;
+        const cantidad = pesado ?? '1';
+        const nuevas = agregarProducto(
+            lineas,
+            producto,
+            presentacion,
+            cantidad,
+        );
         const falta = faltaStock(
             nuevas.filter((linea) => linea.producto.id === producto.id),
         );
@@ -306,8 +314,12 @@ function PantallaDeVenta({
         }
 
         setLineas((actuales) =>
-            agregarProducto(actuales, producto, presentacion),
+            agregarProducto(actuales, producto, presentacion, cantidad),
         );
+
+        if (pesado !== null) {
+            return;
+        }
 
         // Lo que se pesa necesita su cantidad exacta.
         if (producto.decimales && presentacion === null) {

@@ -4,6 +4,7 @@ namespace App\Modules\Ventas\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Caja\Services\CajaService;
+use App\Modules\Catalogo\Enums\AfectacionIgv;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Presentacion;
 use App\Modules\Catalogo\Models\Producto;
@@ -24,9 +25,12 @@ use App\Modules\Ventas\Models\VentaDetalle;
 use App\Modules\Ventas\Models\VentaEnEspera;
 use App\Modules\Ventas\Services\LineaVenta;
 use App\Modules\Ventas\Services\ResumenCliente;
+use App\Modules\Ventas\Support\CodigoBalanza;
 use App\Support\Cantidad;
 use App\Support\Dinero;
 use App\Support\Opciones;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,6 +111,10 @@ class PosController extends Controller
         $sucursal = $this->activa->exigir($request->user());
         $texto = trim($datos['texto'] ?? '');
         $porId = isset($datos['ids']);
+        // Una etiqueta de la balanza trae el producto (PLU) y su peso o su precio.
+        $balanza = $porId ? null : CodigoBalanza::desde(Configuracion::balanza());
+        $etiqueta = $balanza?->leer($texto);
+        $plus = $etiqueta === null ? [] : CodigoBalanza::variantes($etiqueta['plu']);
 
         $productos = Producto::query()
             ->select('productos.*')
@@ -114,12 +122,18 @@ class PosController extends Controller
                 'unidad',
                 'presentaciones',
                 'escalas',
-                'codigos' => fn ($codigos) => $codigos->where('codigo', $texto),
+                'codigos' => fn ($codigos) => $etiqueta === null ? $codigos->where('codigo', $texto) : $codigos->whereIn('codigo', $plus),
                 'existencias',
             ])
             ->where('activo', true)
+            // Solo lo que se vende por peso: un producto por unidades no sale de la balanza.
+            ->when($etiqueta !== null, fn ($consulta) => $consulta
+                ->whereHas('unidad', fn ($unidad) => $unidad->where('permite_decimales', true))
+                ->where(fn ($codigo) => $codigo
+                    ->whereIn('productos.codigo_interno', $plus)
+                    ->orWhereHas('codigos', fn ($codigos) => $codigos->whereIn('codigo', $plus))))
             ->when($porId, fn ($consulta) => $consulta->whereIn('productos.id', $datos['ids'] ?? []))
-            ->when(! $porId, fn ($consulta) => $consulta
+            ->when(! $porId && $etiqueta === null, fn ($consulta) => $consulta
                 ->buscar($texto)
                 ->when($datos['categoria'] ?? null, fn ($grupo, $categoria) => $grupo->whereIn(
                     'categoria_id',
@@ -163,9 +177,23 @@ class PosController extends Controller
                 'precio' => $presentacion->precio_venta,
             ]),
             // Código escaneado: se agrega sin preguntar, en su presentación.
-            'exacto' => $texto !== '' && ($producto->codigos->isNotEmpty() || strcasecmp((string) $producto->codigo_interno, $texto) === 0),
-            'presentacion_id' => $producto->codigos->first()?->presentacion_id,
+            'exacto' => $etiqueta !== null || ($texto !== '' && ($producto->codigos->isNotEmpty() || strcasecmp((string) $producto->codigo_interno, $texto) === 0)),
+            'presentacion_id' => $etiqueta === null ? $producto->codigos->first()?->presentacion_id : null,
+            // Lo que pesó en la balanza, en la unidad del producto (kilos).
+            'peso' => $etiqueta === null ? null : self::pesoDeEtiqueta($balanza, $etiqueta['valor'], $producto->precio_venta),
         ]));
+    }
+
+    /** Si la etiqueta trae el precio, el peso es ese precio entre el del kilo. */
+    private static function pesoDeEtiqueta(CodigoBalanza $balanza, BigDecimal $valor, string $precio): ?string
+    {
+        if ($balanza->valor === 'peso') {
+            return (string) $valor->toScale(3);
+        }
+
+        $porKilo = BigDecimal::of($precio);
+
+        return $porKilo->isPositive() ? (string) $valor->dividedBy($porKilo, 3, RoundingMode::HalfUp) : null;
     }
 
     /**
@@ -187,6 +215,7 @@ class PosController extends Controller
             ->findMany(array_column($datos['lineas'], 'producto_id'))->keyBy('id');
         PreciosSucursal::aplicar($productos, $sucursal->id);
         $suma = ['bruto' => Dinero::cero(), 'descuento' => Dinero::cero(), 'base' => Dinero::cero(), 'impuesto' => Dinero::cero(), 'icbper' => Dinero::cero(), 'total' => Dinero::cero()];
+        $ivap = Dinero::cero();
 
         foreach ($datos['lineas'] as $linea) {
             $producto = $productos->get((int) $linea['producto_id']);
@@ -205,11 +234,19 @@ class PosController extends Controller
             foreach (array_keys($suma) as $campo) {
                 $suma[$campo] = $suma[$campo]->sumar($importe->{$campo});
             }
+
+            // El arroz pilado paga IVAP, no IGV: se muestran aparte.
+            if ($producto->tip_afe_igv === AfectacionIgv::Ivap) {
+                $ivap = $ivap->sumar($importe->impuesto);
+            }
         }
 
         return response()->json([
             ...array_map(fn (Dinero $monto): string => (string) $monto, $suma),
             'igv_tasa' => $empresa->igv_tasa,
+            'igv' => (string) $suma['impuesto']->restar($ivap),
+            'ivap' => (string) $ivap,
+            'ivap_tasa' => (string) LineaVenta::TASA_IVAP,
             // En el Nuevo RUS no se separa el IGV.
             'separa_igv' => $empresa->regimen !== Regimen::NuevoRus,
         ]);

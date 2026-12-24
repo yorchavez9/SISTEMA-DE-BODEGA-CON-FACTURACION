@@ -52,6 +52,7 @@ Route::middleware('auth')->group(function () {
         Route::post('metodos-pago', [CobroController::class, 'crearMetodo'])->name('metodos.store');
         Route::put('metodos-pago/{metodo}', [CobroController::class, 'actualizarMetodo'])->name('metodos.update');
         Route::put('descuentos', [CobroController::class, 'descuentos'])->name('descuentos.update');
+        Route::put('balanza', [CobroController::class, 'balanza'])->name('balanza.update');
         Route::put('impresion', [CobroController::class, 'impresion'])->name('impresion.update');
         Route::put('avisos', [CobroController::class, 'avisos'])->name('avisos.update');
 
