@@ -303,7 +303,19 @@ export function FormularioDevolucion({
         .filter(({ quedan }) => quedan > 0);
     const [cantidades, setCantidades] = useState<Record<number, string>>({});
     const [malogrado, setMalogrado] = useState(false);
-    const form = useForm({ motivo: '', metodo_pago_id: '' });
+    // Si entró por un solo medio, por ahí mismo se devuelve: se propone.
+    const medios = new Set([
+        ...venta.pagos.map(({ metodo }) => metodo),
+        ...venta.abonos.map(({ metodo }) => metodo),
+    ]);
+    const unico =
+        medios.size === 1
+            ? metodos.find(({ nombre }) => medios.has(nombre))
+            : undefined;
+    const form = useForm({
+        motivo: '',
+        metodo_pago_id: unico ? String(unico.id) : '',
+    });
     const errores = form.errors as Record<string, string | undefined>;
 
     const valor = pendientes.reduce(

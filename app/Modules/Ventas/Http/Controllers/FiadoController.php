@@ -3,6 +3,7 @@
 namespace App\Modules\Ventas\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Configuracion\Enums\TipoMetodoPago;
 use App\Modules\Configuracion\Models\Configuracion;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Services\ReglasDePago;
@@ -71,7 +72,11 @@ class FiadoController extends Controller
                 'deuda' => (string) Dinero::de((string) (clone $deuda)->sum('saldo')),
                 'vencido' => (string) Dinero::de((string) (clone $deuda)->where('vence_el', '<', $hoy)->sum('saldo')),
             ],
-            'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get(['id', 'nombre', 'requiere_referencia']),
+            'metodos' => MetodoPago::query()->where('activo', true)->orderBy('id')->get()
+                ->map(fn (MetodoPago $metodo): array => [
+                    ...$metodo->only(['id', 'nombre', 'requiere_referencia']),
+                    'efectivo' => $metodo->tipo === TipoMetodoPago::Efectivo,
+                ]),
             'clientes' => $clientes
                 ->through(function (Cliente $cliente) use ($hoy, $porCliente, $recordados): array {
                     $ventas = $porCliente->get($cliente->id, collect());

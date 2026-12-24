@@ -144,6 +144,17 @@ class CajaTest extends TestCase
         $this->cerrar(['100' => -1])->assertSessionHasErrors('conteo.0.cantidad');
     }
 
+    public function test_lo_que_se_consulta_en_otras_pantallas_no_agota_el_limite_del_cierre(): void
+    {
+        // La campana de alertas consulta seguido; antes compartía el contador con el cierre.
+        foreach (range(1, 10) as $_) {
+            $this->get('/alertas')->assertOk();
+        }
+
+        $this->cerrar(['100' => 1])->assertRedirect();
+        $this->assertNotNull($this->sesion->refresh()->cerrada_at);
+    }
+
     public function test_un_egreso_grande_lo_registra_quien_supervisa(): void
     {
         $this->mover('egreso', '50')->assertInertiaFlash('toast.type', 'success');

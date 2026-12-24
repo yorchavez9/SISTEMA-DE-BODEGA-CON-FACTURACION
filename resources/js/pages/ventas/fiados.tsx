@@ -88,7 +88,10 @@ function FormularioAbono({
 }) {
     const { data, setData, submit, processing, errors } = useForm({
         monto: cliente.deuda,
-        metodo_pago_id: '',
+        // Casi todos los abonos llegan en efectivo, como en el punto de venta.
+        metodo_pago_id: String(
+            metodos.find(({ efectivo }) => efectivo)?.id ?? '',
+        ),
         referencia: '',
     });
 

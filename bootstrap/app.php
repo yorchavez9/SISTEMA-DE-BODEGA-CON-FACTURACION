@@ -5,6 +5,7 @@ use App\Http\Middleware\AsignarReferencia;
 use App\Http\Middleware\CabecerasDeSeguridad;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LimitarPorRuta;
 use App\Modules\Seguridad\Http\Middleware\ExigirUsuarioActivo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->append([AsignarReferencia::class, CabecerasDeSeguridad::class]);
+        $middleware->alias(['throttle' => LimitarPorRuta::class]);
 
         $middleware->web(append: [
             ExigirUsuarioActivo::class,
