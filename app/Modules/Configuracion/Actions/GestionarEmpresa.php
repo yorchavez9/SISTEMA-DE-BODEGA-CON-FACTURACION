@@ -138,6 +138,8 @@ class GestionarEmpresa
             if ($cambiaRuc) {
                 $empresa->conexion?->forceFill(['verificada_at' => null])->save();
             }
+
+            $empresa->completarSucursalPrincipal();
         });
 
         return $conexion !== null;

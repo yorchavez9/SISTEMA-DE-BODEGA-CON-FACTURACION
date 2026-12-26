@@ -265,6 +265,21 @@ class EmpresasTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_la_sucursal_principal_sin_direccion_toma_el_domicilio_fiscal(): void
+    {
+        $empresa = Empresa::principal();
+        $principal = $empresa->sucursales()->where('cod_local', Sucursal::COD_PRINCIPAL)->firstOrFail();
+        $principal->forceFill(['direccion' => null, 'ubigeo' => null])->save();
+
+        $this->put("/configuracion/empresas/{$empresa->id}", $this->datos(self::RUC))->assertSessionHasNoErrors();
+        $this->assertSame(['Av. Lima 1', '150101'], [$principal->refresh()->direccion, $principal->ubigeo]);
+
+        // Lo que ya escribieron en la sucursal no se pisa.
+        $principal->forceFill(['direccion' => 'Jr. Propio 5', 'ubigeo' => '150116'])->save();
+        $this->put("/configuracion/empresas/{$empresa->id}", [...$this->datos(self::RUC), 'direccion' => 'Av. Otra 9'])->assertSessionHasNoErrors();
+        $this->assertSame(['Jr. Propio 5', '150116'], [$principal->refresh()->direccion, $principal->ubigeo]);
+    }
+
     public function test_la_clave_sol_y_los_datos_impresos_solo_viajan_a_la_api(): void
     {
         $this->conectar();

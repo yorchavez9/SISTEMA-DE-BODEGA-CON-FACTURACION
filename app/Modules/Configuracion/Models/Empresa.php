@@ -60,6 +60,28 @@ class Empresa extends Model
         return $this->nombre_comercial ?: ($this->razon_social ?: ($this->ruc ?? "Empresa {$this->id}"));
     }
 
+    /**
+     * La sucursal principal (0000) está en el domicilio fiscal: si aún no tiene
+     * dirección o ubigeo, toma los de la empresa. Nunca pisa lo que ya escribieron.
+     */
+    public function completarSucursalPrincipal(): void
+    {
+        if (blank($this->direccion) || blank($this->ubigeo)) {
+            return;
+        }
+
+        $principal = $this->sucursales()->where('cod_local', Sucursal::COD_PRINCIPAL)->first();
+
+        if ($principal === null || (filled($principal->direccion) && filled($principal->ubigeo))) {
+            return;
+        }
+
+        $principal->forceFill([
+            'direccion' => filled($principal->direccion) ? $principal->direccion : $this->direccion,
+            'ubigeo' => filled($principal->ubigeo) ? $principal->ubigeo : $this->ubigeo,
+        ])->save();
+    }
+
     /** @return HasMany<Sucursal, $this> */
     public function sucursales(): HasMany
     {

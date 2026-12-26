@@ -220,6 +220,8 @@ class GestionarCuentaApi
                 // Es el mismo que tiene la API: ya están de acuerdo.
                 $empresa->forceFill(['sincronizada_at' => now()])->save();
             }
+
+            $empresa->completarSucursalPrincipal();
         });
 
         try {
