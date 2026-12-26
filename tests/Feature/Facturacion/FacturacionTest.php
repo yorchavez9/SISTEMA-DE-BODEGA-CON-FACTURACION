@@ -11,6 +11,7 @@ use App\Modules\Configuracion\Enums\Regimen;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\MetodoPago;
 use App\Modules\Configuracion\Models\Serie;
+use App\Modules\Facturacion\Enums\Entorno;
 use App\Modules\Facturacion\Enums\EstadoComprobante;
 use App\Modules\Facturacion\Models\ApiLog;
 use App\Modules\Facturacion\Models\Comprobante;
@@ -76,15 +77,40 @@ class FacturacionTest extends TestCase
         $comprobante = Comprobante::query()->firstOrFail();
         $ruta = '/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/desconectar';
 
-        $comprobante->forceFill(['estado' => EstadoComprobante::ErrorDatos])->save();
+        $comprobante->forceFill(['estado' => EstadoComprobante::ErrorDatos, 'entorno' => Entorno::Produccion])->save();
         $this->post($ruta, ['confirmado' => true])->assertInertiaFlash('toast.type', 'error');
         $this->assertNotNull(ConexionFacturacion::deEmpresa(Empresa::principal()->id));
 
-        $comprobante->forceFill(['estado' => 'aceptado'])->save();
+        // Con datos por corregir pero en pruebas no impide: no vale ante SUNAT.
+        $comprobante->forceFill(['entorno' => Entorno::Beta])->save();
         $this->post($ruta, ['confirmado' => true])->assertInertiaFlash('toast.type', 'success');
 
         $this->assertNull(ConexionFacturacion::deEmpresa(Empresa::principal()->id));
         $this->assertSame(1, ConexionFacturacion::vigentes(DB::table('comprobantes'))->count());
+    }
+
+    public function test_en_pruebas_el_ruc_se_cambia_y_en_produccion_ya_no(): void
+    {
+        $this->boleta();
+        $empresa = Empresa::principal();
+        $datos = [
+            'ruc' => '20131312955', 'razon_social' => 'OTRA EMPRESA SAC', 'nombre_comercial' => null, 'direccion' => 'Av. Lima 1', 'ubigeo' => '150101',
+            'departamento' => 'LIMA', 'provincia' => 'LIMA', 'distrito' => 'LIMA', 'telefono' => null, 'email' => null,
+        ];
+
+        $this->get("/configuracion/empresas/{$empresa->id}")->assertInertia(fn ($pagina) => $pagina->where('empresa.emitio', true)->where('empresa.ruc_fijo', false));
+
+        // Solo emitió en pruebas: el RUC cambia y la cuenta del anterior se desconecta.
+        $this->put("/configuracion/empresas/{$empresa->id}", $datos)->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame('20131312955', $empresa->refresh()->ruc);
+        $this->assertNull(ConexionFacturacion::deEmpresa($empresa->id));
+        $this->assertSame(1, Comprobante::query()->where('empresa_id', $empresa->id)->count());
+
+        // Con algo emitido en producción, el RUC queda fijo.
+        Comprobante::query()->update(['entorno' => Entorno::Produccion]);
+        $this->get("/configuracion/empresas/{$empresa->id}")->assertInertia(fn ($pagina) => $pagina->where('empresa.ruc_fijo', true));
+        $this->put("/configuracion/empresas/{$empresa->id}", [...$datos, 'ruc' => '20601234565'])->assertInertiaFlash('toast.type', 'error');
+        $this->assertSame('20131312955', $empresa->refresh()->ruc);
     }
 
     public function test_una_boleta_aceptada_guarda_sus_archivos_y_numera_en_orden(): void

@@ -203,7 +203,12 @@ function DatosFiscales({
                         formulario.setData(clave, valor)
                     }
                     errores={formulario.errors}
-                    rucFijo={empresa.emitio}
+                    rucFijo={empresa.ruc_fijo}
+                    avisoRuc={
+                        empresa.emitio && !empresa.ruc_fijo
+                            ? 'Solo emitió en pruebas: puedes cambiarlo. Se desconectará de la API y luego abrirás la cuenta del nuevo RUC.'
+                            : undefined
+                    }
                 />
             </div>
             {conectada && (

@@ -118,6 +118,8 @@ class EmpresaController extends Controller
                 'nombre' => $empresa->nombre(),
                 'logo' => $this->urlLogo($empresa),
                 'emitio' => Comprobante::query()->where('empresa_id', $empresa->id)->exists(),
+                // Solo lo emitido en producción fija el RUC: en pruebas se puede corregir.
+                'ruc_fijo' => GestionarEmpresa::emitioEnProduccion($empresa->id),
             ],
             // Con una sola empresa, ya desconectada de la API, se puede empezar con otra desde cero.
             // Una que nunca se conectó no lo necesita: sus datos se corrigen aquí mismo.

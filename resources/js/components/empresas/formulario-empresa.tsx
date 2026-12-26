@@ -75,6 +75,8 @@ type CamposProps = {
     errores: Partial<Record<string, string>>;
     /** Ya emitió con este RUC: no se puede cambiar. */
     rucFijo?: boolean;
+    /** Qué pasa si se cambia el RUC. */
+    avisoRuc?: string;
 };
 
 /** Los datos de la ficha RUC, agrupados como en ella. */
@@ -83,6 +85,7 @@ export function CamposEmpresa({
     onCambiar,
     errores,
     rucFijo = false,
+    avisoRuc,
 }: CamposProps) {
     return (
         <div className="space-y-7">
@@ -106,8 +109,10 @@ export function CamposEmpresa({
                                         clave === 'ubigeo'
                                             ? 'Código de 6 dígitos del distrito.'
                                             : clave === 'ruc' && rucFijo
-                                              ? 'Ya emitió con este RUC: no se puede cambiar.'
-                                              : undefined
+                                              ? 'Ya emitió comprobantes reales con este RUC: no se puede cambiar.'
+                                              : clave === 'ruc'
+                                                ? avisoRuc
+                                                : undefined
                                     }
                                 >
                                     <Input

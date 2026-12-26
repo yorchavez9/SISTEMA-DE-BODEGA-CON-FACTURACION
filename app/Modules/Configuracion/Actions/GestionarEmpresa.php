@@ -8,7 +8,9 @@ use App\Modules\Configuracion\Exceptions\ConfiguracionInvalida;
 use App\Modules\Configuracion\Models\Empresa;
 use App\Modules\Configuracion\Models\Sucursal;
 use App\Modules\Configuracion\Services\CuentaEnApi;
+use App\Modules\Facturacion\Enums\Entorno;
 use App\Modules\Facturacion\Models\Comprobante;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Facturacion\Services\ApiSunatClient;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
@@ -31,7 +33,18 @@ class GestionarEmpresa
         private readonly Auditor $auditor,
         private readonly CuentaEnApi $cuenta,
         private readonly ApiSunatClient $api,
+        private readonly GestionarCuentaApi $cuentaApi,
     ) {}
+
+    /**
+     * Emitió algo real ante SUNAT (en producción): su RUC ya no se cambia.
+     * Lo emitido en pruebas no cuenta: mientras se prueba, el RUC se corrige.
+     */
+    public static function emitioEnProduccion(int $empresa): bool
+    {
+        return Comprobante::query()->where('empresa_id', $empresa)->where('entorno', Entorno::Produccion)->exists()
+            || GuiaRemision::query()->where('empresa_id', $empresa)->where('entorno', Entorno::Produccion)->exists();
+    }
 
     /**
      * @param  array<string, mixed>  $datos
@@ -98,8 +111,14 @@ class GestionarEmpresa
     {
         $cambiaRuc = $empresa->ruc !== $datos['ruc'];
 
-        if ($cambiaRuc && Comprobante::query()->where('empresa_id', $empresa->id)->exists()) {
-            throw new ConfiguracionInvalida('Esta empresa ya emitió comprobantes con su RUC: no se puede cambiar. Si es otro contribuyente, regístralo como una empresa nueva.');
+        if ($cambiaRuc && self::emitioEnProduccion($empresa->id)) {
+            throw new ConfiguracionInvalida('Esta empresa ya emitió comprobantes reales con su RUC: no se puede cambiar. Si es otro contribuyente, desconéctala de la API y empieza con otra empresa.');
+        }
+
+        // La cuenta de la API es del RUC anterior: se desconecta, y el nuevo abre la suya.
+        if ($cambiaRuc && $empresa->conexion !== null && ! $empresa->conexion->desconectada()) {
+            $this->cuentaApi->desconectar($actor, $empresa);
+            $empresa->unsetRelation('conexion');
         }
 
         $fiscales = array_intersect_key($datos, array_flip(self::FISCALES));

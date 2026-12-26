@@ -83,14 +83,21 @@ class GestionarCuentaApi
                 throw new ConfiguracionInvalida("{$empresa->nombre()} no está conectada a la API.");
             }
 
-            // Sin la cuenta, lo que falta enviar o resumir ya no llegaría a SUNAT.
-            $pendientes = [...EstadoComprobante::enProceso(), EstadoComprobante::ErrorDatos];
+            // Sin la cuenta, lo que falta enviar o resumir ya no llegaría a SUNAT. Lo de
+            // pruebas con datos por corregir no vale ante SUNAT: no impide desconectarla.
+            $pendientes = Comprobante::query()->where('empresa_id', $empresa->id)->where(fn ($consulta) => $consulta
+                ->whereIn('estado', EstadoComprobante::enProceso())
+                ->orWhere(fn ($reales) => $reales->where('estado', EstadoComprobante::ErrorDatos)->where('entorno', Entorno::Produccion)));
 
-            if (Comprobante::query()->where('empresa_id', $empresa->id)->whereIn('estado', $pendientes)->exists()) {
+            if ($pendientes->exists()) {
                 throw new ConfiguracionInvalida("{$empresa->nombre()} tiene comprobantes que SUNAT aún no confirma (por enviar, por resumir o con datos por corregir). Resuélvelos en Comprobantes antes de desconectarla.");
             }
 
-            if (GuiaRemision::query()->where('empresa_id', $empresa->id)->whereIn('estado', [EstadoGuia::PorEmitir, EstadoGuia::Enviada, EstadoGuia::ErrorDatos])->exists()) {
+            $guias = GuiaRemision::query()->where('empresa_id', $empresa->id)->where(fn ($consulta) => $consulta
+                ->whereIn('estado', [EstadoGuia::PorEmitir, EstadoGuia::Enviada])
+                ->orWhere(fn ($reales) => $reales->where('estado', EstadoGuia::ErrorDatos)->where('entorno', Entorno::Produccion)));
+
+            if ($guias->exists()) {
                 throw new ConfiguracionInvalida("{$empresa->nombre()} tiene guías de remisión que SUNAT aún no confirma. Resuélvelas antes de desconectarla.");
             }
 

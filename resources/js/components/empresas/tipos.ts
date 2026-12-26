@@ -24,6 +24,8 @@ export type DatosEmpresa = {
     logo: string | null;
     /** Ya emitió comprobantes: su RUC no se puede cambiar. */
     emitio: boolean;
+    /** Emitió en producción: su RUC ya no se puede cambiar. */
+    ruc_fijo: boolean;
 };
 
 export type Tributacion = {
