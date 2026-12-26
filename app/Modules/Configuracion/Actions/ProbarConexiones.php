@@ -21,6 +21,10 @@ class ProbarConexiones
     public function facturacion(Empresa $empresa, bool $tomarEntorno = false): void
     {
         $conexion = $empresa->conexion ?? throw new ConfiguracionInvalida('Primero guarda los datos de la conexión.');
+
+        if ($conexion->desconectada()) {
+            throw new ConfiguracionInvalida("{$empresa->nombre()} está desconectada: conéctala con sus credenciales antes de probar.");
+        }
         $ruc = $empresa->ruc ?? throw new ConfiguracionInvalida("Primero registra el RUC de {$empresa->nombre()}.");
 
         $conexion->forceFill(['verificada_at' => null])->save();

@@ -27,7 +27,11 @@ class CuentaEnApi
     /** La conexión verificada, o un error que dice qué falta. */
     public function exigir(Empresa $empresa): ConexionFacturacion
     {
-        $conexion = $empresa->conexion ?? throw new ConfiguracionInvalida("{$empresa->nombre()} aún no está conectada a la API de facturación.");
+        $conexion = $empresa->conexion;
+
+        if ($conexion === null || $conexion->desconectada()) {
+            throw new ConfiguracionInvalida("{$empresa->nombre()} no está conectada a la API de facturación.");
+        }
 
         return $conexion->verificada_at === null
             ? throw new ConfiguracionInvalida("Primero prueba la conexión de {$empresa->nombre()} con la API de facturación.")

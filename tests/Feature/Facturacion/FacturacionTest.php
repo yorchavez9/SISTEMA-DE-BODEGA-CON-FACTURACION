@@ -31,6 +31,7 @@ use App\Support\Dinero;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -67,6 +68,23 @@ class FacturacionTest extends TestCase
         $this->actingAs($this->admin);
         $this->api = ApiSunatFalsa::activar();
         ApiSunatFalsa::series($this->principal());
+    }
+
+    public function test_no_se_desconecta_con_comprobantes_sin_confirmar_y_su_historia_sigue_en_reportes(): void
+    {
+        $this->boleta();
+        $comprobante = Comprobante::query()->firstOrFail();
+        $ruta = '/configuracion/empresas/'.Empresa::principal()->id.'/facturacion/desconectar';
+
+        $comprobante->forceFill(['estado' => EstadoComprobante::ErrorDatos])->save();
+        $this->post($ruta, ['confirmado' => true])->assertInertiaFlash('toast.type', 'error');
+        $this->assertNotNull(ConexionFacturacion::deEmpresa(Empresa::principal()->id));
+
+        $comprobante->forceFill(['estado' => 'aceptado'])->save();
+        $this->post($ruta, ['confirmado' => true])->assertInertiaFlash('toast.type', 'success');
+
+        $this->assertNull(ConexionFacturacion::deEmpresa(Empresa::principal()->id));
+        $this->assertSame(1, ConexionFacturacion::vigentes(DB::table('comprobantes'))->count());
     }
 
     public function test_una_boleta_aceptada_guarda_sus_archivos_y_numera_en_orden(): void

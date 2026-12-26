@@ -60,6 +60,34 @@ class GestionarEmpresa
     }
 
     /**
+     * Con una sola empresa: empieza con otra desde cero. La actual debe estar
+     * desconectada de la API; queda desactivada con sus sucursales, y su
+     * historia (ventas, comprobantes, kardex) se conserva.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public function reemplazar(User $actor, array $datos, string $sucursal): Empresa
+    {
+        return DB::transaction(function () use ($actor, $datos, $sucursal): Empresa {
+            $actuales = Empresa::query()->with('conexion')->where('activa', true)->lockForUpdate()->get();
+
+            foreach ($actuales as $actual) {
+                if ($actual->conexion !== null && ! $actual->conexion->desconectada()) {
+                    throw new ConfiguracionInvalida("Primero desconecta {$actual->nombre()} de la API de facturación.");
+                }
+            }
+
+            $nueva = $this->crear($actor, $datos, $sucursal);
+
+            foreach ($actuales as $actual) {
+                $this->cambiarEstado($actor, $actual, false);
+            }
+
+            return $nueva;
+        });
+    }
+
+    /**
      * Si la API ya tiene la cuenta, primero se cambia allí: el comprobante sale
      * con los datos que ella guarda.
      *

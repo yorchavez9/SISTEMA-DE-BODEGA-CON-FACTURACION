@@ -1,5 +1,6 @@
 import { Deferred, router, useForm } from '@inertiajs/react';
 import {
+    Building2,
     ChevronRight,
     FileKey,
     KeyRound,
@@ -9,10 +10,12 @@ import {
     Rocket,
     ShieldCheck,
     TriangleAlert,
+    Unplug,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Fila, Filas, Grupo } from '@/components/ajustes/grupo';
+import { FormularioReemplazo } from '@/components/empresas/formulario-empresa';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Campo } from '@/components/shared/campo';
@@ -36,6 +39,7 @@ import { cn } from '@/lib/utils';
 import {
     certificado as subirCertificado,
     conexion as guardarConexion,
+    desconectar,
     probar,
     recuperar,
     regenerar,
@@ -61,6 +65,7 @@ const estados: Record<
 > = {
     sin_conexion: { texto: 'Sin conectar', variante: 'secondary' },
     sin_verificar: { texto: 'Sin verificar', variante: 'outline' },
+    desconectada: { texto: 'Desconectada', variante: 'secondary' },
     verificada: { texto: 'Verificada', variante: 'default' },
     pausada: { texto: 'Envíos pausados', variante: 'destructive' },
 };
@@ -117,7 +122,12 @@ function FormularioConexion({
         entorno: conexion?.entorno ?? 'beta',
         confirmado: false,
     });
-    const guardada = conexion?.base_url === data.base_url ? conexion : null;
+    // Una desconectada ya no tiene credenciales que conservar.
+    const guardada =
+        conexion?.estado !== 'desconectada' &&
+        conexion?.base_url === data.base_url
+            ? conexion
+            : null;
 
     return (
         <Formulario
@@ -542,6 +552,48 @@ function FormularioSunat({
     );
 }
 
+function FormularioDesconectar({
+    empresa,
+    nombre,
+    onCerrar,
+}: Base & { nombre: string }) {
+    const { data, setData, submit, processing, errors } = useForm({
+        confirmado: false,
+    });
+
+    return (
+        <Formulario
+            procesando={processing}
+            incompleto={!data.confirmado}
+            accion="Desconectar"
+            onGuardar={() =>
+                submit(desconectar(empresa), {
+                    preserveScroll: true,
+                    onSuccess: alGuardar(onCerrar),
+                })
+            }
+        >
+            <Alert variant="destructive">
+                <TriangleAlert />
+                <AlertTitle>{nombre} dejará de emitir ante SUNAT</AlertTitle>
+                <AlertDescription>
+                    Se borran de aquí sus credenciales de la API. Sus ventas,
+                    comprobantes y reportes se conservan, y su cuenta sigue en
+                    la API: puedes volver a conectarla con sus credenciales o
+                    recuperarlas por correo.
+                </AlertDescription>
+            </Alert>
+            <Casilla
+                id="confirmado_desconectar"
+                etiqueta="Entiendo y quiero desconectarla"
+                marcada={data.confirmado}
+                onCambiar={(valor) => setData('confirmado', valor)}
+            />
+            <InputError message={errors.confirmado} />
+        </Formulario>
+    );
+}
+
 function FormularioRegenerar({ empresa, onCerrar }: Base) {
     const { data, setData, submit, processing, errors } = useForm({
         confirmado: false,
@@ -825,7 +877,10 @@ function DatosCuenta({ cuenta }: { cuenta: Cuenta | undefined }) {
 
 type Props = {
     empresa: number;
+    nombre: string;
     conexion: Conexion | null;
+    /** Con una sola empresa y ya sin cuenta: se puede empezar con otra. */
+    reemplazable: boolean;
     cuenta: Cuenta | undefined;
     opciones: OpcionesEmpresa;
     puedeConexion: boolean;
@@ -834,7 +889,9 @@ type Props = {
 
 export function PestanaFacturacion({
     empresa,
-    conexion,
+    nombre,
+    conexion: guardada,
+    reemplazable,
     cuenta,
     opciones,
     puedeConexion,
@@ -846,6 +903,11 @@ export function PestanaFacturacion({
     const sunat = useModal();
     const nuevas = useModal();
     const recuperacion = useModal();
+    const baja = useModal();
+    const otra = useModal();
+    const desconectada = guardada?.estado === 'desconectada';
+    // Desconectada se muestra como sin conexión: hay que conectarla de nuevo.
+    const conexion = desconectada ? null : guardada;
     const verificada =
         conexion?.estado === 'verificada' || conexion?.estado === 'pausada';
 
@@ -857,6 +919,17 @@ export function PestanaFacturacion({
                     <AlertDescription>
                         Para conectar la empresa o cambiar sus credenciales se
                         necesita el permiso de conexiones.
+                    </AlertDescription>
+                </Alert>
+            )}
+            {desconectada && (
+                <Alert>
+                    <Unplug />
+                    <AlertTitle>Desconectada de la API</AlertTitle>
+                    <AlertDescription>
+                        No emite ante SUNAT. Sus ventas y comprobantes siguen
+                        aquí. Para volver a emitir, conéctala con sus
+                        credenciales o recupéralas por correo.
                     </AlertDescription>
                 </Alert>
             )}
@@ -1075,6 +1148,67 @@ export function PestanaFacturacion({
                     </CollapsibleContent>
                 </Collapsible>
             )}
+            {conexion && puedeConexion && (
+                <Grupo
+                    titulo="Desconectar de la API"
+                    descripcion="Para dejar de emitir con esta cuenta, por ejemplo al cambiar de empresa. No borra nada."
+                >
+                    <Filas>
+                        <Fila
+                            etiqueta="Desconectar"
+                            descripcion="Se borran de aquí sus credenciales. Antes deben terminar los comprobantes pendientes."
+                        >
+                            <Button
+                                variant="outline"
+                                className="text-destructive-foreground"
+                                onClick={() => baja.abrir()}
+                            >
+                                <Unplug /> Desconectar
+                            </Button>
+                        </Fila>
+                    </Filas>
+                </Grupo>
+            )}
+            {reemplazable && (
+                <Grupo
+                    titulo="Empezar con otra empresa"
+                    descripcion="Registra un nuevo RUC desde cero. Esta empresa queda desactivada con sus sucursales y su historia se conserva."
+                >
+                    <Filas>
+                        <Fila
+                            etiqueta="Nueva empresa"
+                            descripcion="Con su sucursal principal. Antes cierra las cajas abiertas."
+                        >
+                            <Button onClick={() => otra.abrir()}>
+                                <Building2 /> Empezar con otra
+                            </Button>
+                        </Fila>
+                    </Filas>
+                </Grupo>
+            )}
+            <Modal
+                abierto={baja.abierto}
+                onCerrar={baja.cerrar}
+                icono={Unplug}
+                titulo="Desconectar de la API"
+                descripcion={nombre}
+            >
+                <FormularioDesconectar
+                    empresa={empresa}
+                    nombre={nombre}
+                    onCerrar={baja.cerrar}
+                />
+            </Modal>
+            <Modal
+                abierto={otra.abierto}
+                onCerrar={otra.cerrar}
+                icono={Building2}
+                titulo="Empezar con otra empresa"
+                descripcion={`${nombre} quedará desactivada`}
+                amplio
+            >
+                <FormularioReemplazo nombre={nombre} onCerrar={otra.cerrar} />
+            </Modal>
             <Modal
                 abierto={editar.abierto}
                 onCerrar={editar.cerrar}
@@ -1084,7 +1218,7 @@ export function PestanaFacturacion({
             >
                 <FormularioConexion
                     empresa={empresa}
-                    conexion={conexion}
+                    conexion={guardada}
                     opciones={opciones}
                     onCerrar={editar.cerrar}
                 />
@@ -1099,7 +1233,7 @@ export function PestanaFacturacion({
             >
                 <FormularioRegistro
                     empresa={empresa}
-                    conexion={conexion}
+                    conexion={guardada}
                     opciones={opciones}
                     onCerrar={alta.cerrar}
                 />
@@ -1150,7 +1284,7 @@ export function PestanaFacturacion({
             >
                 <FormularioRecuperar
                     empresa={empresa}
-                    conexion={conexion}
+                    conexion={guardada}
                     onCerrar={recuperacion.cerrar}
                 />
             </Modal>

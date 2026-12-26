@@ -116,7 +116,7 @@ class RevisarSistemaCommand extends Command
 
         $conexion = $empresa->conexion;
 
-        if ($conexion === null) {
+        if ($conexion === null || $conexion->desconectada()) {
             $this->comprobar(false, '', 'No está conectada a la API de facturación. Conéctala en Configuración, Empresas.');
 
             return;

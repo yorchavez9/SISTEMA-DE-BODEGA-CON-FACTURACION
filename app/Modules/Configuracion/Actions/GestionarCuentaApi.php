@@ -10,9 +10,11 @@ use App\Modules\Configuracion\Models\Serie;
 use App\Modules\Configuracion\Services\CuentaEnApi;
 use App\Modules\Facturacion\Enums\Entorno;
 use App\Modules\Facturacion\Enums\EstadoComprobante;
+use App\Modules\Facturacion\Enums\EstadoGuia;
 use App\Modules\Facturacion\Exceptions\FallaDeFacturacion;
 use App\Modules\Facturacion\Models\Comprobante;
 use App\Modules\Facturacion\Models\ConexionFacturacion;
+use App\Modules\Facturacion\Models\GuiaRemision;
 use App\Modules\Facturacion\Services\ApiSunatClient;
 use App\Modules\Seguridad\Enums\AccionAuditada;
 use App\Modules\Seguridad\Services\Auditor;
@@ -64,6 +66,42 @@ class GestionarCuentaApi
             if (isset($datos['api_key']) || isset($datos['api_secret'])) {
                 $this->auditor->registrar(AccionAuditada::CredencialesReemplazadas, $actor, $conexion, "API de facturación de {$empresa->nombre()}");
             }
+        });
+    }
+
+    /**
+     * Deja de usar la cuenta de la API: se borran sus credenciales de aquí. La
+     * empresa, sus ventas y sus comprobantes se conservan, y la cuenta sigue en
+     * la API: se puede volver a conectar con sus credenciales o recuperarlas.
+     */
+    public function desconectar(User $actor, Empresa $empresa): void
+    {
+        DB::transaction(function () use ($actor, $empresa): void {
+            $conexion = ConexionFacturacion::query()->where('empresa_id', $empresa->id)->lockForUpdate()->first();
+
+            if ($conexion === null || $conexion->desconectada()) {
+                throw new ConfiguracionInvalida("{$empresa->nombre()} no está conectada a la API.");
+            }
+
+            // Sin la cuenta, lo que falta enviar o resumir ya no llegaría a SUNAT.
+            $pendientes = [...EstadoComprobante::enProceso(), EstadoComprobante::ErrorDatos];
+
+            if (Comprobante::query()->where('empresa_id', $empresa->id)->whereIn('estado', $pendientes)->exists()) {
+                throw new ConfiguracionInvalida("{$empresa->nombre()} tiene comprobantes que SUNAT aún no confirma (por enviar, por resumir o con datos por corregir). Resuélvelos en Comprobantes antes de desconectarla.");
+            }
+
+            if (GuiaRemision::query()->where('empresa_id', $empresa->id)->whereIn('estado', [EstadoGuia::PorEmitir, EstadoGuia::Enviada, EstadoGuia::ErrorDatos])->exists()) {
+                throw new ConfiguracionInvalida("{$empresa->nombre()} tiene guías de remisión que SUNAT aún no confirma. Resuélvelas antes de desconectarla.");
+            }
+
+            $conexion->forceFill([
+                'api_key' => '', 'api_secret' => '',
+                'verificada_at' => null, 'pausada_at' => null, 'pausa_motivo' => null,
+            ])->save();
+            Serie::query()->where('empresa_id', $empresa->id)->update(['sincronizada_at' => null]);
+            $empresa->forceFill(['sincronizada_at' => null])->save();
+
+            $this->auditor->registrar(AccionAuditada::ConexionDesconectada, $actor, $conexion, "API de facturación de {$empresa->nombre()}");
         });
     }
 

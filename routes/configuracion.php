@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('configuracion')->name('configuracion.')->middleware('can:'.Permiso::ConfiguracionGestionar->value)->group(function () {
         Route::get('empresas', [EmpresaController::class, 'index'])->name('empresas.index');
         Route::post('empresas', [EmpresaController::class, 'store'])->name('empresas.store');
+        Route::post('empresas/reemplazar', [EmpresaController::class, 'reemplazar'])->middleware('throttle:5,1')->name('empresas.reemplazar');
         Route::get('empresas/{empresa}', [EmpresaController::class, 'show'])->name('empresas.show');
         Route::put('empresas/{empresa}', [EmpresaController::class, 'update'])->middleware('throttle:20,1')->name('empresas.update');
         Route::put('empresas/{empresa}/estado', [EmpresaController::class, 'estado'])->name('empresas.estado');
@@ -68,6 +69,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['can:'.Permiso::ConexionesGestionar->value, 'throttle:10,1'])
         ->controller(FacturacionEmpresaController::class)->group(function () {
             Route::put('conexion', 'conexion')->name('conexion');
+            Route::post('desconectar', 'desconectar')->name('desconectar');
             Route::post('probar', 'probar')->name('probar');
             Route::post('importar', 'importar')->name('importar');
             Route::post('registrar', 'registrar')->name('registrar');

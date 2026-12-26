@@ -1,10 +1,12 @@
 import { useForm } from '@inertiajs/react';
+import InputError from '@/components/input-error';
 import { Campo } from '@/components/shared/campo';
+import { Casilla } from '@/components/shared/casilla';
 import { Interruptor } from '@/components/shared/interruptor';
 import { alGuardar, Formulario } from '@/components/shared/modal';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { store } from '@/routes/configuracion/empresas';
+import { reemplazar, store } from '@/routes/configuracion/empresas';
 
 export const camposEmpresa = {
     ruc: 'RUC',
@@ -205,6 +207,68 @@ export function FormularioEmpresa({ onCerrar }: { onCerrar: () => void }) {
                         />
                     </Campo>
                 )}
+            </div>
+        </Formulario>
+    );
+}
+
+/**
+ * Con una sola empresa: empieza con otra desde cero. La actual, ya
+ * desconectada, queda desactivada con sus sucursales.
+ */
+export function FormularioReemplazo({
+    nombre,
+    onCerrar,
+}: {
+    nombre: string;
+    onCerrar: () => void;
+}) {
+    const { data, setData, submit, processing, errors } = useForm({
+        ...valoresEmpresa(null),
+        sucursal_nombre: '',
+        confirmado: false,
+    });
+    const errores = errors as Partial<Record<string, string>>;
+
+    return (
+        <Formulario
+            procesando={processing}
+            incompleto={!data.confirmado}
+            accion="Registrar y empezar"
+            onGuardar={() =>
+                submit(reemplazar(), {
+                    preserveScroll: true,
+                    onSuccess: alGuardar(onCerrar),
+                })
+            }
+        >
+            <CamposEmpresa
+                datos={data}
+                onCambiar={(clave, valor) => setData(clave, valor)}
+                errores={errores}
+            />
+            <Campo
+                id="sucursal_nombre"
+                etiqueta="Nombre de su sucursal principal"
+                error={errores.sucursal_nombre}
+                ayuda="Con el código 0000 y la dirección fiscal. Debe ser distinto al de las sucursales anteriores."
+            >
+                <Input
+                    id="sucursal_nombre"
+                    value={data.sucursal_nombre}
+                    onChange={(e) => setData('sucursal_nombre', e.target.value)}
+                    maxLength={100}
+                    required
+                />
+            </Campo>
+            <div className="space-y-2">
+                <Casilla
+                    id="confirmado_reemplazo"
+                    etiqueta={`Entiendo que ${nombre} y sus sucursales quedarán desactivadas`}
+                    marcada={data.confirmado}
+                    onCambiar={(valor) => setData('confirmado', valor)}
+                />
+                <InputError message={errores.confirmado} />
             </div>
         </Formulario>
     );

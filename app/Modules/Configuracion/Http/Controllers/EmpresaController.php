@@ -87,6 +87,25 @@ class EmpresaController extends Controller
         return to_route('configuracion.empresas.show', $empresa);
     }
 
+    /** Con una sola empresa: deja la actual (ya desconectada) y empieza con otra desde cero. */
+    public function reemplazar(Request $request, GestionarEmpresa $accion): RedirectResponse
+    {
+        $datos = $this->validar($request, null);
+        $sucursal = $request->validate([
+            'sucursal_nombre' => ['required', 'string', 'max:100', Rule::unique('sucursales', 'nombre')],
+            'confirmado' => ['accepted'],
+        ], [
+            'sucursal_nombre.unique' => 'Ya hay una sucursal con ese nombre (puede ser de la empresa anterior): elige otro.',
+            'confirmado.accepted' => 'Confirma que la empresa actual quedará desactivada.',
+        ])['sucursal_nombre'];
+
+        $empresa = $accion->reemplazar($request->user(), $datos, $sucursal);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$empresa->nombre()} registrada desde cero. Elige su régimen y conéctala a la API para emitir."]);
+
+        return to_route('configuracion.empresas.show', $empresa);
+    }
+
     public function show(Request $request, Empresa $empresa, CuentaEnApi $cuenta): Response
     {
         $empresa->load('conexion');
@@ -100,6 +119,9 @@ class EmpresaController extends Controller
                 'logo' => $this->urlLogo($empresa),
                 'emitio' => Comprobante::query()->where('empresa_id', $empresa->id)->exists(),
             ],
+            // Con una sola empresa, ya desconectada de la API, se puede empezar con otra desde cero.
+            // Una que nunca se conectó no lo necesita: sus datos se corrigen aquí mismo.
+            'reemplazable' => ! config('bodega.multiempresa') && $empresa->activa && $conexion?->desconectada() === true,
             'tributacion' => [
                 'regimen' => $empresa->regimen?->value,
                 'regimen_nombre' => $empresa->regimen?->etiqueta(),
@@ -111,8 +133,8 @@ class EmpresaController extends Controller
             'cuenta_detracciones' => $empresa->cuenta_detracciones,
             'conexion' => $conexion === null ? null : [
                 'base_url' => $conexion->base_url,
-                'api_key' => $puedeConexion ? Mascara::de($conexion->api_key) : null,
-                'api_secret' => $puedeConexion ? Mascara::de($conexion->api_secret) : null,
+                'api_key' => $puedeConexion && ! $conexion->desconectada() ? Mascara::de($conexion->api_key) : null,
+                'api_secret' => $puedeConexion && ! $conexion->desconectada() ? Mascara::de($conexion->api_secret) : null,
                 'entorno' => $conexion->entorno->value,
                 'entorno_nombre' => $conexion->entorno->etiqueta(),
                 'estado' => $this->estadoConexion($conexion),
@@ -258,6 +280,7 @@ class EmpresaController extends Controller
     {
         return match (true) {
             $conexion === null => 'sin_conexion',
+            $conexion->desconectada() => 'desconectada',
             $conexion->verificada_at === null => 'sin_verificar',
             $conexion->pausada_at !== null => 'pausada',
             default => 'verificada',

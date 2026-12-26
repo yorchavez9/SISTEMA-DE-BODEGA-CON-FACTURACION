@@ -54,6 +54,15 @@ class FacturacionEmpresaController extends Controller
         return $this->listo('Conexión guardada. Pruébala para verificarla.');
     }
 
+    public function desconectar(Request $request, Empresa $empresa, GestionarCuentaApi $accion): RedirectResponse
+    {
+        $request->validate(['confirmado' => ['accepted']], ['confirmado.accepted' => 'Confirma que quieres desconectarla.']);
+
+        $accion->desconectar($request->user(), $empresa);
+
+        return $this->listo("{$empresa->nombre()} quedó desconectada de la API. Sus ventas y comprobantes se conservan.");
+    }
+
     public function probar(Empresa $empresa, ProbarConexiones $probar): RedirectResponse
     {
         $probar->facturacion($empresa);

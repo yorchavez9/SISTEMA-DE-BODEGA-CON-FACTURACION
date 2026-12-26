@@ -31,6 +31,7 @@ enum AccionAuditada: string
     case AparienciaActualizada = 'apariencia.actualizada';
     case ConexionActualizada = 'conexion.actualizada';
     case CredencialesReemplazadas = 'conexion.credenciales';
+    case ConexionDesconectada = 'conexion.desconectada';
     case ProductoCreado = 'producto.creado';
     case ProductoActualizado = 'producto.actualizado';
     case CategoriaCreada = 'categoria.creada';
@@ -100,6 +101,7 @@ enum AccionAuditada: string
             self::AparienciaActualizada => 'Apariencia actualizada',
             self::ConexionActualizada => 'Conexión guardada',
             self::CredencialesReemplazadas => 'Credenciales reemplazadas',
+            self::ConexionDesconectada => 'Conexión desconectada',
             self::ProductoCreado => 'Producto creado',
             self::ProductoActualizado => 'Producto actualizado',
             self::CategoriaCreada => 'Categoría creada',

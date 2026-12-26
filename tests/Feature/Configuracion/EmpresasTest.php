@@ -198,6 +198,73 @@ class EmpresasTest extends TestCase
         $this->assertNotNull($conexion->verificada_at);
     }
 
+    public function test_desconectar_borra_las_credenciales_y_conserva_la_empresa(): void
+    {
+        $this->conectar();
+        $empresa = Empresa::principal();
+        $ruta = "/configuracion/empresas/{$empresa->id}/facturacion/desconectar";
+
+        $this->post($ruta)->assertSessionHasErrors('confirmado');
+        $this->post($ruta, ['confirmado' => true])->assertInertiaFlash('toast.type', 'success');
+
+        $conexion = ConexionFacturacion::query()->where('empresa_id', $empresa->id)->firstOrFail();
+        $this->assertTrue($conexion->desconectada());
+        $this->assertNull($conexion->verificada_at);
+        $this->assertNull(ConexionFacturacion::deEmpresa($empresa->id));
+        $this->assertModelExists($empresa);
+        $this->assertTrue($empresa->refresh()->activa);
+        $this->assertDatabaseHas('auditorias', ['accion' => AccionAuditada::ConexionDesconectada->value, 'entidad_id' => $conexion->id]);
+        Http::assertNothingSent();
+
+        $this->get("/configuracion/empresas/{$empresa->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina
+            ->where('conexion.estado', 'desconectada')
+            ->where('conexion.api_key', null)
+            ->where('conexion.api_secret', null));
+
+        // Dos veces no: ya no hay qué desconectar, ni qué probar.
+        $this->post($ruta, ['confirmado' => true])->assertInertiaFlash('toast.type', 'error');
+        $this->post("/configuracion/empresas/{$empresa->id}/facturacion/probar")->assertInertiaFlash('toast.type', 'error');
+
+        // Para volver a conectarla se piden credenciales nuevas.
+        $this->put("/configuracion/empresas/{$empresa->id}/facturacion/conexion", ['base_url' => self::API, 'entorno' => 'beta'])
+            ->assertSessionHasErrors(['api_key', 'api_secret']);
+    }
+
+    public function test_con_una_sola_empresa_empieza_con_otra_solo_tras_desconectarla(): void
+    {
+        config(['bodega.multiempresa' => false]);
+        $this->conectar();
+        $anterior = Empresa::principal();
+        $sucursalAnterior = $anterior->sucursales()->firstOrFail();
+        $datos = [...$this->datos(self::RUC_B), 'sucursal_nombre' => 'Tienda nueva', 'confirmado' => true];
+
+        $this->get("/configuracion/empresas/{$anterior->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('reemplazable', false));
+        $this->post('/configuracion/empresas/reemplazar', $datos)->assertInertiaFlash('toast.type', 'error');
+        $this->assertDatabaseCount('empresas', 1);
+
+        $this->post("/configuracion/empresas/{$anterior->id}/facturacion/desconectar", ['confirmado' => true]);
+        $this->get("/configuracion/empresas/{$anterior->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('reemplazable', true));
+
+        $this->post('/configuracion/empresas/reemplazar', [...$datos, 'confirmado' => false])->assertSessionHasErrors('confirmado');
+        $this->post('/configuracion/empresas/reemplazar', [...$datos, 'sucursal_nombre' => $sucursalAnterior->nombre])->assertSessionHasErrors('sucursal_nombre');
+
+        $nueva = Empresa::query()->where('ruc', self::RUC_B)->first();
+        $this->assertNull($nueva);
+
+        $respuesta = $this->post('/configuracion/empresas/reemplazar', $datos);
+        $nueva = Empresa::query()->where('ruc', self::RUC_B)->firstOrFail();
+        $respuesta->assertRedirect("/configuracion/empresas/{$nueva->id}");
+
+        $this->assertTrue($nueva->activa);
+        $this->assertSame(['Tienda nueva'], $nueva->sucursales()->where('activa', true)->pluck('nombre')->all());
+        $this->assertFalse($anterior->refresh()->activa);
+        $this->assertFalse($sucursalAnterior->refresh()->activa);
+        $this->assertTrue(ConexionFacturacion::query()->where('empresa_id', $anterior->id)->firstOrFail()->desconectada());
+        $this->get('/configuracion/empresas')->assertRedirect("/configuracion/empresas/{$nueva->id}");
+        $this->get("/configuracion/empresas/{$nueva->id}")->assertInertia(fn (AssertableInertia $pagina) => $pagina->where('reemplazable', false));
+        Http::assertNothingSent();
+    }
+
     public function test_la_clave_sol_y_los_datos_impresos_solo_viajan_a_la_api(): void
     {
         $this->conectar();

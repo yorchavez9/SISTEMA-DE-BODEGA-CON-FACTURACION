@@ -34,10 +34,12 @@ class ConexionFacturacion extends Model
 {
     protected $table = 'conexiones_facturacion';
 
-    /** La cuenta de una empresa en la API, si ya la tiene. */
+    /** La cuenta de una empresa en la API, si la tiene y no se desconectó. */
     public static function deEmpresa(int $empresa): ?self
     {
-        return self::query()->where('empresa_id', $empresa)->first();
+        $conexion = self::query()->where('empresa_id', $empresa)->first();
+
+        return $conexion?->desconectada() ? null : $conexion;
     }
 
     /**
@@ -72,6 +74,15 @@ class ConexionFacturacion extends Model
     public function empresa(): BelongsTo
     {
         return $this->belongsTo(Empresa::class);
+    }
+
+    /**
+     * Se desconectó a propósito: se borraron sus credenciales. Se conserva la
+     * fila para que su historia siga en los reportes con el entorno en que emitió.
+     */
+    public function desconectada(): bool
+    {
+        return $this->api_key === '' && $this->api_secret === '';
     }
 
     /** Acepta envíos ahora. Una pausa dura una hora; al volver a probar la conexión termina antes. */

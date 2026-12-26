@@ -377,6 +377,7 @@ type Props = {
     series: Serie[];
     puedeConexion: boolean;
     opciones: OpcionesEmpresa;
+    reemplazable: boolean;
 };
 
 export default function PaginaEmpresa({
@@ -390,6 +391,7 @@ export default function PaginaEmpresa({
     series,
     puedeConexion,
     opciones,
+    reemplazable,
 }: Props) {
     const { multiempresa } = usePage().props;
     const [pestana, setPestana] = usePestana();
@@ -413,7 +415,7 @@ export default function PaginaEmpresa({
             <PestanaDatos
                 empresa={empresa}
                 sucursales={sucursales}
-                conexion={conexion}
+                conexion={conexion?.estado === 'desconectada' ? null : conexion}
                 puedeConexion={puedeConexion}
                 onIrAFacturacion={() => setPestana('facturacion')}
             />
@@ -421,7 +423,9 @@ export default function PaginaEmpresa({
         facturacion: (
             <PestanaFacturacion
                 empresa={empresa.id}
+                nombre={empresa.nombre}
                 conexion={conexion}
+                reemplazable={reemplazable}
                 cuenta={cuenta}
                 opciones={opciones}
                 puedeConexion={puedeConexion}

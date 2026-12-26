@@ -3,6 +3,7 @@ import type { Opcion } from '@/components/shared/seleccion';
 export type EstadoConexion =
     | 'sin_conexion'
     | 'sin_verificar'
+    | 'desconectada'
     | 'verificada'
     | 'pausada';
 
